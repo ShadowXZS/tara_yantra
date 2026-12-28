@@ -3,8 +3,8 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `1.1` — Core Astronomical Engine (Moshier-only `swisseph-rs 0.4.1`)
-- **Status:** `DONE` *(Moshier-only `ephemeris.rs` `245 LOC`, WASM-safe `ephemeris_test.rs`, thin `lib.rs` wrapper, `PROJECT_SPEC.md` addendum complete)*
+- **Active Phase:** `1.2` — House Systems / Bhava Chalit, Shodashavarga (`D1`–`D60`) & Multi-Dasha Engine
+- **Status:** `DONE` *(`houses.rs`, `vargas.rs`, `dashas.rs`, thin `lib.rs` WASM wrappers, WASM-safe `houses_vargas_dashas_test.rs`)*
 - **Active Overlays:** `03-tdd-core-engineer.md`, `01-software-architect.md`, `19-performance-optimization-engineer.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
@@ -17,7 +17,7 @@
 | `0.1` | UX Design System, Copy, Accessibility & Logo Setup (`docs/DESIGN_SYSTEM.md`, `docs/UI_SPEC.md`, `web/src/styles/tokens.css`, `web/public/logo.svg`, `web/index.html`) | `02`, `11`, `12` | `DONE` | Passed (`cmp`, `cargo check`, `typecheck`, `cargo test`, `vitest`, `vite build`) |
 | `0.2` | Architecture Rules, Domain Contracts, State Machines & Storage Schemas (`docs/ARCH_RULES.md`, `contracts.rs`, `contracts.ts`, `state.ts`, `storage.ts`) | `01`, `07`, `15` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `1.1` | Core Astronomical Engine (`swisseph-rs 0.4.1` Moshier wrapper, ayanamsha, graha/lagna calculations, `Se1Memory` guard) | `03`, `01`, `19` | `DONE` | Passed (`cargo check`, `clippy`, `typecheck`, `cargo test` 11/11, `vitest`, `wasm-pack build`, `vite build`) |
-| `1.2` | Vedic Chart Computation (Rashi, Bhava, Vargas, Panchanga, Nakshatra, Pada) | `03`, `05`, `07` | `PENDING` | Not started |
+| `1.2` | House Systems / Bhava Chalit, Shodashavarga (`D1`–`D60`) & Multi-Dasha Engine (`houses.rs`, `vargas.rs`, `dashas.rs`) | `03`, `01`, `19` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `2.0` | Dasha, Yoga & Strength Calculations (Vimshottari Dasha, Shadbala/Ashtakavarga as scoped) | `03`, `05`, `19` | `PENDING` | Not started |
 | `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(base tokens/specs authored in `0.1`)* | `02`, `21`, `12` | `PENDING` | Not started |
 | `4.0` | Web Worker WASM Bridge & Deterministic Client State Machine | `07`, `17`, `26` | `PENDING` | Not started |

@@ -1,7 +1,10 @@
 #![forbid(unsafe_code)]
 
 pub mod contracts;
+pub mod dashas;
 pub mod ephemeris;
+pub mod houses;
+pub mod vargas;
 
 use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 
@@ -14,21 +17,74 @@ pub fn ready() -> String {
 /// Computes a sidereal Moshier-only Vedic chart from a serialized `ChartInput` JS value.
 #[wasm_bindgen]
 pub fn compute_chart(input: JsValue) -> Result<JsValue, JsValue> {
-    let parsed: contracts::ChartInput = serde_wasm_bindgen::from_value(input)
-        .map_err(|err| domain_err_js(contracts::DomainErrorCode::SerializationError, err.to_string()))?;
-    let output = ephemeris::compute_chart(&parsed)
-        .map_err(|err| serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string())))?;
-    serde_wasm_bindgen::to_value(&output)
+    let parsed: contracts::ChartInput = from_js(input)?;
+    let output = ephemeris::compute_chart(&parsed).map_err(domain_result_err)?;
+    to_js(&output)
+}
+
+/// Computes Bhava Chalit placements and Rashi divergence records from a `ChartOutput` JS value.
+#[wasm_bindgen]
+pub fn compute_bhava_chalit(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let report = houses::compute_bhava_chalit_from_chart(&parsed).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes all 16 Shodashavarga (`D1`–`D60`) summaries from a `ChartOutput` JS value.
+#[wasm_bindgen]
+pub fn compute_all_vargas(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let summaries = vargas::compute_all_vargas(parsed.ascendant_deg, &parsed.grahas).map_err(domain_result_err)?;
+    to_js(&summaries)
+}
+
+/// Computes the active 5-level Vimshottari Dasha stack at `target_jd`.
+#[wasm_bindgen]
+pub fn lookup_vimshottari_at(moon_lon_deg: f64, birth_jd: f64, target_jd: f64) -> Result<JsValue, JsValue> {
+    let stack = dashas::lookup_vimshottari_at(moon_lon_deg, birth_jd, target_jd).map_err(domain_result_err)?;
+    to_js(&stack)
+}
+
+/// Computes Yogini Dasha intervals (36-year cycle) from natal Moon longitude and `birth_jd`.
+#[wasm_bindgen]
+pub fn compute_yogini_dashas(moon_lon_deg: f64, birth_jd: f64) -> Result<JsValue, JsValue> {
+    let periods = dashas::compute_yogini_dashas(moon_lon_deg, birth_jd).map_err(domain_result_err)?;
+    to_js(&periods)
+}
+
+/// Computes Mudda Dasha intervals (1-year Tajika cycle) from Moon longitude and `varsha_start_jd`.
+#[wasm_bindgen]
+pub fn compute_mudda_dashas(moon_lon_deg: f64, varsha_start_jd: f64) -> Result<JsValue, JsValue> {
+    let periods = dashas::compute_mudda_dashas(moon_lon_deg, varsha_start_jd).map_err(domain_result_err)?;
+    to_js(&periods)
+}
+
+/// Computes Jaimini Chara Dasha intervals from a serialized `ChartOutput` JS value.
+#[wasm_bindgen]
+pub fn compute_chara_dashas(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let asc_sign = houses::sign_index(parsed.ascendant_deg);
+    let periods = dashas::compute_chara_dashas(asc_sign, &parsed.grahas, parsed.julian_day_ut)
+        .map_err(domain_result_err)?;
+    to_js(&periods)
+}
+
+fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
+    serde_wasm_bindgen::from_value(value)
         .map_err(|err| domain_err_js(contracts::DomainErrorCode::SerializationError, err.to_string()))
 }
 
-fn domain_err_js(code: contracts::DomainErrorCode, message: String) -> JsValue {
-    let err = contracts::DomainError {
-        code,
-        message,
-        field: None,
-    };
+fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(value)
+        .map_err(|err| domain_err_js(contracts::DomainErrorCode::SerializationError, err.to_string()))
+}
+
+fn domain_result_err(err: contracts::DomainError) -> JsValue {
     serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string()))
+}
+
+fn domain_err_js(code: contracts::DomainErrorCode, message: String) -> JsValue {
+    domain_result_err(contracts::DomainError { code, message, field: None })
 }
 
 #[cfg(test)]

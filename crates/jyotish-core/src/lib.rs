@@ -4,7 +4,10 @@ pub mod contracts;
 pub mod dashas;
 pub mod ephemeris;
 pub mod houses;
+pub mod jaimini;
+pub mod kp;
 pub mod vargas;
+pub mod varshaphal;
 
 use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 
@@ -67,6 +70,46 @@ pub fn compute_chara_dashas(chart: JsValue) -> Result<JsValue, JsValue> {
     let periods = dashas::compute_chara_dashas(asc_sign, &parsed.grahas, parsed.julian_day_ut)
         .map_err(domain_result_err)?;
     to_js(&periods)
+}
+
+/// Resolves KP 249 division, Star Lord, Sub-Lord, and Sub-Sub-Lord for a longitude.
+#[wasm_bindgen]
+pub fn resolve_kp_point(longitude_deg: f64) -> Result<JsValue, JsValue> {
+    let pt = kp::resolve_kp_point(longitude_deg).map_err(domain_result_err)?;
+    to_js(&pt)
+}
+
+/// Computes live KP Ruling Planets from UT Julian Day, Moon longitude, and Lagna longitude.
+#[wasm_bindgen]
+pub fn compute_kp_ruling_planets(jd_ut: f64, moon_lon_deg: f64, lagna_lon_deg: f64) -> Result<JsValue, JsValue> {
+    let rp = kp::compute_ruling_planets(jd_ut, moon_lon_deg, lagna_lon_deg).map_err(domain_result_err)?;
+    to_js(&rp)
+}
+
+/// Computes full KP report (with optional `horary_number` 1–249 and `query_house` 1–12).
+#[wasm_bindgen]
+pub fn compute_kp_report(chart: JsValue, horary_number: Option<u16>, query_house: Option<u8>) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let report = kp::compute_kp_report(&parsed, horary_number, query_house).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes full Jaimini report (7/8 Chara Karakas, Karakamsha, Arudha Padas, Lagna Argala).
+#[wasm_bindgen]
+pub fn compute_jaimini_report(chart: JsValue, eight_karaka_mode: bool) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let asc_sign = houses::sign_index(parsed.ascendant_deg);
+    let scheme = if eight_karaka_mode { jaimini::KarakaScheme::Eight } else { jaimini::KarakaScheme::Seven };
+    let report = jaimini::compute_jaimini_report(asc_sign, &parsed.grahas, scheme).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes Tajika Varshaphal annual solar-return report for `target_year`.
+#[wasm_bindgen]
+pub fn compute_varshaphal(chart: JsValue, target_year: i32) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let report = varshaphal::compute_varshaphal(&parsed, target_year).map_err(domain_result_err)?;
+    to_js(&report)
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

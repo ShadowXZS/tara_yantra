@@ -1,0 +1,215 @@
+/* Tara Yantra A4 White-Label Print Stylesheet (reuses tokens.css; zero raw hex) */
+@page { size: A4 portrait; margin: 12mm 14mm; }
+
+.ty-print-sheet {
+  --ty-print-font-en: 'Inter', var(--font-sans);
+  --ty-print-font-kn: 'Noto Sans Kannada', var(--font-kn);
+  --ty-print-font-hi: 'Noto Sans Devanagari', var(--font-hi);
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 210mm;
+  margin-inline: auto;
+  padding: var(--space-5);
+  background: var(--palette-light-elevated);
+  color: var(--palette-light-ink);
+  border: 1px solid var(--palette-light-border-standard);
+  border-radius: var(--radius-md);
+  font-family: var(--ty-print-font-en);
+  line-height: var(--leading-normal);
+  box-sizing: border-box;
+}
+
+.ty-print-sheet:lang(kn), .ty-print-sheet[lang="kn"], .ty-print-kn {
+  font-family: var(--ty-print-font-kn);
+  line-height: var(--leading-indic);
+  letter-spacing: 0;
+}
+
+.ty-print-sheet:lang(hi), .ty-print-sheet[lang="hi"], .ty-print-hi {
+  font-family: var(--ty-print-font-hi);
+  line-height: var(--leading-indic);
+  letter-spacing: 0;
+}
+
+.ty-print-page { display: grid; gap: var(--space-4); }
+.ty-print-page-break { border-top: 1px dashed var(--palette-light-border-standard); padding-top: var(--space-4); }
+
+.ty-print-letterhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--palette-light-border-standard);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ty-print-brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.ty-print-logo { width: var(--size-logo-print); height: var(--size-logo-print); object-fit: contain; flex-shrink: 0; }
+.ty-print-clinic { margin: 0; font-size: var(--text-h2); font-weight: 700; overflow-wrap: anywhere; }
+.ty-print-meta { margin: 0; font-size: var(--text-caption); color: var(--palette-light-ink-muted); overflow-wrap: anywhere; }
+.ty-print-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.ty-print-title { margin: 0; font-size: var(--text-h1); font-weight: 700; }
+.ty-print-badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.ty-print-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--palette-light-border-standard);
+  border-radius: var(--radius-sm);
+  background: var(--palette-light-base);
+  color: var(--palette-light-ink);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.ty-print-section { display: grid; gap: var(--space-2); }
+.ty-print-section-title {
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: 600;
+  border-bottom: 1px solid var(--palette-light-border-subtle);
+  padding-bottom: var(--space-1);
+}
+
+.ty-kutumba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+
+.ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
+.ty-print-slot-row, .ty-print-match-row, .ty-print-qr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ty-print-chart-box {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--palette-light-border-standard);
+  border-radius: var(--radius-sm);
+  background: var(--palette-light-base);
+}
+
+.ty-print-dasha-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(60px, auto) minmax(120px, 2fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--palette-light-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.ty-gantt-track {
+  position: relative;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--palette-light-muted);
+  border: 1px solid var(--palette-light-border-subtle);
+  overflow: hidden;
+}
+
+.ty-gantt-bar { position: absolute; inset-block: 0; background: var(--color-brand-primary); border-radius: var(--radius-sm); }
+
+.ty-print-remedy-card, .ty-print-slot-row, .ty-print-match-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--palette-light-border-standard);
+  border-radius: var(--radius-sm);
+  background: var(--palette-light-elevated);
+  font-size: var(--text-body-sm);
+}
+
+.ty-print-qr {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--palette-light-border-standard);
+  background: var(--palette-light-elevated);
+  flex-shrink: 0;
+}
+
+.ty-print-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--palette-light-border-standard);
+  font-size: var(--text-caption);
+  color: var(--palette-light-ink-muted);
+}
+
+.ty-print-toggle, .ty-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--size-touch-min);
+  min-height: var(--size-touch-min);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-standard);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ty-share-btn-primary {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+  color: var(--color-brand-on-primary);
+}
+.ty-print-toggle:hover, .ty-share-btn:hover { border-color: var(--color-border-accent); }
+.ty-print-toggle[aria-pressed="true"] { border-color: var(--color-border-accent); font-weight: 600; }
+.ty-print-toggle:focus-visible, .ty-share-btn:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-accent); outline-offset: var(--focus-ring-offset); }
+.ty-print-toggle:disabled, .ty-share-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.ty-share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ty-share-status { margin: 0; font-size: var(--text-caption); color: var(--color-text-muted); }
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  .no-print { display: none !important; }
+
+  .ty-print-sheet {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .ty-print-page-break {
+    border-top: none;
+    padding-top: 0;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .ty-print-avoid-break, .ty-print-chart-box, .ty-print-dasha-row,
+  .ty-print-remedy-card, .ty-print-slot-row, .ty-print-match-row,
+  .ty-print-letterhead, .ty-print-qr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

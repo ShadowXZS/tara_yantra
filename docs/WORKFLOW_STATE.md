@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `6.3` — Interactive Feature Workbenches & 3-Tier BYOK Panel
-- **Status:** `DONE` *(`MilanAndMuhurtaBench.tsx`, `NumerologyAndKutumbaBench.tsx`, `PrashnaAndRectifyBench.tsx`, `VaultAndByokPanel.tsx`, `workbenches.test.tsx`)*
-- **Active Overlays:** `06-ui-invariants.md`, `14-ai-llm-integration-engineer.md`, `13-security-auth-boundary-auditor.md`
+- **Active Phase:** `6.4` — White-Label A4 Print Engine, Share Controls & `@media print` Guardrails
+- **Status:** `DONE` *(`print.css`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `printEngine.test.tsx`)*
+- **Active Overlays:** `06-ui-invariants.md`, `12-accessibility-interaction-specialist.md`, `21-i18n-localization-specialist.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -32,7 +32,7 @@
 | `6.1` | Headless State Controller, `2026–2040` Time-Travel Scrubber & Trilingual i18n (`consultationStore.ts`, `timeTravel.ts`, `i18n.ts`, `{en,kn,hi}.json`, `stateAndI18n.test.ts`) | `07`, `21`, `11` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 28/28, `wasm-pack build`, `vite build`) |
 | `6.2` | Dual Chart Renderers, Responsive `380px`/`< 768px` House Inspector & Chrome (`SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, `ConsultationChrome.tsx`, `chartsAndInspector.test.tsx`) | `06`, `10`, `12` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 35/35, `wasm-pack build`, `vite build`) |
 | `6.3` | Interactive Feature Workbenches & 3-Tier BYOK Panel (`MilanAndMuhurtaBench.tsx`, `NumerologyAndKutumbaBench.tsx`, `PrashnaAndRectifyBench.tsx`, `VaultAndByokPanel.tsx`, `workbenches.test.tsx`) | `06`, `14`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
-| `6.4` | Localization Completion, Copy Polish & Accessibility Audit | `21`, `11`, `34` | `PENDING` | Not started |
+| `6.4` | White-Label A4 Print Engine, Share Controls & `@media print` Guardrails (`print.css`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `printEngine.test.tsx`) | `06`, `12`, `21` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit | `18`, `19`, `23` | `PENDING` | Not started |
 | `8.0` | Acceptance Readiness, Documentation Sync & Release Packaging | `40`, `25`, `20` | `PENDING` | Not started |
 

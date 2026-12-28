@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `3.2` — Location-Aware Panchang & Kutumba Muhurta Engine
-- **Status:** `DONE` *(`panchang.rs`, `muhurta.rs`, thin `lib.rs` WASM wrappers, WASM-safe `panchang_muhurta_test.rs`)*
-- **Active Overlays:** `03-tdd-core-engineer.md`, `19-performance-optimization-engineer.md`, `01-software-architect.md`
+- **Active Phase:** `3.3` — Numerology & Lo Shu Grid Engine
+- **Status:** `DONE` *(`numerology.rs`, thin `lib.rs` WASM wrappers, WASM-safe `numerology_test.rs`)*
+- **Active Overlays:** `03-tdd-core-engineer.md`, `01-software-architect.md`, `05-test-refactorer.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -22,6 +22,7 @@
 | `2.2` | Shadbala, Ashtakavarga, Yogas, Doshas & Remedy Guardrail (`strengths.rs`, `yogas.rs`, `remedies.rs`) | `03`, `01`, `26` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 30/30, `vitest`, `wasm-pack build`, `vite build`) |
 | `3.1` | Vivaha Milan Pro (`matching.rs`: 36-pt Ashtakoota + Parihara, 10-pt Dashakoota + Rajju/Vedha, Kuja Dosha, Dasha Sandhi, Papa Samya, 1-to-10 batch) | `03`, `01`, `05` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 39/39, `vitest`, `wasm-pack build`, `vite build`) |
 | `3.2` | Location-Aware Panchang & `< 5 ms` Kutumba Muhurta Engine (`panchang.rs`, `muhurta.rs`: Sunrise/Sunset, 5 limbs, Kala windows, Tarabala/Chandrabala, eclipses/Sankranti/stations/Panchaka/Gandanta, 3-stage 60-day multi-member scanner) | `03`, `19`, `01` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 49/49, `vitest`, `wasm-pack build`, `vite build`; 60-day scan `3.43 ms` strict / `4.16 ms` allow_rikta release) |
+| `3.3` | Numerology & Lo Shu Grid Engine (`numerology.rs`: Mulank/Bhagyank/Kua/Personal Y-M-D with Master `11`/`22`/`33`, `3×3` Lo Shu planes incl. `4-5-6` & `2-5-8` + missing-digit remedy hooks, Chaldean `1–8` & Pythagorean `1–9` name, phone & `KA-01-XX-1234` plate checks with anti-number clashes) | `03`, `01`, `05` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 60/60, `vitest`, `wasm-pack build`, `vite build`) |
 | `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(base tokens/specs authored in `0.1`)* | `02`, `21`, `12` | `PENDING` | Not started |
 | `4.0` | Web Worker WASM Bridge & Deterministic Client State Machine | `07`, `17`, `26` | `PENDING` | Not started |
 | `5.0` | Local-First Storage (IndexedDB schema, export/import, zero-PII erasure) | `15`, `22`, `28` | `PENDING` | Not started |

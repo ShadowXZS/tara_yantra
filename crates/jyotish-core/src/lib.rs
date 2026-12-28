@@ -8,6 +8,7 @@ pub mod jaimini;
 pub mod kp;
 pub mod matching;
 pub mod muhurta;
+pub mod numerology;
 pub mod panchang;
 pub mod remedies;
 pub mod strengths;
@@ -230,6 +231,45 @@ pub fn find_kutumba_muhurtas(request: JsValue) -> Result<JsValue, JsValue> {
     let parsed: muhurta::MuhurtaRequest = from_js(request)?;
     let report = muhurta::find_kutumba_muhurtas(&parsed).map_err(domain_result_err)?;
     to_js(&report)
+}
+
+/// Computes Mulank, Bhagyank, Kua, and Personal Year/Month/Day from explicit `birth` and `target` dates.
+#[wasm_bindgen]
+pub fn compute_core_numbers(birth: JsValue, target: JsValue, gender: JsValue, preserve_master: bool) -> Result<JsValue, JsValue> {
+    let b: numerology::CalendarDate = from_js(birth)?;
+    let t: numerology::CalendarDate = from_js(target)?;
+    let g: numerology::Gender = from_js(gender)?;
+    let report = numerology::compute_core_numbers(b, t, g, preserve_master).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Plots birth-date digits `1–9` onto the canonical `3×3` Lo Shu grid with plane detections.
+#[wasm_bindgen]
+pub fn compute_lo_shu_grid(birth: JsValue) -> Result<JsValue, JsValue> {
+    let b: numerology::CalendarDate = from_js(birth)?;
+    let report = numerology::compute_lo_shu_grid(b).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Evaluates Chaldean & Pythagorean totals for a name against Mulank and Bhagyank.
+#[wasm_bindgen]
+pub fn evaluate_name_compatibility(name: &str, mulank: u8, bhagyank: u8, preserve_master: bool) -> Result<JsValue, JsValue> {
+    let check = numerology::evaluate_name_compatibility(name, mulank, bhagyank, preserve_master).map_err(domain_result_err)?;
+    to_js(&check)
+}
+
+/// Evaluates a formatted 10-digit phone number against Mulank and Bhagyank.
+#[wasm_bindgen]
+pub fn evaluate_phone_compatibility(phone: &str, mulank: u8, bhagyank: u8, preserve_master: bool) -> Result<JsValue, JsValue> {
+    let check = numerology::evaluate_phone_compatibility(phone, mulank, bhagyank, preserve_master).map_err(domain_result_err)?;
+    to_js(&check)
+}
+
+/// Evaluates a vehicle registration plate (e.g. `KA-01-XX-1234`) against Mulank and Bhagyank.
+#[wasm_bindgen]
+pub fn evaluate_plate_compatibility(plate: &str, mulank: u8, bhagyank: u8, preserve_master: bool) -> Result<JsValue, JsValue> {
+    let check = numerology::evaluate_plate_compatibility(plate, mulank, bhagyank, preserve_master).map_err(domain_result_err)?;
+    to_js(&check)
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

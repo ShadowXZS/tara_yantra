@@ -42,18 +42,17 @@ fn se1_memory_backend_returns_ephemeris_unavailable() {
 #[test]
 fn moshier_config_sets_sidereal_mode_and_clears_ephe_path() {
     let cases = [
-        (Ayanamsha::Lahiri, SiderealMode::Lahiri),
-        (Ayanamsha::Kp, SiderealMode::Krishnamurti),
-        (Ayanamsha::Raman, SiderealMode::Raman),
+        (Ayanamsha::Lahiri, SiderealMode::Lahiri, 2435553.5),
+        (Ayanamsha::Kp, SiderealMode::Krishnamurti, 2415020.0),
+        (Ayanamsha::Raman, SiderealMode::Raman, 2415020.0),
     ];
 
-    for (ayanamsha, expected_mode) in cases {
+    for (ayanamsha, expected_mode, expected_t0) in cases {
         let cfg = build_moshier_config(ayanamsha);
         assert_eq!(cfg.ephemeris_source, EphemerisSource::Moshier);
         assert!(cfg.ephe_path.is_none());
         assert_eq!(cfg.sidereal_mode, Some(expected_mode));
-        assert_eq!(cfg.sidereal_t0, 2435553.5 * f64::from(matches!(ayanamsha, Ayanamsha::Lahiri))
-            + 2415020.0 * f64::from(!matches!(ayanamsha, Ayanamsha::Lahiri)));
+        assert_eq!(cfg.sidereal_t0, expected_t0);
     }
 }
 
@@ -170,14 +169,17 @@ fn badge_version_and_drik_ganita_labels_match_spec() {
 }
 
 #[test]
-fn timezone_rollback_and_invalid_inputs_are_handled_safely() {
+fn timezone_rollback_crosses_utc_date_boundary() {
     let mut midnight_ist = base_input();
     midnight_ist.birth_date_iso = "2026-01-01".to_string();
     midnight_ist.birth_time_local = "02:00:00".to_string();
     midnight_ist.timezone_offset_minutes = 330; // 2025-12-31T20:30:00Z
     let out = compute_chart(&midnight_ist).expect("midnight rollback must succeed");
     assert_eq!(out.badge.computed_at_iso, "2025-12-31T20:30:00Z");
+}
 
+#[test]
+fn invalid_birth_inputs_return_typed_domain_errors() {
     let mut bad_date = base_input();
     bad_date.birth_date_iso = "2026-02-30".to_string();
     assert_eq!(compute_chart(&bad_date).expect_err("invalid date").code, DomainErrorCode::InvalidInput);

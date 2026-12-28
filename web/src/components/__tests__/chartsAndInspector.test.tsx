@@ -177,8 +177,7 @@ describe("HouseInspector responsive layout & deep details", () => {
     expect(html).toContain("Primary functional benefic for Taurus lagna.");
     expect(html).toContain("Sade Sati");
     expect(html).toContain("Ashtama Shani");
-    expect(html).toContain('var(--size-inspector-rail)');
-    expect(html).toContain("max-width: 767px");
+    expect(html).toContain('data-layout="desktop-rail"');
     expect(html).toContain("ty-touch-target");
     expect(html).toContain('role="tablist"');
   });

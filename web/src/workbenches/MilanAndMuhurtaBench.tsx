@@ -85,30 +85,9 @@ function BatchRankings(props: { readonly items: readonly MilanPairSummary[]; rea
   );
 }
 
-function MuhurtaSection(props: Omit<MilanAndMuhurtaBenchProps, "pair" | "batchRankings" | "onSelectCandidate">) {
-  const onEvent = (ev: ChangeEvent<HTMLSelectElement>): void => {
-    const found = EVENTS.find((item) => item === ev.target.value);
-    if (found) props.onEventChange(found);
-  };
+function MuhurtaSlotList(props: { readonly slots: readonly MuhurtaSlotSummary[]; readonly markers: readonly TimelineMarkerSummary[] }) {
   return (
-    <section className="ty-wb-card" aria-label="Panchang and Kutumba Muhurta">
-      <h2 className="ty-wb-title">Panchang &amp; Kutumba Muhurta</h2>
-      <div className="ty-wb-row">
-        <select className="ty-touch-target ty-wb-select" aria-label="Muhurta event" value={props.muhurtaEvent} onChange={onEvent}>
-          {EVENTS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
-        </select>
-        <button type="button" className="ty-touch-target ty-wb-btn" aria-pressed={!props.allowRikta} onClick={() => props.onToggleRikta(!props.allowRikta)}>
-          {props.allowRikta ? "Rikta Allowed" : "Rikta Filtered"}
-        </button>
-      </div>
-      {props.metrics ? (
-        <div className="ty-wb-row ty-numeric">
-          <span className="ty-wb-pill">{props.metrics.daysScanned} days · {props.metrics.scanMs.toFixed(1)} ms</span>
-          <span className="ty-wb-pill">Rikta −{props.metrics.rejectedRikta}</span>
-          <span className="ty-wb-pill">Vishti −{props.metrics.rejectedVishti}</span>
-          <span className="ty-wb-pill">Ashtama Chandra −{props.metrics.rejectedAshtamaChandra}</span>
-        </div>
-      ) : null}
+    <>
       <ul className="ty-wb-list" aria-label="Ranked Muhurta slots">
         {props.slots.length === 0 ? <li className="ty-wb-muted">No matching slots yet. Run scan to rank windows.</li> : null}
         {props.slots.map((slot) => (
@@ -123,6 +102,31 @@ function MuhurtaSection(props: Omit<MilanAndMuhurtaBenchProps, "pair" | "batchRa
         ))}
       </ul>
       {props.markers.length > 0 ? <div className="ty-wb-row" aria-label="Timeline markers">{props.markers.map((m) => <span key={`${m.kind}-${m.dateIso}`} className="ty-wb-pill ty-wb-warn ty-numeric">{m.kind} · {m.dateIso} · {m.label}</span>)}</div> : null}
+    </>
+  );
+}
+
+function MuhurtaSection(props: Omit<MilanAndMuhurtaBenchProps, "pair" | "batchRankings" | "onSelectCandidate">) {
+  const onEvent = (ev: ChangeEvent<HTMLSelectElement>): void => {
+    const found = EVENTS.find((item) => item === ev.target.value);
+    if (found) props.onEventChange(found);
+  };
+  return (
+    <section className="ty-wb-card" aria-label="Panchang and Kutumba Muhurta">
+      <h2 className="ty-wb-title">Panchang &amp; Kutumba Muhurta</h2>
+      <div className="ty-wb-row">
+        <select className="ty-touch-target ty-wb-select" aria-label="Muhurta event" value={props.muhurtaEvent} onChange={onEvent}>{EVENTS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}</select>
+        <button type="button" className="ty-touch-target ty-wb-btn" aria-pressed={!props.allowRikta} onClick={() => props.onToggleRikta(!props.allowRikta)}>{props.allowRikta ? "Rikta Allowed" : "Rikta Filtered"}</button>
+      </div>
+      {props.metrics ? (
+        <div className="ty-wb-row ty-numeric">
+          <span className="ty-wb-pill">{props.metrics.daysScanned} days · {props.metrics.scanMs.toFixed(1)} ms</span>
+          <span className="ty-wb-pill">Rikta −{props.metrics.rejectedRikta}</span>
+          <span className="ty-wb-pill">Vishti −{props.metrics.rejectedVishti}</span>
+          <span className="ty-wb-pill">Ashtama Chandra −{props.metrics.rejectedAshtamaChandra}</span>
+        </div>
+      ) : null}
+      <MuhurtaSlotList slots={props.slots} markers={props.markers} />
     </section>
   );
 }

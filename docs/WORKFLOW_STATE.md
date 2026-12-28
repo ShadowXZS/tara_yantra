@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `6.4` — White-Label A4 Print Engine, Share Controls & `@media print` Guardrails
-- **Status:** `DONE` *(`print.css`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `printEngine.test.tsx`)*
-- **Active Overlays:** `06-ui-invariants.md`, `12-accessibility-interaction-specialist.md`, `21-i18n-localization-specialist.md`
+- **Active Phase:** `7.1` — Code Audit, Test Refactoring, Security Boundary Verification & `README.md`
+- **Status:** `DONE` *(`docs/AUDIT_LEDGER.md`, `README.md`, `lib.rs` `247 LOC`, `tokens.css` `205 LOC`, `MilanAndMuhurtaBench.tsx`, `wire_contracts_test.rs`, `ephemeris_test.rs`, `chartsAndInspector.test.tsx`)*
+- **Active Overlays:** `04-code-auditor.md`, `05-test-refactorer.md`, `13-security-auth-boundary-auditor.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -34,6 +34,7 @@
 | `6.3` | Interactive Feature Workbenches & 3-Tier BYOK Panel (`MilanAndMuhurtaBench.tsx`, `NumerologyAndKutumbaBench.tsx`, `PrashnaAndRectifyBench.tsx`, `VaultAndByokPanel.tsx`, `workbenches.test.tsx`) | `06`, `14`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `6.4` | White-Label A4 Print Engine, Share Controls & `@media print` Guardrails (`print.css`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `printEngine.test.tsx`) | `06`, `12`, `21` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit | `18`, `19`, `23` | `PENDING` | Not started |
+| `7.1` | Code Audit, Test Refactoring, Security Boundary Verification & `README.md` (`docs/AUDIT_LEDGER.md`, `README.md`, LOC/fn ceiling & test hygiene fixes) | `04`, `05`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `8.0` | Acceptance Readiness, Documentation Sync & Release Packaging | `40`, `25`, `20` | `PENDING` | Not started |
 
 ## Deferred Items & Decisions (Phase `1.1`)

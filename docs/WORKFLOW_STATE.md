@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `4.1` — Kutumba, 1-Click Prashna & Rectification Back-Tester
-- **Status:** `DONE` *(`kutumba.rs`, `prashna.rs`, `rectify.rs`, thin `lib.rs` WASM wrappers, WASM-safe `kutumba_prashna_rectify_test.rs`)*
-- **Active Overlays:** `03-tdd-core-engineer.md`, `07-state-determinism.md`, `19-performance-optimization-engineer.md`
+- **Active Phase:** `5.1` — Local-First Storage, Magic Setup Links & File Explorer
+- **Status:** `DONE` *(`localPrefs.ts`, `vaultDb.ts`, `fileExplorer.ts`, `storage.test.ts`)*
+- **Active Overlays:** `15-data-storage-architect.md`, `28-media-file-stream-engineer.md`, `13-security-auth-boundary-auditor.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -27,6 +27,7 @@
 | `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(base tokens/specs authored in `0.1`)* | `02`, `21`, `12` | `PENDING` | Not started |
 | `4.0` | Web Worker WASM Bridge & Deterministic Client State Machine | `07`, `17`, `26` | `PENDING` | Not started |
 | `5.0` | Local-First Storage (IndexedDB schema, export/import, zero-PII erasure) | `15`, `22`, `28` | `PENDING` | Not started |
+| `5.1` | Offline Storage & File Explorer (`localPrefs.ts`, `vaultDb.ts`, `fileExplorer.ts`: magic links + `replaceState`, masked BYOK, `TaraYantraVault` + Duplicate/Merge, strict 5-role cap, `.tarayantra.json` FS Access + non-Chromium fallbacks) | `15`, `28`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `6.0` | UI Views & Interactive Chart Renderers (`<=150 LOC` per component, Cooper's 5 states) | `06`, `10`, `12` | `PENDING` | Not started |
 | `6.4` | Localization Completion, Copy Polish & Accessibility Audit | `21`, `11`, `34` | `PENDING` | Not started |
 | `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit | `18`, `19`, `23` | `PENDING` | Not started |

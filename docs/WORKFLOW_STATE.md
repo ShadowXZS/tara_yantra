@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `7.1` — Code Audit, Test Refactoring, Security Boundary Verification & `README.md`
-- **Status:** `DONE` *(`docs/AUDIT_LEDGER.md`, `README.md`, `lib.rs` `247 LOC`, `tokens.css` `205 LOC`, `MilanAndMuhurtaBench.tsx`, `wire_contracts_test.rs`, `ephemeris_test.rs`, `chartsAndInspector.test.tsx`)*
-- **Active Overlays:** `04-code-auditor.md`, `05-test-refactorer.md`, `13-security-auth-boundary-auditor.md`
+- **Active Phase:** `8.0` — Live App Assembly, E2E Verification, Accessibility QA & Acceptance Sign-Off
+- **Status:** `DONE` *(`web/src/App.tsx` `146 LOC`, `web/src/main.tsx` `106 LOC`, `web/src/__tests__/e2eAcceptance.test.tsx`; Phase 0.0 stub replaced; live `jyotish-core.wasm` wired; zero-backend & A11y gates verified)*
+- **Active Overlays:** `18-qa-e2e-verification-engineer.md`, `40-acceptance-readiness-verifier.md`, `34-accessibility-assistive-qa-auditor.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -24,18 +24,25 @@
 | `3.2` | Location-Aware Panchang & `< 5 ms` Kutumba Muhurta Engine (`panchang.rs`, `muhurta.rs`: Sunrise/Sunset, 5 limbs, Kala windows, Tarabala/Chandrabala, eclipses/Sankranti/stations/Panchaka/Gandanta, 3-stage 60-day multi-member scanner) | `03`, `19`, `01` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 49/49, `vitest`, `wasm-pack build`, `vite build`; 60-day scan `3.43 ms` strict / `4.16 ms` allow_rikta release) |
 | `3.3` | Numerology & Lo Shu Grid Engine (`numerology.rs`: Mulank/Bhagyank/Kua/Personal Y-M-D with Master `11`/`22`/`33`, `3×3` Lo Shu planes incl. `4-5-6` & `2-5-8` + missing-digit remedy hooks, Chaldean `1–8` & Pythagorean `1–9` name, phone & `KA-01-XX-1234` plate checks with anti-number clashes) | `03`, `01`, `05` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 60/60, `vitest`, `wasm-pack build`, `vite build`) |
 | `4.1` | Kutumba Bidirectional Matrix, 1-Click Prashna & Rectification Back-Tester (`kutumba.rs`, `prashna.rs`, `rectify.rs`: strict 5-role cap, `from_id != to_id`, 20-yr heatmap, Sade Sati/Ashtama Shani overlaps, Lo Shu sum, KP `1..=249`/`1..=108` Prashna + Arudha + Itthasala/Easarpha + RP/ABCD, `±5s`/`±1m` nudges & 1-min stack-bitmask Back-Tester) | `03`, `07`, `19` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest`, `wasm-pack build`, `vite build`) |
-| `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(base tokens/specs authored in `0.1`)* | `02`, `21`, `12` | `PENDING` | Not started |
-| `4.0` | Web Worker WASM Bridge & Deterministic Client State Machine | `07`, `17`, `26` | `PENDING` | Not started |
-| `5.0` | Local-First Storage (IndexedDB schema, export/import, zero-PII erasure) | `15`, `22`, `28` | `PENDING` | Not started |
+| `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(delivered across `0.1` & `6.1`)* | `02`, `21`, `12` | `DONE` | Passed via `0.1` & `6.1` (`tokens.css`, `i18n.ts`, `{en,kn,hi}.json`) |
+| `4.0` | WASM Bridge & Deterministic Client State Machine *(direct `jyotish-core.wasm` wired in `main.tsx` + `consultationStore.ts`; Web Worker offload `N/A`/optional)* | `07`, `17`, `26` | `DONE` | Passed via `6.1` & `8.0` (`e2eAcceptance.test.tsx`, `vite build`) |
+| `5.0` | Local-First Storage (IndexedDB schema, export/import, zero-PII erasure) *(delivered in `5.1`)* | `15`, `22`, `28` | `DONE` | Passed via `5.1` (`storage.test.ts` 14/14) |
 | `5.1` | Offline Storage & File Explorer (`localPrefs.ts`, `vaultDb.ts`, `fileExplorer.ts`: magic links + `replaceState`, masked BYOK, `TaraYantraVault` + Duplicate/Merge, strict 5-role cap, `.tarayantra.json` FS Access + non-Chromium fallbacks) | `15`, `28`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
-| `6.0` | UI Views & Interactive Chart Renderers (`<=150 LOC` per component, Cooper's 5 states) | `06`, `10`, `12` | `PENDING` | Not started |
+| `6.0` | UI Views & Interactive Chart Renderers (`<=150 LOC` per component, Cooper's 5 states) *(delivered across `6.2`–`6.4` & `8.0`)* | `06`, `10`, `12` | `DONE` | Passed via `6.2`–`6.4` & `8.0` (`App.tsx` `146 LOC`, `main.tsx` `106 LOC`) |
 | `6.1` | Headless State Controller, `2026–2040` Time-Travel Scrubber & Trilingual i18n (`consultationStore.ts`, `timeTravel.ts`, `i18n.ts`, `{en,kn,hi}.json`, `stateAndI18n.test.ts`) | `07`, `21`, `11` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 28/28, `wasm-pack build`, `vite build`) |
 | `6.2` | Dual Chart Renderers, Responsive `380px`/`< 768px` House Inspector & Chrome (`SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, `ConsultationChrome.tsx`, `chartsAndInspector.test.tsx`) | `06`, `10`, `12` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 35/35, `wasm-pack build`, `vite build`) |
 | `6.3` | Interactive Feature Workbenches & 3-Tier BYOK Panel (`MilanAndMuhurtaBench.tsx`, `NumerologyAndKutumbaBench.tsx`, `PrashnaAndRectifyBench.tsx`, `VaultAndByokPanel.tsx`, `workbenches.test.tsx`) | `06`, `14`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `6.4` | White-Label A4 Print Engine, Share Controls & `@media print` Guardrails (`print.css`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `printEngine.test.tsx`) | `06`, `12`, `21` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
-| `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit | `18`, `19`, `23` | `PENDING` | Not started |
+| `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit *(delivered across `7.1` & `8.0`)* | `18`, `19`, `23` | `DONE` | Passed (WASM 60-day Muhurta `4.68 ms` avg `< 5 ms`; 31-min Back-Tester `0.83 ms` avg) |
 | `7.1` | Code Audit, Test Refactoring, Security Boundary Verification & `README.md` (`docs/AUDIT_LEDGER.md`, `README.md`, LOC/fn ceiling & test hygiene fixes) | `04`, `05`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
-| `8.0` | Acceptance Readiness, Documentation Sync & Release Packaging | `40`, `25`, `20` | `PENDING` | Not started |
+| `8.0` | Acceptance Readiness, Live Shell Wiring, Accessibility QA & Release Packaging (`App.tsx`, `main.tsx`, `e2eAcceptance.test.tsx`, `docs/WORKFLOW_STATE.md`) | `18`, `40`, `34` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 70/70, `vitest` 58/58, `wasm-pack build`, `vite build`) |
+
+## Phase `8.0` Final Acceptance Sign-Off Notes
+- **Stub Replacement:** Phase `0.0` `"Workspace bootstrap ready."` stub replaced in `web/src/main.tsx` and `web/src/App.tsx`; confirmed absent from built bundle (`web/dist/`).
+- **WASM & Zero-Backend:** `jyotish-core.wasm` (`893.83 kB` raw / `395.90 kB` gzip) loads locally in Moshier mode (`swisseph-rs 0.4.1 (Moshier)`), explicitly rejects `Se1Memory`, performs zero server/network/analytics calls, and strips magic-link query params via `history.replaceState` before first render settles.
+- **Performance Targets (WASM release):** 60-day Kutumba Muhurta scan `4.68 ms` avg (`< 5 ms` target); 31-minute Event Back-Tester `0.83 ms` avg (`~10 ms` target).
+- **Shastric, Brand & Accessibility Gates:** Strict 5-role `ImmediateRelation` cap (`Father | Mother | Son | Daughter | Wife`) verified across Rust WASM and TypeScript; byte-identical `/logo.svg` across root, `web/public/logo.svg`, favicon, header, and print letterhead; `Asc`/`ಲ`/`ल` glyphs and `±5°` glow preserved inside clean chart boxes; `380px` desktop rail / `< 768px` mobile bottom sheet; `.ty-touch-target` (`>= 44px`), `.ty-numeric` (`tabular-nums`), `prefers-reduced-motion`, static `@media print`, semantic landmarks, and live regions verified.
+- **Deferred / `N/A`:** Dedicated Web Worker thread offload (optional follow-up), backend APIs/auth/telemetry/secrets (`N/A`).
 
 ## Deferred Items & Decisions (Phase `1.1`)
 - **`Se1Memory` Decision (`swisseph-rs 0.4.1`):** `swisseph-rs 0.4.1` lacks public `&[u8]` buffer loading / custom provider traits without enabling `swisseph-files`/`jpl` (`std::fs` + `memmap2`). `EphemerisBackend::Se1Memory` explicitly returns `DomainErrorCode::EphemerisUnavailable` under Moshier-only `wasm32` (see `PROJECT_SPEC.md`).

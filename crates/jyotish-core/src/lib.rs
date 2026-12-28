@@ -1,13 +1,34 @@
 #![forbid(unsafe_code)]
 
 pub mod contracts;
+pub mod ephemeris;
 
-use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 
 /// Returns the bootstrap readiness sentinel for the Tara Yantra WASM core.
 #[wasm_bindgen]
 pub fn ready() -> String {
     "tara-yantra-core-ready".to_string()
+}
+
+/// Computes a sidereal Moshier-only Vedic chart from a serialized `ChartInput` JS value.
+#[wasm_bindgen]
+pub fn compute_chart(input: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartInput = serde_wasm_bindgen::from_value(input)
+        .map_err(|err| domain_err_js(contracts::DomainErrorCode::SerializationError, err.to_string()))?;
+    let output = ephemeris::compute_chart(&parsed)
+        .map_err(|err| serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string())))?;
+    serde_wasm_bindgen::to_value(&output)
+        .map_err(|err| domain_err_js(contracts::DomainErrorCode::SerializationError, err.to_string()))
+}
+
+fn domain_err_js(code: contracts::DomainErrorCode, message: String) -> JsValue {
+    let err = contracts::DomainError {
+        code,
+        message,
+        field: None,
+    };
+    serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string()))
 }
 
 #[cfg(test)]

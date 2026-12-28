@@ -1,0 +1,179 @@
+{
+  "app": {
+    "name": "Tara Yantra",
+    "tagline": "Local Vedic astrology workspace on this device.",
+    "privacyNote": "Charts and notes stay on this device. Nothing is uploaded.",
+    "languageLabel": "Language",
+    "motionReduced": "Animations are paused to match your reduced motion setting.",
+    "motionPaused": "Playback is paused."
+  },
+  "nav": {
+    "consultation": "Chart",
+    "library": "Saved Charts",
+    "settings": "Settings",
+    "print": "Print A4"
+  },
+  "badges": {
+    "drikGanita": "Drik Ganita • Swiss Ephemeris • {{ayanamsha}}",
+    "drikGanitaShort": "Drik Ganita",
+    "ayanamsha": "Ayanamsha: {{ayanamsha}}",
+    "nodeMode": "Nodes: {{nodeMode}}",
+    "houseSystem": "Houses: {{houseSystem}}",
+    "birthTimeApprox": "Approximate birth time"
+  },
+  "panchangam": {
+    "title": "Panchangam",
+    "tithi": "Tithi",
+    "vara": "Vara",
+    "nakshatra": "Nakshatra",
+    "yoga": "Yoga",
+    "karana": "Karana",
+    "rahuKalam": "Rahu Kalam",
+    "yamaganda": "Yamaganda",
+    "gulikaKalam": "Gulika Kalam",
+    "abhijitMuhurta": "Abhijit Muhurta",
+    "sunrise": "Sunrise",
+    "sunset": "Sunset"
+  },
+  "chart": {
+    "ascendantGlyph": "Asc",
+    "retrogradeGlyph": "R",
+    "ascendantLabel": "Ascendant",
+    "retrogradeLabel": "Retrograde",
+    "combustLabel": "Combust",
+    "degreeLabel": "Degree",
+    "houseLabel": "House {{house}}",
+    "orbNote": "Within {{orb}}° orb",
+    "southIndian": "South Indian",
+    "northIndian": "North Indian",
+    "graha": {
+      "Sun": "Sun",
+      "Moon": "Moon",
+      "Mars": "Mars",
+      "Mercury": "Mercury",
+      "Jupiter": "Jupiter",
+      "Venus": "Venus",
+      "Saturn": "Saturn",
+      "Rahu": "Rahu",
+      "Ketu": "Ketu"
+    },
+    "grahaShort": {
+      "Sun": "Su",
+      "Moon": "Mo",
+      "Mars": "Ma",
+      "Mercury": "Me",
+      "Jupiter": "Ju",
+      "Venus": "Ve",
+      "Saturn": "Sa",
+      "Rahu": "Ra",
+      "Ketu": "Ke"
+    },
+    "compactSamples": {
+      "fatherJupiter": "F:Ju",
+      "motherSun": "M:Su",
+      "wifeVenus": "W:Ve",
+      "sonMars": "So:Ma",
+      "daughterMoon": "Da:Mo"
+    }
+  },
+  "family": {
+    "title": "Kutumba Family View",
+    "focusLabel": "Focus member",
+    "overlayLabel": "Overlay members",
+    "noFocus": "Choose a focus member to compare family charts.",
+    "selfExcludedNote": "The focus member is excluded from overlays automatically.",
+    "relation": {
+      "Father": "Father",
+      "Mother": "Mother",
+      "Son": "Son",
+      "Daughter": "Daughter",
+      "Wife": "Wife"
+    },
+    "relationCompact": {
+      "Father": "F",
+      "Mother": "M",
+      "Son": "So",
+      "Daughter": "Da",
+      "Wife": "W"
+    }
+  },
+  "timeTravel": {
+    "title": "Transit Timeline (2026–2040)",
+    "play": "Play",
+    "pause": "Pause",
+    "stepBack": "Step back",
+    "stepForward": "Step forward",
+    "unit": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "jumps": {
+      "saturnShift": "Next Saturn Shift",
+      "jupiterShift": "Next Jupiter Shift",
+      "familyDashaChange": "Next Family Dasha Change",
+      "mdChange": "Next MD Change",
+      "adChange": "Next AD Change",
+      "pdChange": "Next PD Change"
+    },
+    "clampedMin": "Reached earliest supported date: 2026-01-01.",
+    "clampedMax": "Reached latest supported date: 2040-12-31.",
+    "noBoundaryFound": "No matching transition remains inside 2026–2040."
+  },
+  "inspector": {
+    "tabs": {
+      "summary": "Summary",
+      "planets": "Planets",
+      "dasha": "Dasha",
+      "transits": "Transits"
+    },
+    "expandDetails": "Expand details",
+    "collapseDetails": "Collapse details"
+  },
+  "states": {
+    "consultation": {
+      "idle": "No chart open yet. Enter a birth date, time, and place to calculate a chart on this device.",
+      "loading": "Calculating planetary positions on this device.",
+      "ready": "Chart ready. Select any house or planet to read its full details.",
+      "warningApproxTime": "Birth time is marked approximate. House cusps and Ascendant may shift if the time differs by more than 4 minutes.",
+      "errorRange": "Could not calculate the chart because the date is outside the supported range (1900–2100). Check the birth year and try again."
+    },
+    "inspector": {
+      "idle": "Select a house or planet on the chart to inspect degrees, nakshatra, aspects, and timing.",
+      "loading": "Loading timing details.",
+      "warningIncomplete": "Strength scores are unavailable for this incomplete birth time. Planetary signs and degrees remain accurate.",
+      "errorLoad": "Could not load this detail view. Your chart is still safe. Select retry to try again."
+    },
+    "dasha": {
+      "idle": "Calculate a birth chart first to view Vimshottari Dasha periods.",
+      "loading": "Building Dasha timeline.",
+      "warningApproxTime": "Dasha boundary dates depend on exact birth time. Verify the time for day-level accuracy.",
+      "errorCompute": "Could not build the Dasha timeline. Reload the chart and try again."
+    },
+    "library": {
+      "idle": "No saved charts on this device. Saved records stay in your browser and are never uploaded.",
+      "loading": "Opening saved charts.",
+      "warningPartialImport": "Imported valid charts, but skipped entries with missing birth details. Review the skipped rows and try again.",
+      "errorStorage": "Could not read saved charts from browser storage. Export a backup or allow site storage and try again."
+    }
+  },
+  "actions": {
+    "enterBirthDetails": "Enter birth details",
+    "editBirthTime": "Edit birth time",
+    "keepViewing": "Keep viewing chart",
+    "saveLocally": "Save chart locally",
+    "exportBackup": "Export JSON backup",
+    "importBackup": "Import backup",
+    "deleteChart": "Delete chart from this device",
+    "retry": "Retry"
+  },
+  "errors": {
+    "invalidInput": "Could not use the entered details. Check each field and try again.",
+    "outOfRangeDate": "The date is outside the supported range. Choose a valid date and try again.",
+    "invalidFamilyEdge": "A family link must connect two different members using an immediate family role.",
+    "ephemerisUnavailable": "The selected ephemeris file is unavailable on this device. Switch to Moshier and try again.",
+    "serializationFailed": "Could not read the calculation result. Recalculate the chart and try again.",
+    "backupInvalid": "Could not import backup file. The file is not valid Tara Yantra JSON. Choose an exported backup and try again."
+  }
+}

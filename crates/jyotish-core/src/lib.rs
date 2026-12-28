@@ -7,6 +7,8 @@ pub mod houses;
 pub mod jaimini;
 pub mod kp;
 pub mod matching;
+pub mod muhurta;
+pub mod panchang;
 pub mod remedies;
 pub mod strengths;
 pub mod vargas;
@@ -203,6 +205,30 @@ pub fn match_batch(primary: JsValue, candidates: JsValue, target_jd: f64) -> Res
     let p: contracts::ChartOutput = from_js(primary)?;
     let list: Vec<contracts::ChartOutput> = from_js(candidates)?;
     let report = matching::match_batch(&p, &list, target_jd).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes location-aware Panchang anchored at local Sunrise from a `PanchangInput` JS value.
+#[wasm_bindgen]
+pub fn compute_panchang(input: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: panchang::PanchangInput = from_js(input)?;
+    let out = panchang::compute_panchang(&parsed).map_err(domain_result_err)?;
+    to_js(&out)
+}
+
+/// Computes timeline overlay markers (eclipses, Sankranti, stations, Panchaka, Gandanta).
+#[wasm_bindgen]
+pub fn compute_timeline_markers(start_jd_ut: f64, days: u16, ayanamsha: JsValue) -> Result<JsValue, JsValue> {
+    let parsed_aya: contracts::Ayanamsha = from_js(ayanamsha)?;
+    let markers = panchang::compute_timeline_markers(start_jd_ut, days, parsed_aya).map_err(domain_result_err)?;
+    to_js(&markers)
+}
+
+/// Runs the three-stage multi-member Kutumba Muhurta reverse-finder from a `MuhurtaRequest` JS value.
+#[wasm_bindgen]
+pub fn find_kutumba_muhurtas(request: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: muhurta::MuhurtaRequest = from_js(request)?;
+    let report = muhurta::find_kutumba_muhurtas(&parsed).map_err(domain_result_err)?;
     to_js(&report)
 }
 

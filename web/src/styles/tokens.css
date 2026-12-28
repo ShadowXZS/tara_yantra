@@ -1,0 +1,286 @@
+/* ==========================================================================
+   Tara Yantra Design Tokens
+   Single source of truth for palette, elevation, borders, trilingual type,
+   spacing, compositor-only motion, reduced motion, and static print output.
+   Companion specs: docs/DESIGN_SYSTEM.md, docs/UI_SPEC.md
+   Logo asset: /logo.svg (exact copy of root logo.svg — do not duplicate)
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* 1. Brand & Canonical Semantic Primitives */
+  --color-brand-primary: #1D4ED8;
+  --color-brand-primary-hover: #1E40AF;
+  --color-brand-accent: #38BDF8;
+  --color-brand-on-primary: #FFFFFF;
+
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-warning-light-text: #B45309; /* 5.02:1 on #FFFFFF, 4.80:1 on #F8FAFC */
+  --color-success-light-text: #047857; /* 5.48:1 on #FFFFFF for small text */
+  --color-error: #DC2626;
+  --color-on-error: #FFFFFF;
+
+  /* 2. Reference Palette Primitives */
+  --palette-dark-base: #0B0C10;
+  --palette-dark-elevated: #161922;
+  --palette-dark-border-subtle: #232836;
+  --palette-dark-border-standard: #333B4F;
+
+  --palette-light-base: #F8FAFC;
+  --palette-light-muted: #EEF2F6;
+  --palette-light-elevated: #FFFFFF;
+  --palette-light-ink: #0F172A;
+  --palette-light-ink-muted: #475569;
+  --palette-light-border-subtle: #E2E8F0;
+  --palette-light-border-standard: #CBD5E1;
+
+  /* 3. Default Semantic Surface Tokens (Light Mode Baseline) */
+  --color-surface-base: var(--palette-light-base);
+  --color-surface-muted: var(--palette-light-muted);
+  --color-surface-elevated: var(--palette-light-elevated);
+  --color-surface-scrim: rgba(15, 23, 42, 0.36);
+
+  --color-text-primary: var(--palette-light-ink);
+  --color-text-muted: var(--palette-light-ink-muted);
+  --color-text-accent: var(--color-brand-primary);
+
+  --color-border-subtle: var(--palette-light-border-subtle);
+  --color-border-standard: var(--palette-light-border-standard);
+  --color-border-accent: var(--color-brand-primary);
+
+  --color-success-text: var(--color-success-light-text);
+  --color-warning-text: var(--color-warning-light-text);
+  --color-error-text: var(--color-error);
+  --color-orb-glow: rgba(29, 78, 216, 0.12);
+
+  /* Elevation Shadows (Light Mode) */
+  --shadow-elevation-0: none;
+  --shadow-elevation-1: none;
+  --shadow-elevation-2: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-elevation-3: 0 4px 12px rgba(15, 23, 42, 0.10);
+  --shadow-elevation-4: 0 16px 36px rgba(15, 23, 42, 0.16);
+
+  /* 4. Typography Stacks & Scale (en / kn / hi) */
+  --font-sans: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-kn: 'Noto Sans Kannada', 'Inter', system-ui, sans-serif;
+  --font-hi: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
+
+  --text-display: 1.875rem;   /* 30px */
+  --text-h1: 1.5rem;          /* 24px */
+  --text-h2: 1.25rem;         /* 20px */
+  --text-h3: 1rem;            /* 16px */
+  --text-body: 0.9375rem;     /* 15px */
+  --text-body-sm: 0.875rem;   /* 14px */
+  --text-label: 0.8125rem;    /* 13px */
+  --text-caption: 0.75rem;    /* 12px */
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-indic: 1.65;
+
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-label: 0.01em;
+
+  /* 5. Base-4 / Base-8 Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* 6. Border Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* 7. Layout, Ergonomics & Layering */
+  --size-touch-min: 44px;
+  --size-inspector-rail: 380px;
+  --size-header-height: 60px;
+  --size-container-max: 1440px;
+  --size-logo-header: 28px;
+  --size-logo-print: 36px;
+  --breakpoint-desktop: 768px;
+
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-sheet: 40;
+  --z-modal: 60;
+  --z-toast: 80;
+
+  /* 8. Compositor-Only Motion (transform, opacity only) */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-sheet: 260ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 9. Focus Indicator */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+/* Explicit Light Theme Override */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-surface-base: var(--palette-light-base);
+  --color-surface-muted: var(--palette-light-muted);
+  --color-surface-elevated: var(--palette-light-elevated);
+  --color-surface-scrim: rgba(15, 23, 42, 0.36);
+  --color-text-primary: var(--palette-light-ink);
+  --color-text-muted: var(--palette-light-ink-muted);
+  --color-text-accent: var(--color-brand-primary);
+  --color-border-subtle: var(--palette-light-border-subtle);
+  --color-border-standard: var(--palette-light-border-standard);
+  --color-border-accent: var(--color-brand-primary);
+  --color-success-text: var(--color-success-light-text);
+  --color-warning-text: var(--color-warning-light-text);
+  --color-error-text: var(--color-error);
+  --color-orb-glow: rgba(29, 78, 216, 0.12);
+}
+
+/* Dark Theme Tokens (Explicit Toggle) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-surface-base: var(--palette-dark-base);
+  --color-surface-muted: var(--palette-dark-elevated);
+  --color-surface-elevated: var(--palette-dark-elevated);
+  --color-surface-scrim: rgba(11, 12, 16, 0.72);
+  --color-text-primary: #F8FAFC;
+  --color-text-muted: #94A3B8;
+  --color-text-accent: var(--color-brand-accent);
+  --color-border-subtle: var(--palette-dark-border-subtle);
+  --color-border-standard: var(--palette-dark-border-standard);
+  --color-border-accent: var(--color-brand-accent);
+  --color-success-text: #34D399;
+  --color-warning-text: #FBBF24;
+  --color-error-text: #F87171;
+  --color-orb-glow: rgba(56, 189, 248, 0.16);
+  --shadow-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-elevation-3: 0 4px 12px rgba(0, 0, 0, 0.50);
+  --shadow-elevation-4: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+/* System Dark Preference (Unless User Pins Light Mode) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-surface-base: var(--palette-dark-base);
+    --color-surface-muted: var(--palette-dark-elevated);
+    --color-surface-elevated: var(--palette-dark-elevated);
+    --color-surface-scrim: rgba(11, 12, 16, 0.72);
+    --color-text-primary: #F8FAFC;
+    --color-text-muted: #94A3B8;
+    --color-text-accent: var(--color-brand-accent);
+    --color-border-subtle: var(--palette-dark-border-subtle);
+    --color-border-standard: var(--palette-dark-border-standard);
+    --color-border-accent: var(--color-brand-accent);
+    --color-success-text: #34D399;
+    --color-warning-text: #FBBF24;
+    --color-error-text: #F87171;
+    --color-orb-glow: rgba(56, 189, 248, 0.16);
+    --shadow-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow-elevation-3: 0 4px 12px rgba(0, 0, 0, 0.50);
+    --shadow-elevation-4: 0 16px 36px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* Script-Specific Typography & Numeric Alignment */
+:lang(kn) {
+  font-family: var(--font-kn);
+  line-height: var(--leading-indic);
+  letter-spacing: 0;
+}
+
+:lang(hi) {
+  font-family: var(--font-hi);
+  line-height: var(--leading-indic);
+  letter-spacing: 0;
+}
+
+.ty-numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ty-touch-target {
+  min-width: var(--size-touch-min);
+  min-height: var(--size-touch-min);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Reduced Motion Guardrail (Halts Non-Essential & Looping Animations) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-sheet: 0.01ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Static High-Contrast Print Output */
+@media print {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    color-scheme: light;
+    --color-surface-base: var(--palette-light-base);
+    --color-surface-muted: var(--palette-light-muted);
+    --color-surface-elevated: var(--palette-light-elevated);
+    --color-text-primary: var(--palette-light-ink);
+    --color-text-muted: var(--palette-light-ink-muted);
+    --color-text-accent: var(--color-brand-primary);
+    --color-border-subtle: var(--palette-light-border-standard);
+    --color-border-standard: var(--palette-light-border-standard);
+    --color-border-accent: var(--color-brand-primary);
+    --color-success-text: var(--color-success-light-text);
+    --color-warning-text: var(--color-warning-light-text);
+    --color-error-text: var(--color-error);
+    --shadow-elevation-2: none;
+    --shadow-elevation-3: none;
+    --shadow-elevation-4: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  body {
+    background: var(--palette-light-elevated);
+    color: var(--palette-light-ink);
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .ty-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

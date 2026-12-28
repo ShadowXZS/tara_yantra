@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `6.1` — Headless State Controller, `2026–2040` Time-Travel Scrubber & Trilingual i18n
-- **Status:** `DONE` *(`consultationStore.ts`, `timeTravel.ts`, `i18n.ts`, `en.json`, `kn.json`, `hi.json`, `stateAndI18n.test.ts`)*
-- **Active Overlays:** `07-state-determinism.md`, `21-i18n-localization-specialist.md`, `11-copywriter.md`
+- **Active Phase:** `6.2` — Dual Chart Renderers, Responsive House Inspector & Consultation Chrome
+- **Status:** `DONE` *(`SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, `ConsultationChrome.tsx`, `chartsAndInspector.test.tsx`)*
+- **Active Overlays:** `06-ui-invariants.md`, `10-creative-web-designer.md`, `12-accessibility-interaction-specialist.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -30,6 +30,7 @@
 | `5.1` | Offline Storage & File Explorer (`localPrefs.ts`, `vaultDb.ts`, `fileExplorer.ts`: magic links + `replaceState`, masked BYOK, `TaraYantraVault` + Duplicate/Merge, strict 5-role cap, `.tarayantra.json` FS Access + non-Chromium fallbacks) | `15`, `28`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `6.0` | UI Views & Interactive Chart Renderers (`<=150 LOC` per component, Cooper's 5 states) | `06`, `10`, `12` | `PENDING` | Not started |
 | `6.1` | Headless State Controller, `2026–2040` Time-Travel Scrubber & Trilingual i18n (`consultationStore.ts`, `timeTravel.ts`, `i18n.ts`, `{en,kn,hi}.json`, `stateAndI18n.test.ts`) | `07`, `21`, `11` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 28/28, `wasm-pack build`, `vite build`) |
+| `6.2` | Dual Chart Renderers, Responsive `380px`/`< 768px` House Inspector & Chrome (`SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, `ConsultationChrome.tsx`, `chartsAndInspector.test.tsx`) | `06`, `10`, `12` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 69/69, `vitest` 35/35, `wasm-pack build`, `vite build`) |
 | `6.4` | Localization Completion, Copy Polish & Accessibility Audit | `21`, `11`, `34` | `PENDING` | Not started |
 | `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit | `18`, `19`, `23` | `PENDING` | Not started |
 | `8.0` | Acceptance Readiness, Documentation Sync & Release Packaging | `40`, `25`, `20` | `PENDING` | Not started |
@@ -39,7 +40,7 @@
 - **Contract Follow-Up (Deferred):** `contracts::GrahaId` contains only the 9 grahas (no `Ascendant` variant), so `ChartOutput::sandhi_alerts` emits alerts for Saturn, Jupiter, and Mars while `ephemeris::compute_sandhi_orb(asc_deg)` exposes the same `<= 2.5°` / `>= 27.5°` check for Ascendant. Add an Ascendant/Lagna subject variant in a future Software Architect phase if Ascendant alerts must live inside `ChartOutput::sandhi_alerts`.
 - Divisional charts (`D2`–`D60`), Dasha trees, KP 249 Sub-Lords, Vivaha Milan matching, Muhurta, Back-Tester, and combustion/strength scoring: deferred to Phases `1.2`–`2.0`
 - IndexedDB runtime drivers, migrations, and backup import/export logic: deferred to Phase `5.0`
-- Web Worker runtime bridge, React components, and SVG chart renderers: deferred to Phases `6.2`–`6.4` (`web/src/i18n/{en,kn,hi}.json`, `i18n.ts`, `timeTravel.ts`, and `consultationStore.ts` landed in Phase `6.1`)
+- Web Worker runtime bridge and remaining feature views (Vivaha Milan, Muhurta, Numerology, Kutumba, Prashna, BYOK, A4 print): deferred to Phases `6.3`–`6.4` (`SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, and `ConsultationChrome.tsx` landed in Phase `6.2`)
 - `.env.example` / runtime feature flags: `N/A` (zero server secrets or runtime backends)
 
 ## Lockfiles & Reproducibility

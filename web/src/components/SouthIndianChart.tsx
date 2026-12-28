@@ -1,0 +1,130 @@
+import { useState, type KeyboardEvent } from "react";
+import { formatCompactRelationGraha, getAscendantGlyph, getRetrogradeGlyph, translate } from "../i18n/i18n";
+import type { ChartOutput, GrahaId, GrahaPosition, ImmediateRelation, Language } from "../types/contracts";
+
+export interface FamilyChartMarker { readonly relation: ImmediateRelation; readonly graha: GrahaId; readonly signIndex: number; }
+export interface ChartCommonProps {
+  readonly chart: ChartOutput; readonly language: Language; readonly selectedHouseNumber: number | null;
+  readonly selectedGraha?: GrahaId | null; readonly onSelectHouse: (houseNumber: number) => void;
+  readonly onSelectGraha?: (graha: GrahaId) => void; readonly familyMarkers?: readonly FamilyChartMarker[];
+  readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>; readonly motionReduced?: boolean; readonly title?: string;
+}
+
+const SIGN_SLOTS: ReadonlyArray<{ readonly sign: number; readonly r: number; readonly c: number }> = [
+  { sign: 11, r: 0, c: 0 }, { sign: 0, r: 0, c: 1 }, { sign: 1, r: 0, c: 2 }, { sign: 2, r: 0, c: 3 },
+  { sign: 10, r: 1, c: 0 }, { sign: 3, r: 1, c: 3 }, { sign: 9, r: 2, c: 0 }, { sign: 4, r: 2, c: 3 },
+  { sign: 8, r: 3, c: 0 }, { sign: 7, r: 3, c: 1 }, { sign: 6, r: 3, c: 2 }, { sign: 5, r: 3, c: 3 },
+];
+const SIGN_SHORT = ["Ar", "Ta", "Ge", "Ca", "Le", "Vi", "Li", "Sc", "Sa", "Cp", "Aq", "Pi"] as const;
+
+export function hasTightConjunction(grahas: readonly GrahaPosition[]): boolean {
+  for (let i = 0; i < grahas.length; i += 1) {
+    for (let j = i + 1; j < grahas.length; j += 1) {
+      const a = grahas[i]; const b = grahas[j];
+      if (!a || !b) continue;
+      const diff = Math.abs(a.longitudeDeg - b.longitudeDeg) % 360;
+      if (Math.min(diff, 360 - diff) <= 5) return true;
+    }
+  }
+  return false;
+}
+
+export function isGrahaChalitShifted(
+  g: GrahaPosition,
+  chart: ChartOutput,
+  chalitMap: Readonly<Partial<Record<GrahaId, number>>>,
+): boolean {
+  const explicit = chalitMap[g.graha];
+  const hSign = chart.houses.find((h) => h.houseNumber === g.houseNumber)?.signIndex;
+  return (explicit !== undefined && explicit !== g.signIndex) || (hSign !== undefined && hSign !== g.signIndex);
+}
+
+export function formatGrahaToken(g: GrahaPosition, chart: ChartOutput, language: Language, chalit: boolean): string {
+  const short = translate(`chart.grahaShort.${g.graha}`, language);
+  const direct = chart.nodeMotionFlags.some((f) => f.graha === g.graha && f.isDirect);
+  return `${short}${g.isRetrograde ? ` ${getRetrogradeGlyph(language)}` : ""}${direct ? " D" : ""}${chalit ? " ⇆" : ""}`;
+}
+
+function moveGridFocus(current: number, key: string): number | null {
+  const slot = SIGN_SLOTS[current];
+  if (!slot) return null;
+  const dr = key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+  const dc = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+  if (dr === 0 && dc === 0) return null;
+  const target = SIGN_SLOTS.findIndex((s) => s.r === slot.r + dr && s.c === slot.c + dc);
+  return target >= 0 ? target : null;
+}
+
+function cellLabel(house: number, sign: string, asc: string | null, conj: boolean, chalit: boolean, sandhi: boolean, lang: Language): string {
+  const base = `${translate("chart.houseLabel", lang, { house })} ${sign}`;
+  return `${base}${asc ? ` ${asc}` : ""}${conj ? " ±5°" : ""}${chalit ? " Chalit shift" : ""}${sandhi ? " Sandhi" : ""}`;
+}
+
+function SouthCell(props: {
+  readonly slot: { readonly sign: number; readonly r: number; readonly c: number };
+  readonly houseNumber: number; readonly isAsc: boolean; readonly isSelected: boolean; readonly isFocused: boolean;
+  readonly grahas: readonly GrahaPosition[]; readonly markers: readonly FamilyChartMarker[];
+  readonly chart: ChartOutput; readonly language: Language; readonly chalitMap: Readonly<Partial<Record<GrahaId, number>>>;
+  readonly onSelect: () => void; readonly onKeyDown: (e: KeyboardEvent<SVGGElement>) => void;
+}) {
+  const x = props.slot.c * 100; const y = props.slot.r * 100;
+  const conj = hasTightConjunction(props.grahas);
+  const sandhi = props.grahas.some((g) => props.chart.sandhiAlerts.some((a) => a.graha === g.graha));
+  const chalit = props.grahas.some((g) => isGrahaChalitShifted(g, props.chart, props.chalitMap));
+  const asc = props.isAsc ? getAscendantGlyph(props.language) : null;
+  const signCode = SIGN_SHORT[props.slot.sign] ?? "";
+  const label = cellLabel(props.houseNumber, signCode, asc, conj, chalit, sandhi, props.language);
+  const stroke = props.isSelected ? "var(--color-border-accent)" : "var(--color-border-standard)";
+  const fill = props.isSelected ? "var(--color-surface-muted)" : "var(--color-surface-elevated)";
+  return (
+    <g role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={label} aria-pressed={props.isSelected}
+      data-house={props.houseNumber} data-sign-index={props.slot.sign} data-conjunction={conj ? "true" : "false"}
+      data-chalit-shift={chalit ? "true" : "false"} data-sandhi={sandhi ? "true" : "false"}
+      onClick={props.onSelect} onKeyDown={props.onKeyDown} style={{ cursor: "pointer" }}>
+      <rect x={x} y={y} width={100} height={100} fill={fill} stroke={stroke} strokeWidth={props.isSelected ? 2.5 : 1} />
+      {conj ? <rect x={x + 2} y={y + 2} width={96} height={96} fill="url(#ty-south-orb)" className="ty-orb-aura" pointerEvents="none" /> : null}
+      <text x={x + 7} y={y + 15} fontSize="10" fill="var(--color-text-muted)" className="ty-numeric">{`H${props.houseNumber} ${signCode}`}</text>
+      {asc ? <text x={x + 93} y={y + 15} textAnchor="end" fontSize="11" fontWeight="700" fill="var(--color-text-accent)">{asc}</text> : null}
+      {conj ? <text x={x + 93} y={y + 92} textAnchor="end" fontSize="9" fontWeight="600" fill="var(--color-text-accent)" className="ty-cue-pulse">±5°</text> : null}
+      {sandhi ? <text x={x + 7} y={y + 92} fontSize="9" fontWeight="600" fill="var(--color-warning-text)" className="ty-cue-pulse">S</text> : null}
+      {props.grahas.slice(0, 4).map((g, i) => <text key={g.graha} x={x + 8} y={y + 32 + i * 14} fontSize="11" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">{formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}</text>)}
+      {props.markers.slice(0, 2).map((m, i) => <text key={`${m.relation}-${m.graha}`} x={x + 92} y={y + 32 + i * 14} textAnchor="end" fontSize="10" fill="var(--color-text-accent)">{formatCompactRelationGraha(m.relation, m.graha, props.language)}</text>)}
+    </g>
+  );
+}
+
+export function SouthIndianChart(props: ChartCommonProps) {
+  const ascSign = Math.floor((((props.chart.ascendantDeg % 360) + 360) % 360) / 30);
+  const [focusIdx, setFocusIdx] = useState(0);
+  const heading = props.title ?? translate("chart.southIndian", props.language);
+  const handleKey = (idx: number, house: number, e: KeyboardEvent<SVGGElement>): void => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onSelectHouse(house); return; }
+    const next = moveGridFocus(idx, e.key);
+    if (next !== null) { e.preventDefault(); setFocusIdx(next); }
+  };
+  return (
+    <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 440 }}>
+      <svg viewBox="0 0 400 400" width="100%" role="presentation" style={{ display: "block", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border-standard)", background: "var(--color-surface-elevated)" }}>
+        <defs><radialGradient id="ty-south-orb" cx="50%" cy="50%" r="55%"><stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.28" /><stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0" /></radialGradient></defs>
+        {SIGN_SLOTS.map((slot, idx) => {
+          const houseNumber = ((slot.sign - ascSign + 12) % 12) + 1;
+          return (
+            <SouthCell
+              key={slot.sign} slot={slot} houseNumber={houseNumber} isAsc={slot.sign === ascSign}
+              isSelected={props.selectedHouseNumber === houseNumber} isFocused={focusIdx === idx}
+              grahas={props.chart.grahas.filter((g) => g.signIndex === slot.sign)}
+              markers={(props.familyMarkers ?? []).filter((m) => m.signIndex === slot.sign)}
+              chart={props.chart} language={props.language} chalitMap={props.chalitSignByGraha ?? {}}
+              onSelect={() => { setFocusIdx(idx); props.onSelectHouse(houseNumber); }}
+              onKeyDown={(e) => handleKey(idx, houseNumber, e)}
+            />
+          );
+        })}
+        <rect x={100} y={100} width={200} height={200} fill="var(--color-surface-base)" stroke="var(--color-border-subtle)" strokeWidth={1} />
+        <text x={200} y={188} textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--color-text-primary)">{heading}</text>
+        <text x={200} y={208} textAnchor="middle" fontSize="11" fill="var(--color-text-muted)">{`${translate("badges.drikGanitaShort", props.language)} · ${props.chart.badge.houseSystem}`}</text>
+        <text x={200} y={226} textAnchor="middle" fontSize="10" fill="var(--color-text-muted)">{"±5° Orb · ⇆ Chalit · D Direct"}</text>
+      </svg>
+    </section>
+  );
+}

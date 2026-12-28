@@ -6,8 +6,11 @@ pub mod ephemeris;
 pub mod houses;
 pub mod jaimini;
 pub mod kp;
+pub mod remedies;
+pub mod strengths;
 pub mod vargas;
 pub mod varshaphal;
+pub mod yogas;
 
 use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 
@@ -110,6 +113,60 @@ pub fn compute_varshaphal(chart: JsValue, target_year: i32) -> Result<JsValue, J
     let parsed: contracts::ChartOutput = from_js(chart)?;
     let report = varshaphal::compute_varshaphal(&parsed, target_year).map_err(domain_result_err)?;
     to_js(&report)
+}
+
+/// Computes 6-fold Shadbala strength report for all 7 classical grahas from `ChartOutput`.
+#[wasm_bindgen]
+pub fn compute_shadbala(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let report = strengths::compute_shadbala(parsed.julian_day_ut, parsed.ascendant_deg, &parsed.grahas)
+        .map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes Bhinnashtakavarga (BAV) and Sarvashtakavarga (SAV) tables from `ChartOutput`.
+#[wasm_bindgen]
+pub fn compute_ashtakavarga(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let asc_sign = houses::sign_index(parsed.ascendant_deg);
+    let table = strengths::compute_ashtakavarga(asc_sign, &parsed.grahas).map_err(domain_result_err)?;
+    to_js(&table)
+}
+
+/// Evaluates sign-level and Kakshya-level (`3°45'`) transit bindu support for a graha longitude.
+#[wasm_bindgen]
+pub fn query_transit_bindu(chart: JsValue, graha: JsValue, transit_lon_deg: f64) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let parsed_graha: contracts::GrahaId = from_js(graha)?;
+    let asc_sign = houses::sign_index(parsed.ascendant_deg);
+    let table = strengths::compute_ashtakavarga(asc_sign, &parsed.grahas).map_err(domain_result_err)?;
+    let check = strengths::query_transit_bindu(&table, parsed_graha, transit_lon_deg).map_err(domain_result_err)?;
+    to_js(&check)
+}
+
+/// Scans Yogas and Doshas with mandatory explicit Bhanga cancellation checks from `ChartOutput`.
+#[wasm_bindgen]
+pub fn evaluate_yogas_and_doshas(chart: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: contracts::ChartOutput = from_js(chart)?;
+    let asc_sign = houses::sign_index(parsed.ascendant_deg);
+    let report = yogas::evaluate_yogas_and_doshas(asc_sign, &parsed.grahas).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Evaluates Lagna-based remedy guardrails and trilingual Parihara alternatives for all 9 grahas.
+#[wasm_bindgen]
+pub fn evaluate_all_remedies(asc_sign_index: u8) -> Result<JsValue, JsValue> {
+    let results = remedies::evaluate_all_remedies(asc_sign_index).map_err(domain_result_err)?;
+    to_js(&results)
+}
+
+/// Evaluates a single `(asc_sign_index, graha, requested_kind)` remedy safety check.
+#[wasm_bindgen]
+pub fn evaluate_remedy(asc_sign_index: u8, graha: JsValue, requested_kind: JsValue) -> Result<JsValue, JsValue> {
+    let parsed_graha: contracts::GrahaId = from_js(graha)?;
+    let parsed_kind: remedies::RemedyKind = from_js(requested_kind)?;
+    let result = remedies::evaluate_remedy(asc_sign_index, parsed_graha, parsed_kind).map_err(domain_result_err)?;
+    to_js(&result)
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

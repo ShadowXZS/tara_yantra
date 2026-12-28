@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `2.1` — KP Suite (`249` Sub-Lords), Jaimini Sutras & Tajika Varshaphal
-- **Status:** `DONE` *(`kp.rs`, `jaimini.rs`, `varshaphal.rs`, thin `lib.rs` WASM wrappers, WASM-safe `kp_jaimini_varshaphal_test.rs`)*
-- **Active Overlays:** `03-tdd-core-engineer.md`, `01-software-architect.md`, `19-performance-optimization-engineer.md`
+- **Active Phase:** `2.2` — Shadbala, Ashtakavarga, Yogas, Doshas & Remedy Guardrail
+- **Status:** `DONE` *(`strengths.rs`, `yogas.rs`, `remedies.rs`, thin `lib.rs` WASM wrappers, WASM-safe `strengths_yogas_remedies_test.rs`)*
+- **Active Overlays:** `03-tdd-core-engineer.md`, `01-software-architect.md`, `26-error-handling-recovery-architect.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -19,7 +19,7 @@
 | `1.1` | Core Astronomical Engine (`swisseph-rs 0.4.1` Moshier wrapper, ayanamsha, graha/lagna calculations, `Se1Memory` guard) | `03`, `01`, `19` | `DONE` | Passed (`cargo check`, `clippy`, `typecheck`, `cargo test` 11/11, `vitest`, `wasm-pack build`, `vite build`) |
 | `1.2` | House Systems / Bhava Chalit, Shodashavarga (`D1`–`D60`) & Multi-Dasha Engine (`houses.rs`, `vargas.rs`, `dashas.rs`) | `03`, `01`, `19` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `2.1` | KP Suite (`249` Sub-Lords, Ruling Planets, 4-Step ABCD), Jaimini Sutras (`7/8` Karakas, Karakamsha, Arudhas, Argala) & Tajika Varshaphal (`kp.rs`, `jaimini.rs`, `varshaphal.rs`) | `03`, `01`, `19` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 25/25, `vitest`, `wasm-pack build`, `vite build`) |
-| `2.2` | Shadbala, Ashtakavarga, Yogas, Doshas & Remedy Guardrail (`N/A` in `2.1`) | `03`, `05`, `19` | `PENDING` | Not started |
+| `2.2` | Shadbala, Ashtakavarga, Yogas, Doshas & Remedy Guardrail (`strengths.rs`, `yogas.rs`, `remedies.rs`) | `03`, `01`, `26` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 30/30, `vitest`, `wasm-pack build`, `vite build`) |
 | `3.0` | Design System Integration & Multi-Script Localization Bundles (`en`, `kn`, `hi`) *(base tokens/specs authored in `0.1`)* | `02`, `21`, `12` | `PENDING` | Not started |
 | `4.0` | Web Worker WASM Bridge & Deterministic Client State Machine | `07`, `17`, `26` | `PENDING` | Not started |
 | `5.0` | Local-First Storage (IndexedDB schema, export/import, zero-PII erasure) | `15`, `22`, `28` | `PENDING` | Not started |

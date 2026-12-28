@@ -1,0 +1,15 @@
+[package]
+name = "jyotish-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Stateless local-first Vedic astronomy WASM core (Moshier default, zero file I/O)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen.workspace = true
+serde.workspace = true
+serde-wasm-bindgen.workspace = true
+swisseph.workspace = true

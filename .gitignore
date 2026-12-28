@@ -1,0 +1,34 @@
+# Antigravity & AI workspace
+.antigravity/
+.antigravity
+
+# Rust & Cargo
+target/
+/target/
+**/*.rs.bk
+*.pdb
+
+# wasm-pack / compiled WASM artifacts
+web/src/wasm/pkg/
+pkg/
+
+# Ephemeris data files (if downloaded locally rather than Moshier default)
+*.se1
+
+# Node.js / Vite / TypeScript
+node_modules/
+web/node_modules/
+web/dist/
+dist/
+*.tsbuildinfo
+.eslintcache
+
+# Environment, OS & Editor files
+.env*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

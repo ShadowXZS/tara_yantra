@@ -6,6 +6,7 @@ pub mod ephemeris;
 pub mod houses;
 pub mod jaimini;
 pub mod kp;
+pub mod matching;
 pub mod remedies;
 pub mod strengths;
 pub mod vargas;
@@ -167,6 +168,42 @@ pub fn evaluate_remedy(asc_sign_index: u8, graha: JsValue, requested_kind: JsVal
     let parsed_kind: remedies::RemedyKind = from_js(requested_kind)?;
     let result = remedies::evaluate_remedy(asc_sign_index, parsed_graha, parsed_kind).map_err(domain_result_err)?;
     to_js(&result)
+}
+
+/// Evaluates 36-point Ashtakoota compatibility with Parihara cancellations.
+#[wasm_bindgen]
+pub fn compute_ashtakoota(
+    g_sign: u8, g_nak: u8, g_pada: u8, b_sign: u8, b_nak: u8, b_pada: u8,
+) -> Result<JsValue, JsValue> {
+    let report = matching::compute_ashtakoota(g_sign, g_nak, g_pada, b_sign, b_nak, b_pada)
+        .map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Evaluates 10-point Dashakoota (Porutham), Rajju, and Vedha compatibility.
+#[wasm_bindgen]
+pub fn compute_dashakoota(g_sign: u8, g_nak: u8, b_sign: u8, b_nak: u8) -> Result<JsValue, JsValue> {
+    let report = matching::compute_dashakoota(g_sign, g_nak, b_sign, b_nak)
+        .map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Computes a full Vivaha Milan Pro pair report comparing `primary` and `candidate` at `target_jd`.
+#[wasm_bindgen]
+pub fn match_pair(primary: JsValue, candidate: JsValue, target_jd: f64) -> Result<JsValue, JsValue> {
+    let p: contracts::ChartOutput = from_js(primary)?;
+    let c: contracts::ChartOutput = from_js(candidate)?;
+    let report = matching::match_pair(&p, &c, target_jd).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Matches 1 `primary` chart against 1..=10 `candidates` and returns ranked compatibility reports.
+#[wasm_bindgen]
+pub fn match_batch(primary: JsValue, candidates: JsValue, target_jd: f64) -> Result<JsValue, JsValue> {
+    let p: contracts::ChartOutput = from_js(primary)?;
+    let list: Vec<contracts::ChartOutput> = from_js(candidates)?;
+    let report = matching::match_batch(&p, &list, target_jd).map_err(domain_result_err)?;
+    to_js(&report)
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

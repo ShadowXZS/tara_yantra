@@ -1,7 +1,8 @@
 # Tara Yantra — GitHub README
 
+[AI Assisted]
+
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![AI Assisted](https://shields.io)]
 [![Target: wasm32-unknown-unknown](https://img.shields.io/badge/Target-wasm32--unknown--unknown-orange.svg)](#architecture--wasm-modules)
 [![Languages: EN | KN | HI](<https://img.shields.io/badge/Languages-EN%20%7C%20KN%20%7C%20HI-2e7d32.svg>)](#trilingual-support--a4-print)
 [![Backend: Zero-Server Offline-First](<https://img.shields.io/badge/Backend-Zero--Server%20Offline--First-informational.svg>)](#zero-backend--offline-first-invariants)

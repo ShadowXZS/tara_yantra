@@ -6,10 +6,13 @@ pub mod ephemeris;
 pub mod houses;
 pub mod jaimini;
 pub mod kp;
+pub mod kutumba;
 pub mod matching;
 pub mod muhurta;
 pub mod numerology;
 pub mod panchang;
+pub mod prashna;
+pub mod rectify;
 pub mod remedies;
 pub mod strengths;
 pub mod vargas;
@@ -270,6 +273,58 @@ pub fn evaluate_phone_compatibility(phone: &str, mulank: u8, bhagyank: u8, prese
 pub fn evaluate_plate_compatibility(plate: &str, mulank: u8, bhagyank: u8, preserve_master: bool) -> Result<JsValue, JsValue> {
     let check = numerology::evaluate_plate_compatibility(plate, mulank, bhagyank, preserve_master).map_err(domain_result_err)?;
     to_js(&check)
+}
+
+/// Strictly parses an immediate-family role string (`Father | Mother | Son | Daughter | Wife`).
+#[wasm_bindgen]
+pub fn parse_immediate_relation(raw: &str) -> Result<JsValue, JsValue> {
+    let rel = kutumba::parse_immediate_relation(raw).map_err(domain_result_err)?;
+    to_js(&rel)
+}
+
+/// Validates family edges for distinct endpoints and flags duplicate sole roles lacking `alternateNote`.
+#[wasm_bindgen]
+pub fn validate_family_edges(edges: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: Vec<contracts::FamilyImpactEdge> = from_js(edges)?;
+    let warnings = kutumba::validate_family_edges(&parsed).map_err(domain_result_err)?;
+    to_js(&warnings)
+}
+
+/// Runs Kutumba bidirectional impact, 20-year heatmap, Saturn overlaps, cross-checks, and combined Lo Shu.
+#[wasm_bindgen]
+pub fn analyze_kutumba(request: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: kutumba::KutumbaRequest = from_js(request)?;
+    let report = kutumba::analyze_kutumba(&parsed).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Casts a stateless 1-click Prashna horary chart with optional `1..=249` / `1..=108` lock.
+#[wasm_bindgen]
+pub fn cast_prashna(request: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: prashna::PrashnaRequest = from_js(request)?;
+    let report = prashna::cast_prashna(&parsed).map_err(domain_result_err)?;
+    to_js(&report)
+}
+
+/// Nudges a birth UT Julian Day by `±5 sec` / `±1 min` and returns live Lagna, `D9`/`D10`, and Sub-Lord preview.
+#[wasm_bindgen]
+pub fn nudge_birth_preview(
+    jd_ut: f64, step: JsValue, lat_deg: f64, lon_deg: f64, ayanamsha: JsValue, house_system: JsValue,
+) -> Result<JsValue, JsValue> {
+    let s: rectify::NudgeStep = from_js(step)?;
+    let aya: contracts::Ayanamsha = from_js(ayanamsha)?;
+    let hsys: contracts::HouseSystem = from_js(house_system)?;
+    let next_jd = rectify::nudge_jd(jd_ut, s).map_err(domain_result_err)?;
+    let preview = rectify::nudge_preview(next_jd, lat_deg, lon_deg, aya, hsys).map_err(domain_result_err)?;
+    to_js(&preview)
+}
+
+/// Runs the 1-minute birth-time rectification Event Back-Tester across `1..=10` verified life events.
+#[wasm_bindgen]
+pub fn scan_rectification(request: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: rectify::RectifyRequest = from_js(request)?;
+    let report = rectify::scan_rectification(&parsed).map_err(domain_result_err)?;
+    to_js(&report)
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

@@ -74,7 +74,7 @@
     "savBindus": "SAV Bindus",
     "yogasDoshas": "Key Yogas / Doshas & Bhanga",
     "numerologySummary": "Numerology Summary",
-    "plainNotes": "Plain-Language Notes",
+    "plainNotes": "Note",
     "remedyGuardrail": "Remedy Guardrail",
     "goToMilan": "Go to Marriage Match →",
     "goToKutumba": "Go to Family Reading →",
@@ -210,6 +210,7 @@
       "dasha": "Dasha",
       "transits": "Transits"
     },
+    "note": "Note",
     "expandDetails": "Expand details",
     "collapseDetails": "Collapse details"
   },

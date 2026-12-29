@@ -58,177 +58,128 @@ pub enum SandhiBoundaryKind { Rashi, Nakshatra, Gandanta }
 /// Non-blocking alert severity emitted alongside chart outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AlertSeverity { Info, Warning }
+/// Event category inside the 10-year decade timeline span (`<= 2040-12-31`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TimelineBoundaryKind {
+    TransitShift, RetrogradeStation, SadeSatiPhase, AshtamaShaniPhase,
+    MahadashaBoundary, AntardashaBoundary, PratyantardashaBoundary,
+}
+/// Title Case time-step unit metadata exported across the WASM boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TimelineStepUnit { Day, Week, Month, Year }
+/// Title Case trait keywords for a Vedic graha (e.g., `Wisdom, Dharma, Growth`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GrahaKeywordEntry { pub graha: GrahaId, pub keywords: String }
+/// Single decade timeline event carrying internal ISO math date and `DD/MM/YYYY` display date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineBoundaryEvent {
+    pub kind: TimelineBoundaryKind, pub iso_date: String, pub display_date: String, pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")] pub graha: Option<GrahaId>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub sign_index: Option<u8>,
+}
+/// Decade-long timeline span anchored to an explicit evaluation date (`<= 2040-12-31`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecadeTimelineSpan {
+    pub anchor_iso_date: String, pub anchor_display_date: String,
+    pub end_iso_date: String, pub end_display_date: String,
+    pub capped_at_max: bool, pub step_labels: Vec<String>,
+    pub graha_keywords: Vec<GrahaKeywordEntry>, pub events: Vec<TimelineBoundaryEvent>,
+}
 
 /// Alert emitted when a graha or lagna falls close to a sign, nakshatra, or gandanta cusp.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SandhiAlert {
-    pub graha: GrahaId,
-    pub boundary_kind: SandhiBoundaryKind,
-    pub degree_in_sign: f64,
-    pub orb_degrees: f64,
-    pub severity: AlertSeverity,
-}
-
+pub struct SandhiAlert { pub graha: GrahaId, pub boundary_kind: SandhiBoundaryKind, pub degree_in_sign: f64, pub orb_degrees: f64, pub severity: AlertSeverity }
 /// Direct-motion flag for lunar nodes. Invariant: `is_direct == (speed_deg_per_day > 0.0)`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NodeMotionFlag {
-    pub graha: NodeId,
-    pub speed_deg_per_day: f64,
-    pub is_direct: bool,
-    pub mode: NodeMode,
-}
-
+pub struct NodeMotionFlag { pub graha: NodeId, pub speed_deg_per_day: f64, pub is_direct: bool, pub mode: NodeMode }
 /// Provenance badge stamped onto every computed chart and consultation snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalculationBadge {
-    pub ayanamsha: Ayanamsha,
-    pub node_mode: NodeMode,
-    pub house_system: HouseSystem,
-    pub backend: EphemerisBackend,
-    pub ephemeris_version: String,
-    pub computed_at_iso: String,
-    pub birth_time_approximate: bool,
+    pub ayanamsha: Ayanamsha, pub node_mode: NodeMode, pub house_system: HouseSystem,
+    pub backend: EphemerisBackend, pub ephemeris_version: String,
+    pub computed_at_iso: String, pub birth_time_approximate: bool,
 }
-
 /// Input specification for computing a natal/divisional Vedic chart.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartInput {
-    pub client_id: String,
-    pub birth_date_iso: String,
-    pub birth_time_local: String,
+    pub client_id: String, pub birth_date_iso: String, pub birth_time_local: String,
     /// Signed minutes east of UTC (e.g., IST `+05:30` = `330`).
-    pub timezone_offset_minutes: i32,
-    pub latitude_deg: f64,
-    pub longitude_deg: f64,
-    pub place_label: String,
-    pub birth_time_approximate: bool,
-    pub ayanamsha: Ayanamsha,
-    pub node_mode: NodeMode,
-    pub house_system: HouseSystem,
-    pub backend: EphemerisBackend,
-    pub language: Language,
+    pub timezone_offset_minutes: i32, pub latitude_deg: f64, pub longitude_deg: f64,
+    pub place_label: String, pub birth_time_approximate: bool,
+    pub ayanamsha: Ayanamsha, pub node_mode: NodeMode, pub house_system: HouseSystem,
+    pub backend: EphemerisBackend, pub language: Language,
 }
-
 /// Sidereal placement for one graha in the natal chart.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GrahaPosition {
-    pub graha: GrahaId,
-    pub longitude_deg: f64,
-    pub sign_index: u8,
-    pub degree_in_sign: f64,
-    pub nakshatra_index: u8,
-    pub pada: u8,
-    pub house_number: u8,
-    pub speed_deg_per_day: f64,
-    pub is_retrograde: bool,
-    pub is_combust: bool,
+    pub graha: GrahaId, pub longitude_deg: f64, pub sign_index: u8, pub degree_in_sign: f64,
+    pub nakshatra_index: u8, pub pada: u8, pub house_number: u8,
+    pub speed_deg_per_day: f64, pub is_retrograde: bool, pub is_combust: bool,
 }
-
 /// Single house cusp entry (`house_number` in `1..=12`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct HouseCusp {
-    pub house_number: u8,
-    pub longitude_deg: f64,
-    pub sign_index: u8,
-}
-
+pub struct HouseCusp { pub house_number: u8, pub longitude_deg: f64, pub sign_index: u8 }
 /// Typed graha-to-sign mapping entry within a divisional chart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GrahaSignEntry {
-    pub graha: GrahaId,
-    pub sign_index: u8,
-}
-
+pub struct GrahaSignEntry { pub graha: GrahaId, pub sign_index: u8 }
 /// Compact divisional chart placement summary (`D1`..`D60`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct VargaSummary {
-    pub varga: VargaId,
-    pub ascendant_sign_index: u8,
-    pub graha_signs: Vec<GrahaSignEntry>,
-}
-
+pub struct VargaSummary { pub varga: VargaId, pub ascendant_sign_index: u8, pub graha_signs: Vec<GrahaSignEntry> }
 /// Functional remedy classification record for a graha in a given lagna.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemedyGuardrailEntry {
-    pub graha: GrahaId,
-    pub classification: RemedyGuardrailClass,
-    pub houses_ruled: Vec<u8>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub notes: Option<String>,
+    pub graha: GrahaId, pub classification: RemedyGuardrailClass, pub houses_ruled: Vec<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub notes: Option<String>,
 }
-
 /// Complete stateless calculation result returned from `jyotish-core`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartOutput {
-    pub chart_id: String,
-    pub input: ChartInput,
-    pub badge: CalculationBadge,
-    pub julian_day_ut: f64,
-    pub ayanamsha_deg: f64,
-    pub ascendant_deg: f64,
-    pub grahas: Vec<GrahaPosition>,
-    pub houses: Vec<HouseCusp>,
-    pub vargas: Vec<VargaSummary>,
-    pub sandhi_alerts: Vec<SandhiAlert>,
-    pub node_motion_flags: Vec<NodeMotionFlag>,
+    pub chart_id: String, pub input: ChartInput, pub badge: CalculationBadge,
+    pub julian_day_ut: f64, pub ayanamsha_deg: f64, pub ascendant_deg: f64,
+    pub grahas: Vec<GrahaPosition>, pub houses: Vec<HouseCusp>, pub vargas: Vec<VargaSummary>,
+    pub sandhi_alerts: Vec<SandhiAlert>, pub node_motion_flags: Vec<NodeMotionFlag>,
     pub remedy_guardrails: Vec<RemedyGuardrailEntry>,
 }
-
-/// Directed edge between two distinct client profiles.
-/// Invariant: `from_id != to_id` (self-referential edges are invalid).
+/// Directed edge between two distinct client profiles (`from_id != to_id`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FamilyImpactEdge {
-    pub edge_id: String,
-    pub from_id: String,
-    pub to_id: String,
-    pub relation: ImmediateRelation,
-    /// Optional flag for step/alternate roles during conflict-resolution checks.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub alternate_note: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shared_axis_note: Option<String>,
+    pub edge_id: String, pub from_id: String, pub to_id: String, pub relation: ImmediateRelation,
+    #[serde(skip_serializing_if = "Option::is_none")] pub alternate_note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub shared_axis_note: Option<String>,
 }
-
 /// Immutable point-in-time consultation snapshot stored locally in IndexedDB.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConsultationSnapshot {
-    pub snapshot_id: String,
-    pub client_id: String,
-    pub chart_id: String,
-    pub created_at_iso: String,
-    pub language: Language,
-    pub badge: CalculationBadge,
-    pub chart: ChartOutput,
-    pub family_edges: Vec<FamilyImpactEdge>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub practitioner_summary: Option<String>,
+    pub snapshot_id: String, pub client_id: String, pub chart_id: String,
+    pub created_at_iso: String, pub language: Language, pub badge: CalculationBadge,
+    pub chart: ChartOutput, pub family_edges: Vec<FamilyImpactEdge>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub practitioner_summary: Option<String>,
 }
-
 /// Structured cross-boundary error taxonomy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DomainErrorCode {
     InvalidInput, OutOfRangeDate, InvalidFamilyEdge,
     EphemerisUnavailable, SerializationError, InternalError,
 }
-
 /// Serializable error payload returned across the WASM boundary.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DomainError {
-    pub code: DomainErrorCode,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub field: Option<String>,
+    pub code: DomainErrorCode, pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")] pub field: Option<String>,
 }

@@ -1,23 +1,9 @@
 #![forbid(unsafe_code)]
 
-pub mod contracts;
-pub mod dashas;
-pub mod ephemeris;
-pub mod houses;
-pub mod jaimini;
-pub mod kp;
-pub mod kutumba;
-pub mod matching;
-pub mod muhurta;
-pub mod numerology;
-pub mod panchang;
-pub mod prashna;
-pub mod rectify;
-pub mod remedies;
-pub mod strengths;
-pub mod vargas;
-pub mod varshaphal;
-pub mod yogas;
+pub mod contracts; pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini;
+pub mod kp; pub mod kutumba; pub mod matching; pub mod muhurta; pub mod numerology;
+pub mod panchang; pub mod prashna; pub mod rectify; pub mod remedies; pub mod strengths;
+pub mod vargas; pub mod varshaphal; pub mod yogas;
 
 use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 
@@ -161,6 +147,12 @@ pub fn compute_panchang(input: JsValue) -> Result<JsValue, JsValue> {
 pub fn compute_timeline_markers(start_jd_ut: f64, days: u16, ayanamsha: JsValue) -> Result<JsValue, JsValue> {
     let aya: contracts::Ayanamsha = from_js(ayanamsha)?;
     to_js(&panchang::compute_timeline_markers(start_jd_ut, days, aya).map_err(domain_result_err)?)
+}
+/// Computes a full 10-year timeline span (capped at `2040-12-31`) with ISO and `DD/MM/YYYY` dates.
+#[wasm_bindgen]
+pub fn compute_decade_timeline(anchor_iso: &str, natal_moon_sign: u8, moon_lon_deg: f64, birth_jd: f64, ayanamsha: JsValue) -> Result<JsValue, JsValue> {
+    let aya: contracts::Ayanamsha = from_js(ayanamsha)?;
+    to_js(&panchang::compute_decade_timeline(anchor_iso, natal_moon_sign, moon_lon_deg, birth_jd, aya).map_err(domain_result_err)?)
 }
 /// Runs the three-stage multi-member Kutumba Muhurta reverse-finder.
 #[wasm_bindgen]

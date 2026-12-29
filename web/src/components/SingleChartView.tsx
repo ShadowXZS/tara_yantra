@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { GocharaDashaTimeline, type GocharaDashaTimelineProps } from "./GocharaDashaTimeline";
 import { NorthIndianChart } from "./NorthIndianChart";
 import { SouthIndianChart, type FamilyChartMarker } from "./SouthIndianChart";
@@ -7,7 +6,7 @@ import {
   getPlanetBadges, houseSignIndex, normDeg, rashiPair, resolveKpSubLord,
 } from "./inspector/HouseTabContent";
 import { RASHI_NAMES } from "../state/timeTravel";
-import type { ChartOutput, GrahaId, Language } from "../types/contracts";
+import type { ChartOutput, DecadeTimelineSpan, GrahaId, Language } from "../types/contracts";
 
 export type ChartLayoutStyle = "south" | "north";
 export interface SingleChartViewProps {
@@ -15,8 +14,9 @@ export interface SingleChartViewProps {
   readonly selectedHouseNumber: number | null; readonly selectedGraha?: GrahaId | null;
   readonly detailsExpanded?: boolean; readonly familyMarkers?: readonly FamilyChartMarker[];
   readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>;
-  readonly timeline?: GocharaDashaTimelineProps; readonly clientName?: string;
-  readonly motionReduced?: boolean; readonly onLayoutChange: (next: ChartLayoutStyle) => void;
+  readonly timeline?: GocharaDashaTimelineProps; readonly decadeTimeline?: DecadeTimelineSpan;
+  readonly clientName?: string; readonly motionReduced?: boolean;
+  readonly onLayoutChange: (next: ChartLayoutStyle) => void;
   readonly onSelectHouse: (houseNumber: number) => void; readonly onSelectGraha?: (graha: GrahaId) => void;
   readonly onToggleDetails?: (expanded: boolean) => void;
 }
@@ -64,6 +64,17 @@ function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly selectedHo
   );
 }
 
+function DecadeSummaryStrip(p: { readonly span: DecadeTimelineSpan }) {
+  const { span } = p;
+  return (
+    <div className="ty-scv-summary ty-numeric" aria-label="10-year timeline span">
+      <div className="ty-scv-stat"><span className="ty-scv-k">10-Year Span</span><span className="ty-scv-v">{`${span.anchorDisplayDate} to ${span.endDisplayDate}`}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">Events</span><span className="ty-scv-v">{`${span.events.length}${span.cappedAtMax ? " (Capped 31/12/2040)" : ""}`}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">Steps</span><span className="ty-scv-v">{span.stepLabels.join(" / ")}</span></div>
+    </div>
+  );
+}
+
 function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutput; readonly lang: Language; readonly selected: boolean; readonly onSelectHouse: (n: number) => void }) {
   const sIdx = houseSignIndex(p.chart, p.house); const lord = LORDS[sIdx] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === lord); const info = HOUSE_INFO[p.house] ?? HOUSE_INFO[1]!;
@@ -73,7 +84,7 @@ function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutpu
       <td><strong>{`House ${p.house}`}</strong><span className="ty-scv-sub">{rashiPair(sIdx)}</span><span className="ty-scv-sub">{info.theme}</span><span className="ty-scv-sub">{`Lord: ${lord}${lPos ? ` (H${lPos.houseNumber})` : ""} · Karaka: ${info.karaka}`}</span></td>
       <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${g.graha} ${g.degreeInSign.toFixed(1)}°`}</div>) : <span className="ty-scv-sub">Empty</span>}</td>
       <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${NAKSHATRAS[g.nakshatraIndex] ?? `Nak ${g.nakshatraIndex + 1}`} P${g.pada} · KP Sub: ${resolveKpSubLord(g.longitudeDeg)}`}<span className="ty-scv-sub">{getPlanetBadges(g, p.chart, p.lang).join(" · ") || "Direct"}</span></div>) : <span className="ty-scv-sub">{info.theme}</span>}</td>
-      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}><span>{`Classical: ${GRAHA_MEANING[g.graha]} · Drishti: H${getDrishtiHouses(g).join(", H")}`}</span><span className="ty-scv-sub">{`Plain-language: ${describePlanetInHouse(g.graha, p.house, lord, lPos?.houseNumber)}`}</span></div>) : <div><span>{`Classical: ${info.theme}`}</span><span className="ty-scv-sub">{`Plain-language: ${info.plain} Managed through ${lord}${lPos ? ` in H${lPos.houseNumber}` : ""}.`}</span></div>}</td>
+      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}><span>{`Classical: ${GRAHA_MEANING[g.graha]} · Drishti: H${getDrishtiHouses(g).join(", H")}`}</span><span className="ty-scv-sub">{`Note: ${describePlanetInHouse(g.graha, p.house, lord, lPos?.houseNumber)}`}</span></div>) : <div><span>{`Classical: ${info.theme}`}</span><span className="ty-scv-sub">{`Note: ${info.plain} Managed through ${lord}${lPos ? ` in H${lPos.houseNumber}` : ""}.`}</span></div>}</td>
     </tr>
   );
 }
@@ -81,8 +92,8 @@ function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutpu
 function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly onSelectHouse: (n: number) => void }) {
   return (
     <div data-chart-details="open" className="ty-expand-panel ty-scv-wrap">
-      <table className="ty-scv-table ty-numeric" aria-label="Expanded house and planet details">
-        <thead><tr><th>House / Sign / Lord</th><th>Planets</th><th>Nakshatra / KP Sub / Badges</th><th>Classical &amp; Plain-language Meaning</th></tr></thead>
+      <table className="ty-scv-table ty-numeric" aria-label="House and planet details">
+        <thead><tr><th>House / Sign / Lord</th><th>Planets</th><th>Nakshatra / KP Sub / Badges</th><th>Classical &amp; Note</th></tr></thead>
         <tbody>{Array.from({ length: 12 }, (_, idx) => <HouseDetailsRow key={idx + 1} house={idx + 1} chart={p.chart} lang={p.lang} selected={p.selectedHouse === idx + 1} onSelectHouse={p.onSelectHouse} />)}</tbody>
       </table>
     </div>
@@ -90,9 +101,6 @@ function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Lang
 }
 
 export function SingleChartView(props: SingleChartViewProps) {
-  const [localExpanded, setLocalExpanded] = useState(false);
-  const expanded = props.detailsExpanded ?? localExpanded;
-  const toggleExpanded = (): void => { const next = !expanded; setLocalExpanded(next); props.onToggleDetails?.(next); };
   const shared = {
     chart: props.chart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: props.onSelectHouse,
     ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}),
@@ -110,15 +118,13 @@ export function SingleChartView(props: SingleChartViewProps) {
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>North Indian</button>
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>South Indian</button>
           </div>
-          <button type="button" className="ty-touch-target ty-scv-btn ty-seg-opt" aria-expanded={expanded} onClick={toggleExpanded}>
-            {expanded ? "Collapse details" : "Expand details"}
-          </button>
         </div>
         <div key={props.layout} className="ty-tab-panel ty-scv-canvas">
           {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
         </div>
         <ChartSummaryStrip chart={props.chart} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
-        {expanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
+        {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} /> : null}
+        {props.detailsExpanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
         {props.timeline ? <div className="ty-card-lift ty-scv-tl"><GocharaDashaTimeline {...props.timeline} /></div> : null}
       </div>
     </>

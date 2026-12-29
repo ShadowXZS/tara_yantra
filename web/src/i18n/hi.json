@@ -74,7 +74,7 @@
     "savBindus": "सर्वाष्टकवर्ग बिंदु",
     "yogasDoshas": "प्रमुख योग / दोष एवं भंग",
     "numerologySummary": "अंक ज्योतिष सारांश",
-    "plainNotes": "सरल निष्कर्ष",
+    "plainNotes": "टिप्पणी",
     "remedyGuardrail": "उपाय सुरक्षा निर्देश",
     "goToMilan": "विवाह मिलान पर जाएं →",
     "goToKutumba": "परिवार अध्ययन पर जाएं →",
@@ -210,6 +210,7 @@
       "dasha": "दशा",
       "transits": "गोचर"
     },
+    "note": "टिप्पणी",
     "expandDetails": "विवरण खोलें",
     "collapseDetails": "विवरण बंद करें"
   },

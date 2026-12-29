@@ -74,7 +74,7 @@
     "savBindus": "ಸರ್ವಾಷ್ಟಕವರ್ಗ ಬಿಂದುಗಳು",
     "yogasDoshas": "ಪ್ರಮುಖ ಯೋಗ / ದೋಷ ಮತ್ತು ಭಂಗ",
     "numerologySummary": "ಸಂಖ್ಯಾಶಾಸ್ತ್ರ ಸಾರಾಂಶ",
-    "plainNotes": "ಸರಳ ವಿವರಣೆ",
+    "plainNotes": "ಟಿಪ್ಪಣಿ",
     "remedyGuardrail": "ಪರಿಹಾರ ಸುರಕ್ಷತಾ ಮಾರ್ಗಸೂಚಿ",
     "goToMilan": "ವಿವಾಹ ಹೊಂದಾಣಿಕೆಗೆ ಹೋಗಿ →",
     "goToKutumba": "ಕುಟುಂಬ ವಿಭಾಗಕ್ಕೆ ಹೋಗಿ →",
@@ -210,6 +210,7 @@
       "dasha": "ದಶೆ",
       "transits": "ಗೋಚಾರ"
     },
+    "note": "ಟಿಪ್ಪಣಿ",
     "expandDetails": "ವಿವರಗಳನ್ನು ತೆರೆಯಿರಿ",
     "collapseDetails": "ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ"
   },

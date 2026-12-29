@@ -245,3 +245,44 @@ export interface DomainError {
   readonly message: string;
   readonly field?: string;
 }
+
+/** Event category inside the 10-year decade timeline span (`<= 2040-12-31`). */
+export type TimelineBoundaryKind =
+  | "TransitShift"
+  | "RetrogradeStation"
+  | "SadeSatiPhase"
+  | "AshtamaShaniPhase"
+  | "MahadashaBoundary"
+  | "AntardashaBoundary"
+  | "PratyantardashaBoundary";
+
+/** Title Case time-step unit metadata exported across the WASM boundary. */
+export type TimelineStepUnit = "Day" | "Week" | "Month" | "Year";
+
+/** Title Case trait keywords for a Vedic graha (e.g., `Wisdom, Dharma, Growth`). */
+export interface GrahaKeywordEntry {
+  readonly graha: GrahaId;
+  readonly keywords: string;
+}
+
+/** Single decade timeline event carrying internal ISO math date and `DD/MM/YYYY` display date. */
+export interface TimelineBoundaryEvent {
+  readonly kind: TimelineBoundaryKind;
+  readonly isoDate: string;
+  readonly displayDate: string;
+  readonly label: string;
+  readonly graha?: GrahaId;
+  readonly signIndex?: number;
+}
+
+/** Decade-long timeline span anchored to an explicit evaluation date (`<= 2040-12-31`). */
+export interface DecadeTimelineSpan {
+  readonly anchorIsoDate: string;
+  readonly anchorDisplayDate: string;
+  readonly endIsoDate: string;
+  readonly endDisplayDate: string;
+  readonly cappedAtMax: boolean;
+  readonly stepLabels: readonly TimelineStepUnit[];
+  readonly grahaKeywords: readonly GrahaKeywordEntry[];
+  readonly events: readonly TimelineBoundaryEvent[];
+}

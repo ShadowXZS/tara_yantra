@@ -50,7 +50,6 @@ const HOUSE_CSS = `
 @media (max-width:767px){.ty-insp{position:fixed;left:0;right:0;bottom:0;z-index:var(--z-sheet);height:92dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;transition:transform var(--duration-sheet) var(--ease-standard)}.ty-insp[data-detent="peek"]{transform:translateY(calc(100% - 76px))}.ty-insp[data-detent="half"]{transform:translateY(48%)}.ty-insp[data-detent="full"]{transform:translateY(0)}}
 `;
 
-const nextDetent = (c: SheetDetent): SheetDetent => (c === "peek" ? "half" : c === "half" ? "full" : "peek");
 const resolveCursor = (chart: ChartOutput, exp?: string): string =>
   exp && isValidIsoDate(exp) ? clampDateIso(exp) : (isValidIsoDate(chart.badge.computedAtIso?.slice(0, 10) ?? "") ? chart.badge.computedAtIso.slice(0, 10) : "2026-12-29");
 
@@ -111,7 +110,6 @@ export function HouseInspector(props: HouseInspectorProps) {
   const house = Math.min(12, Math.max(1, props.selectedHouseNumber));
   const cursorIso = resolveCursor(props.chart, props.cursorDateIso);
   const isMobFull = props.viewportMode === "mobile" && props.sheetDetent === "full";
-  const toggleText = props.sheetDetent === "full" ? translate("inspector.collapseDetails", props.language) : translate("inspector.expandDetails", props.language);
   const onEsc = (e: KeyboardEvent<HTMLElement>): void => { if (e.key === "Escape" && props.sheetDetent !== "peek") props.onDetentChange("peek"); };
   const onTouchEnd = (e: TouchEvent<HTMLElement>): void => {
     const s = touchY.current; touchY.current = null; const end = e.changedTouches[0]?.clientY ?? null;
@@ -121,7 +119,6 @@ export function HouseInspector(props: HouseInspectorProps) {
     <>
       <div className="ty-insp-head">
         <h2 className="ty-insp-title ty-numeric">{translate("chart.houseLabel", props.language, { house })}</h2>
-        <button type="button" className="ty-touch-target ty-insp-btn ty-seg-opt no-print" onClick={() => props.onDetentChange(nextDetent(props.sheetDetent))}>{toggleText}</button>
       </div>
       <HouseControls house={house} lang={props.language} onSelectHouse={props.onSelectHouse} />
       <InspectorTabs activeTab={props.activeTab} lang={props.language} onTabChange={props.onTabChange} />

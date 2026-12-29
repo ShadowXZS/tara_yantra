@@ -74,7 +74,7 @@ function PrashnaSection(props: PrashnaAndRectifyBenchProps) {
       <h2 className="ty-pr-title">1-Click Prashna</h2>
       <div className="ty-pr-row ty-numeric">
         <span className="ty-pr-pill">{lat.toFixed(4)}° N, {lon.toFixed(4)}° E</span>
-        <span className="ty-pr-pill">Arudha: {props.horarySeed} % 12 = {props.horarySeed % 12} ({props.arudhaSignLabel})</span>
+        <span className="ty-pr-pill">Arudha Sign: {props.arudhaSignLabel}</span>
       </div>
       <div className="ty-pr-row">
         <select className="ty-touch-target ty-pr-input" aria-label="Horary scheme" value={props.horaryScheme} onChange={onScheme}><option value="Kp249">KP 1–249</option><option value="Kp108">KP 1–108</option></select>

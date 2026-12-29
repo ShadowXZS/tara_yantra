@@ -91,7 +91,7 @@ export function NorthIndianChart(props: NorthIndianChartProps) {
     if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setFocusHouse(((house + 10) % 12) + 1); }
   };
   return (
-    <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 440 }}>
+    <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 520 }}>
       <svg viewBox="0 0 400 400" width="100%" role="presentation" style={{ display: "block", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border-standard)", background: "var(--color-surface-elevated)" }}>
         <defs><radialGradient id="ty-north-orb" cx="50%" cy="50%" r="55%"><stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.28" /><stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0" /></radialGradient></defs>
         {DIAMOND_SLOTS.map((slot) => {

@@ -103,7 +103,7 @@ export function SouthIndianChart(props: ChartCommonProps) {
     if (next !== null) { e.preventDefault(); setFocusIdx(next); }
   };
   return (
-    <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 440 }}>
+    <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 520 }}>
       <svg viewBox="0 0 400 400" width="100%" role="presentation" style={{ display: "block", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border-standard)", background: "var(--color-surface-elevated)" }}>
         <defs><radialGradient id="ty-south-orb" cx="50%" cy="50%" r="55%"><stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.28" /><stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0" /></radialGradient></defs>
         {SIGN_SLOTS.map((slot, idx) => {
@@ -121,9 +121,6 @@ export function SouthIndianChart(props: ChartCommonProps) {
           );
         })}
         <rect x={100} y={100} width={200} height={200} fill="var(--color-surface-base)" stroke="var(--color-border-subtle)" strokeWidth={1} />
-        <text x={200} y={188} textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--color-text-primary)">{heading}</text>
-        <text x={200} y={208} textAnchor="middle" fontSize="11" fill="var(--color-text-muted)">{`${translate("badges.drikGanitaShort", props.language)} · ${props.chart.badge.houseSystem}`}</text>
-        <text x={200} y={226} textAnchor="middle" fontSize="10" fill="var(--color-text-muted)">{"±5° Orb · ⇆ Chalit · D Direct"}</text>
       </svg>
     </section>
   );

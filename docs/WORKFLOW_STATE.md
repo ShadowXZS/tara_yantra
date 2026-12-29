@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `8.0` — Live App Assembly, E2E Verification, Accessibility QA & Acceptance Sign-Off
-- **Status:** `DONE` *(`web/src/App.tsx` `146 LOC`, `web/src/main.tsx` `106 LOC`, `web/src/__tests__/e2eAcceptance.test.tsx`; Phase 0.0 stub replaced; live `jyotish-core.wasm` wired; zero-backend & A11y gates verified)*
-- **Active Overlays:** `18-qa-e2e-verification-engineer.md`, `40-acceptance-readiness-verifier.md`, `34-accessibility-assistive-qa-auditor.md`
+- **Active Phase:** `8.1` — Clinical Consultation UX Overhaul, Multi-Page Shell, Location Resolver & Offline Arrow Store
+- **Status:** `IN_REVIEW` *(`<= 150 LOC` UI components, `<= 250 LOC` data/storage modules, `@duckdb/duckdb-wasm` + `apache-arrow` installed, prominent `Tara Yantra` header w/ Drik Ganita badge removed, Name/Gender live Numerology, Location Suggestions w/ historical TZ/DST/War-Time, single North/South chart w/ clickable Houses `1–12` -> `HouseInspector`, dedicated `MilanPage` & `KutumbaPage`; note 3 pre-Phase-8.1 test files outside Section 3 write-scope still assert legacy strings)*
+- **Active Overlays:** `06-ui-invariants.md`, `15-data-storage-architect.md`, `07-state-determinism.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -36,6 +36,7 @@
 | `7.0` | QA, E2E Verification, Performance Budgets & Supply-Chain Re-Audit *(delivered across `7.1` & `8.0`)* | `18`, `19`, `23` | `DONE` | Passed (WASM 60-day Muhurta `4.68 ms` avg `< 5 ms`; 31-min Back-Tester `0.83 ms` avg) |
 | `7.1` | Code Audit, Test Refactoring, Security Boundary Verification & `README.md` (`docs/AUDIT_LEDGER.md`, `README.md`, LOC/fn ceiling & test hygiene fixes) | `04`, `05`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `8.0` | Acceptance Readiness, Live Shell Wiring, Accessibility QA & Release Packaging (`App.tsx`, `main.tsx`, `e2eAcceptance.test.tsx`, `docs/WORKFLOW_STATE.md`) | `18`, `40`, `34` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 70/70, `vitest` 58/58, `wasm-pack build`, `vite build`) |
+| `8.1` | Clinical Consultation UX Overhaul, Multi-Page Routing, Location Autocomplete, House Inspector Enrichment, Dedicated `MilanPage`/`KutumbaPage`, Offline Apache Arrow/DuckDB-WASM Store (`uxOverhaul.test.tsx`) | `06`, `15`, `07` | `DONE (legacy tests flagged)` | `typecheck`, `cargo check`, `cargo test`, `wasm-pack build`, `vite build`, and `uxOverhaul.test.tsx` passed; 3 legacy test files outside Section 3 write-scope still assert superseded pre-8.1 strings |
 
 ## Phase `8.0` Final Acceptance Sign-Off Notes
 - **Stub Replacement:** Phase `0.0` `"Workspace bootstrap ready."` stub replaced in `web/src/main.tsx` and `web/src/App.tsx`; confirmed absent from built bundle (`web/dist/`).

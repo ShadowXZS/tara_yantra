@@ -5,6 +5,7 @@
  */
 import { getAscendantGlyph, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
+import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 
 export type ChartLayout = "south" | "north";
 export type PdfPresetKey = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
@@ -101,7 +102,7 @@ function computeDashaSummary(chart: ChartOutput): { readonly balance: string; re
   const balance = `${VIM_ORDER[sIdx]} · ${Math.floor(balY)}y ${Math.floor((balY % 1) * 12)}m`;
   for (let i = 0; i < 18; i += 1) {
     const mi = (sIdx + i) % 9; const dur = (VIM_YRS[mi] ?? 7) * 365.25 * 86_400_000;
-    if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${VIM_ORDER[mi]} MD / ${VIM_ORDER[ai]} AD (${new Date(Math.max(bMs, aCur)).toISOString().slice(0, 10)} → ${new Date(aCur + aDur).toISOString().slice(0, 10)})` }; aCur += aDur; } }
+    if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${VIM_ORDER[mi]} MD / ${VIM_ORDER[ai]} AD (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} -> ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } }
     cur += dur;
   }
   return { balance, active: "—" };
@@ -163,8 +164,8 @@ function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
   return [...ops, "Q"];
 }
 function buildPdfLinesWithGuides(payload: PdfReportPayload): readonly string[] {
-  const raw = [...payload.lines];
-  if (!raw.some((l) => l.includes("AI Summary:") || l.includes(PDF_API_KEY_NOT_CONFIGURED))) raw.push(`AI Summary: ${resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured)}`);
+  const raw = payload.lines.map((l) => formatIsoDatesInText(l));
+  if (!raw.some((l) => l.includes("AI Summary:") || l.includes(PDF_API_KEY_NOT_CONFIGURED))) raw.push(`AI Summary: ${formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured))}`);
   if (!raw.some((l) => l.includes("What Each Section Means"))) raw.push("What Each Section Means:", ...getSectionMeaningGuide(payload.preset).map((g) => `- ${g}`));
   return raw.flatMap((line) => wrapTextLines(line, 92));
 }
@@ -224,12 +225,12 @@ export function buildPdfDocument(payload: PdfReportPayload): Uint8Array {
   return assemblePdf([ascii("<< /Type /Catalog /Pages 2 0 R >>"), ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`), concatBytes([ascii(`<< /Type /XObject /Subtype /Image /Width ${CW} /Height ${CH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`), jpeg, ascii("\nendstream")]), concatBytes([ascii(`<< /Length ${drawCmd.byteLength} >>\nstream\n`), drawCmd, ascii("\nendstream")])]);
 }
 export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali"): readonly string[] {
-  const lines: string[] = summary ? [summary] : [];
+  const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
   if (chart) {
     const d = buildDossierSections(chart, lang);
-    lines.push(`DOB: ${chart.input.birthDateIso} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `Dasha Balance: ${d.dashaBalance} | Active: ${d.dashaActive}`, `Numerology: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `H${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | H${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `Yoga/Dosha: ${y}`), `Remedy Guardrail: ${d.remedyNote}`);
+    lines.push(`DOB: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `Dasha Balance: ${d.dashaBalance} | Active: ${formatIsoDatesInText(d.dashaActive)}`, `Numerology: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `H${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | H${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `Yoga/Dosha: ${y}`), `Remedy Guardrail: ${d.remedyNote}`);
   }
-  return [...lines, `AI Summary: ${resolvePdfAiSummaryText(aiSummary, Boolean(aiSummary))}`, "What Each Section Means:", ...getSectionMeaningGuide(preset).map((g) => `- ${g}`)];
+  return [...lines, `AI Summary: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, Boolean(aiSummary)))}`, "What Each Section Means:", ...getSectionMeaningGuide(preset).map((g) => `- ${g}`)];
 }
 export function downloadReportPdf(payload: PdfReportPayload): boolean {
   if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;

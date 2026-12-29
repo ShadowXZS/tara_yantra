@@ -2,8 +2,8 @@ import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
 import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
 import { getAscendantGlyph, translate } from "../i18n/i18n";
-import { loadPersistedKutumbaMembers } from "../state/consultationStore";
-import { resolveEmblemSrc, type ClinicLetterheadPrefs } from "../storage/localPrefs";
+import { loadActiveProfileId, loadPersistedKutumbaMembers, loadPersistedMilanState } from "../state/consultationStore";
+import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { PDF_API_KEY_NOT_CONFIGURED, buildDossierSections, getSectionMeaningGuide, loadSelectedMuhurtaSlip, resolvePdfAiSummaryText } from "./pdfExport";
@@ -18,12 +18,13 @@ export const PRINT_PRESETS: readonly PrintPresetMeta[] = [
 ] as const;
 
 export interface MatchSummaryRow { readonly factor: string; readonly score: string; readonly status: string; }
-export interface KutumbaMemberCard { readonly relation: ImmediateRelation; readonly name: string; readonly ascLabel: string; readonly keyGraha: string; }
+export interface KutumbaMemberCard { readonly relation: ImmediateRelation; readonly name: string; readonly ascLabel: string; readonly keyGraha: string; readonly birthDateIso?: string; }
 export interface KutumbaDashaSpan { readonly memberName: string; readonly periodLabel: string; readonly startYear: number; readonly endYear: number; }
 export interface MuhurtaSlot { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
 export interface PrintReportSheetProps {
   readonly preset: PrintPresetId; readonly language: Language; readonly title: string;
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean;
+  readonly primaryProfileId?: string; readonly storage?: StorageLike | null;
   readonly onToggleLetterhead?: (next: boolean) => void; readonly onNavigateSection?: (target: "milan" | "kutumba" | "panchang") => void;
   readonly verificationUrl: string; readonly ayanamsha?: Ayanamsha; readonly chart?: ChartOutput;
   readonly chartLayout?: "south" | "north"; readonly matchRows?: readonly MatchSummaryRow[];
@@ -61,22 +62,11 @@ const LetterheadBlock = (p: { readonly letterhead: ClinicLetterheadPrefs; readon
 const EmptyCta = (p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "kutumba" | "panchang"; readonly onNavigate?: (t: "milan" | "kutumba" | "panchang") => void }) => (
   <div className="ty-print-cta ty-print-avoid-break" role="status"><p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p><button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button></div>
 );
-const PRESET_TERMS: Record<PrintPresetId, readonly ShastricTermKey[]> = {
-  single_kundali: ["lagna", "nakshatra", "mahadashaAntardasha"],
-  vivaha_milan: ["rajju", "kujaDosha"],
-  kutumba_summary: ["sadeSati", "mahadashaAntardasha"],
-  muhurta_slip: ["nakshatra", "gochara"],
-};
+const PRESET_TERMS: Record<PrintPresetId, readonly ShastricTermKey[]> = { single_kundali: ["lagna", "nakshatra", "mahadashaAntardasha"], vivaha_milan: ["rajju", "kujaDosha"], kutumba_summary: ["sadeSati", "mahadashaAntardasha"], muhurta_slip: ["nakshatra", "gochara"] };
 const AiAndGuideSections = (p: { readonly preset: PrintPresetId; readonly lang: Language; readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly providerLabel?: string; readonly modelId?: string }) => {
-  const hasText = Boolean(p.aiSummary && p.aiSummary.trim().length > 0);
-  const badge = hasText ? [p.providerLabel, p.modelId].filter(Boolean).join(" · ") || "AI Summary" : PDF_API_KEY_NOT_CONFIGURED;
+  const hasText = Boolean(p.aiSummary && p.aiSummary.trim().length > 0); const badge = hasText ? [p.providerLabel, p.modelId].filter(Boolean).join(" · ") || "AI Summary" : PDF_API_KEY_NOT_CONFIGURED;
   const boxStyle = { display: "grid", gap: "var(--space-1)", padding: "var(--space-2) var(--space-3)", border: "1px solid var(--palette-light-border-standard)", borderRadius: "var(--radius-sm)", background: "var(--palette-light-base)", color: "var(--palette-light-ink)", fontSize: "var(--text-body-sm)" } as const;
-  return (
-    <>
-      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>AI Summary</h3><span className="ty-print-badge">{badge}</span></div><div style={boxStyle}>{formatIsoDatesInText(resolvePdfAiSummaryText(p.aiSummary, p.aiConfigured))}</div></section>
-      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">What Each Section Means</h3><div style={boxStyle}>{getSectionMeaningGuide(p.preset).map((line) => <p key={line} className="ty-print-meta">{formatIsoDatesInText(line)}</p>)}{PRESET_TERMS[p.preset].map((term) => <ShastricTermHint key={term} term={term} language={p.lang} mode="inline" />)}</div></section>
-    </>
-  );
+  return (<><section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>AI Summary</h3><span className="ty-print-badge">{badge}</span></div><div style={boxStyle}>{formatIsoDatesInText(resolvePdfAiSummaryText(p.aiSummary, p.aiConfigured))}</div></section><section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">What Each Section Means</h3><div style={boxStyle}>{getSectionMeaningGuide(p.preset).map((line) => <p key={line} className="ty-print-meta">{formatIsoDatesInText(line)}</p>)}{PRESET_TERMS[p.preset].map((term) => <ShastricTermHint key={term} term={term} language={p.lang} mode="inline" />)}</div></section></>);
 };
 const DashaGanttRows = (props: { readonly rows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly heading: string }) => (
   <div className="ty-print-section" data-section="kutumba-dasha-gantt"><h3 className="ty-print-section-title">{props.heading} ({props.startYear}–{props.startYear + 10})</h3>{props.rows.map((row) => {
@@ -110,12 +100,19 @@ function SingleKundaliBody(props: { readonly chart?: ChartOutput; readonly layou
     </>
   );
 }
-function PresetContent(props: PrintReportSheetProps) {
+const resolveMilanAi = (props: PrintReportSheetProps, profileId: string): string | null => {
+  if (props.aiSummary && props.aiSummary.trim().length > 0) return props.aiSummary;
+  if (props.preset !== "vivaha_milan") return props.aiSummary ?? null;
+  const saved = loadPersistedMilanState(props.storage, profileId).rankedMatches.filter((m) => m.aiSummary && m.aiSummary.trim().length > 0);
+  return saved.length > 0 ? saved.map((m) => `${m.candidateName}: ${m.aiSummary}`).join(" | ") : (props.aiSummary ?? null);
+};
+function PresetContent(props: PrintReportSheetProps & { readonly profileId: string }) {
   const startYear = props.ganttStartYear ?? 2026; const lang = props.language;
   if (props.preset === "vivaha_milan") {
-    const rows = props.matchRows ?? [];
+    const persisted = props.matchRows === undefined ? loadPersistedMilanState(props.storage, props.profileId).rankedMatches : [];
+    const rows: readonly MatchSummaryRow[] = props.matchRows ?? persisted.map((m) => ({ factor: `#${m.rank} ${m.candidateName}${m.placeLabel ? ` (${m.placeLabel})` : ""}`, score: `${m.ashtakootaScore} / ${m.maxScore} · DK ${m.dashakootaPassed}/10`, status: `Rajju: ${m.rajjuSeverity} · Kuja: ${m.kujaCompatible ? "Balanced" : "Mismatch"} · Papa: ${m.papaBalanced ? "Balanced" : "Review"} · Sandhi: ${m.dashaSandhiOverlap ? "Overlap" : "Clear"}${m.vedhaAfflicted ? " · Vedha" : ""}` }));
     if (rows.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyMilan" ctaKey="print.goToMilan" target="milan" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return <section className="ty-print-section" aria-label="Match summary">{rows.map((r) => <div key={r.factor} className="ty-print-match-row ty-print-avoid-break"><strong>{r.factor}</strong><span className="ty-numeric">{r.score}</span><span>{r.status}</span></div>)}</section>;
+    return <section className="ty-print-section" aria-label="Match summary">{rows.map((r) => <div key={r.factor} className="ty-print-match-row ty-print-avoid-break"><strong>{r.factor}</strong><span className="ty-numeric">{r.score}</span><span>{formatIsoDatesInText(r.status)}</span></div>)}</section>;
   }
   if (props.preset === "muhurta_slip") {
     const persisted = props.muhurtaSlots === undefined ? loadSelectedMuhurtaSlip() : null;
@@ -124,25 +121,25 @@ function PresetContent(props: PrintReportSheetProps) {
     return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break"><strong className="ty-numeric">{formatDDMMYYYY(s.dateIso)} · {s.window}</strong><span>{s.taraLabel}</span><span>{s.quality}</span></div>)}</section>;
   }
   if (props.preset === "kutumba_summary") {
-    const live = props.kutumbaMembers === undefined ? loadPersistedKutumbaMembers() : [];
-    const members: readonly KutumbaMemberCard[] = props.kutumbaMembers ?? live.map((m) => ({ relation: m.role, name: m.name, ascLabel: m.fallbackRashi, keyGraha: m.fallbackNakshatra }));
+    const live = props.kutumbaMembers === undefined ? loadPersistedKutumbaMembers(props.storage, props.profileId) : [];
+    const members: readonly KutumbaMemberCard[] = props.kutumbaMembers ?? live.map((m) => ({ relation: m.role, name: m.name, ascLabel: m.fallbackRashi, keyGraha: m.fallbackNakshatra, birthDateIso: m.birthDateIso }));
     const dashas = props.dashaRows ?? live.map((m) => ({ memberName: m.name, periodLabel: m.role, startYear, endYear: startYear + 4 }));
     const remedies = props.sharedRemedies ?? (members.length > 0 ? ["Weekly household lamp lighting and shared gratitude practice."] : []);
     if (members.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyKutumba" ctaKey="print.goToKutumba" target="kutumba" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return (<><section className="ty-print-section" data-section="kutumba-mini-charts" aria-label="Family mini-charts"><h3 className="ty-print-section-title">{translate("print.familyMiniCharts", lang)}</h3><div className="ty-kutumba-grid">{members.slice(0, 4).map((m) => <div key={`${m.relation}-${m.name}`} className="ty-print-chart-box ty-print-avoid-break"><strong>{m.relation}: {m.name}</strong><span className="ty-numeric">{getAscendantGlyph(lang)} {m.ascLabel} · {m.keyGraha}</span></div>)}</div></section><DashaGanttRows rows={dashas} startYear={startYear} heading={translate("print.dashaGantt", lang)} /><div className="ty-print-page ty-print-page-break" data-section="kutumba-shared-remedies"><h3 className="ty-print-section-title">{translate("print.sharedRemedies", lang)}</h3>{remedies.map((note) => <div key={note} className="ty-print-remedy-card ty-print-avoid-break">{note}</div>)}</div></>);
+    return (<><section className="ty-print-section" data-section="kutumba-mini-charts" aria-label="Family mini-charts"><h3 className="ty-print-section-title">{translate("print.familyMiniCharts", lang)}</h3><div className="ty-kutumba-grid">{members.slice(0, 6).map((m) => <div key={`${m.relation}-${m.name}`} className="ty-print-chart-box ty-print-avoid-break"><strong>{m.relation}: {m.name}</strong><span className="ty-numeric">{getAscendantGlyph(lang)} {m.ascLabel} · {m.keyGraha}{m.birthDateIso ? ` · ${formatDDMMYYYY(m.birthDateIso)}` : ""}</span></div>)}</div></section><DashaGanttRows rows={dashas} startYear={startYear} heading={translate("print.dashaGantt", lang)} /><div className="ty-print-page ty-print-page-break" data-section="kutumba-shared-remedies"><h3 className="ty-print-section-title">{translate("print.sharedRemedies", lang)}</h3>{remedies.map((note) => <div key={note} className="ty-print-remedy-card ty-print-avoid-break">{formatIsoDatesInText(note)}</div>)}</div></>);
   }
   return <SingleKundaliBody {...(props.chart ? { chart: props.chart } : {})} layout={props.chartLayout ?? "south"} lang={lang} dashaRows={props.dashaRows ?? []} startYear={startYear} ganttHeading={translate("print.dashaGantt", lang)} />;
 }
 export function PrintReportSheet(props: PrintReportSheetProps) {
-  const lang = props.language;
+  const lang = props.language; const profileId = props.primaryProfileId ?? loadActiveProfileId(props.storage);
   const meta = PRINT_PRESETS.find((p) => p.id === props.preset) ?? { id: "single_kundali", label: "Clinic Kundali", heading: "Single Kundali" };
   return (
     <article className="ty-print-sheet" data-theme="light" lang={lang} data-preset={props.preset}>
       {props.onToggleLetterhead ? <button type="button" className="no-print ty-touch-target ty-print-toggle" aria-pressed={props.showLetterhead} onClick={() => props.onToggleLetterhead?.(!props.showLetterhead)}>{props.showLetterhead ? translate("print.hideLetterhead", lang) : translate("print.showLetterhead", lang)}</button> : null}
       {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} qrPayload={props.verificationUrl} /> : null}
       <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div></div>
-      <PresetContent {...props} />
-      <AiAndGuideSections preset={props.preset} lang={lang} aiSummary={props.aiSummary ?? null} {...(props.aiConfigured !== undefined ? { aiConfigured: props.aiConfigured } : {})} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
+      <PresetContent {...props} profileId={profileId} />
+      <AiAndGuideSections preset={props.preset} lang={lang} aiSummary={resolveMilanAi(props, profileId)} {...(props.aiConfigured !== undefined ? { aiConfigured: props.aiConfigured } : {})} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
       {!props.showLetterhead ? <div className="ty-print-footer ty-print-avoid-break" style={{ justifyContent: "flex-end" }}><QrCodeSvg payload={props.verificationUrl} /></div> : null}
     </article>
   );

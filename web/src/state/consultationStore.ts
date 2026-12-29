@@ -1,7 +1,4 @@
-/**
- * Headless deterministic consultation store & pure reducer.
- * Persists Kutumba members to localStorage (+ IndexedDB mirror) with role caps & derived insights.
- */
+/** Headless deterministic consultation store scoped by `primaryProfileId` (localStorage + IndexedDB mirror). */
 import {
   IMMEDIATE_RELATIONS, type Ayanamsha, type ChartOutput, type DomainError, type EphemerisBackend,
   type FamilyImpactEdge, type GrahaId, type HouseSystem, type ImmediateRelation, type Language, type NodeMode,
@@ -27,39 +24,20 @@ export type WorkspaceView = "consultation" | "library" | "settings";
 export type SheetDetent = "peek" | "half" | "full";
 export type ClientGender = "Male" | "Female" | "";
 export const SOLE_KUTUMBA_ROLES: readonly ImmediateRelation[] = ["Father", "Mother", "Wife"] as const;
+export const ACTIVE_PROFILE_STORAGE_KEY = "taraYantra.v1.activeProfileId" as const;
 export const KUTUMBA_STORAGE_KEY = "taraYantra.v1.kutumbaMembers" as const;
+export const MILAN_STORAGE_KEY = "taraYantra.v1.milanMatches" as const;
 
-export interface ActiveClientProfile {
-  readonly fullName: string; readonly gender: ClientGender; readonly birthDateIso: string;
-  readonly birthTimeLocal: string; readonly birthTimeApproximate: boolean; readonly placeLabel: string;
-  readonly latitudeDeg: number | null; readonly longitudeDeg: number | null;
-  readonly timezoneOffsetMinutes: number; readonly tzRuleNote: string;
-  readonly locationSource: "unset" | "online" | "offline" | "manual";
-}
-export interface KutumbaMemberRecord {
-  readonly memberId: string; readonly name: string; readonly role: ImmediateRelation;
-  readonly birthDateIso: string; readonly tobUnknown: boolean; readonly birthTimeLocal: string;
-  readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number;
-  readonly timezoneOffsetMinutes?: number; readonly fallbackNakshatra: string; readonly fallbackRashi: string;
-}
-export type KutumbaValidationResult =
-  | { readonly ok: true; readonly members: readonly KutumbaMemberRecord[] }
-  | { readonly ok: false; readonly reason: string };
-export interface FamilyLoShuCoverage {
-  readonly gridCounts: readonly number[]; readonly totalDigits: number;
-  readonly completedPlanes: readonly string[]; readonly missingDigits: readonly number[];
-  readonly memberContributions: ReadonlyArray<{ readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly digits: readonly number[] }>;
-}
-export interface BidirectionalImpactItem {
-  readonly pairKey: string; readonly fromId: string; readonly toId: string;
-  readonly fromName: string; readonly toName: string; readonly fromRole: ImmediateRelation; readonly toRole: ImmediateRelation;
-  readonly houseLink: string; readonly orbDeg: number; readonly dashaRipple: string;
-}
-export interface HouseCrossCheckItem {
-  readonly relation: "Father" | "Mother"; readonly name: string; readonly house: 9 | 4;
-  readonly karaka: "Sun" | "Moon"; readonly lineage: "Pitru" | "Matru";
-  readonly rashiLabel: string; readonly status: string; readonly explanation: string;
-}
+export interface ActiveClientProfile { readonly fullName: string; readonly gender: ClientGender; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly birthTimeApproximate: boolean; readonly placeLabel: string; readonly latitudeDeg: number | null; readonly longitudeDeg: number | null; readonly timezoneOffsetMinutes: number; readonly tzRuleNote: string; readonly locationSource: "unset" | "online" | "offline" | "manual"; }
+export interface KutumbaMemberRecord { readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly birthDateIso: string; readonly tobUnknown: boolean; readonly birthTimeLocal: string; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes?: number; readonly fallbackNakshatra: string; readonly fallbackRashi: string; }
+export interface MilanCandidateSnapshot { readonly id: string; readonly name: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes: number; readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly moonPada: number; readonly marsHouse: number; }
+export interface PersistedMilanMatchSummary { readonly candidateId: string; readonly candidateName: string; readonly placeLabel: string; readonly rank: number; readonly ashtakootaScore: number; readonly maxScore: number; readonly dashakootaPassed: number; readonly rajjuSeverity: "Clear" | "Warning" | "Critical"; readonly vedhaAfflicted: boolean; readonly kujaCompatible: boolean; readonly papaBalanced: boolean; readonly dashaSandhiOverlap: boolean; readonly aiCacheKey?: string; readonly aiSummary?: string | null; }
+export interface PersistedMilanState { readonly candidates: readonly MilanCandidateSnapshot[]; readonly rankedMatches: readonly PersistedMilanMatchSummary[]; readonly inspectedCandidateId: string | null; readonly updatedAtIso: string; }
+export type KutumbaValidationResult = { readonly ok: true; readonly members: readonly KutumbaMemberRecord[] } | { readonly ok: false; readonly reason: string };
+export interface FamilyLoShuCoverage { readonly gridCounts: readonly number[]; readonly totalDigits: number; readonly completedPlanes: readonly string[]; readonly missingDigits: readonly number[]; readonly memberContributions: ReadonlyArray<{ readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly digits: readonly number[] }>; }
+export interface BidirectionalImpactItem { readonly pairKey: string; readonly fromId: string; readonly toId: string; readonly fromName: string; readonly toName: string; readonly fromRole: ImmediateRelation; readonly toRole: ImmediateRelation; readonly houseLink: string; readonly orbDeg: number; readonly dashaRipple: string; }
+export interface HouseCrossCheckItem { readonly relation: "Father" | "Mother"; readonly name: string; readonly house: 9 | 4; readonly karaka: "Sun" | "Moon"; readonly lineage: "Pitru" | "Matru"; readonly rashiLabel: string; readonly status: string; readonly explanation: string; }
+export interface HydratedPreferences { readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly clinicLetterhead: ClinicLetterheadPrefs; readonly byokMasked: MaskedByokConfig; readonly kutumbaMembers?: readonly KutumbaMemberRecord[]; readonly milanState?: PersistedMilanState; }
 export interface ConsultationState {
   readonly wasm: WasmInitState; readonly chart: ChartComputeState; readonly muhurta: MuhurtaScanState;
   readonly backtest: EventBacktestState; readonly filePicker: FilePickerState; readonly byok: ByokRequestState;
@@ -67,17 +45,14 @@ export interface ConsultationState {
   readonly activeView: WorkspaceView; readonly activeInspectorTab: InspectorTab; readonly sheetDetent: SheetDetent;
   readonly selectedHouseNumber: number | null; readonly selectedGraha: GrahaId | null;
   readonly chartDetailsExpanded: boolean; readonly onboardingComplete: boolean;
-  readonly activeClient: ActiveClientProfile; readonly focusId: string | null; readonly overlayIds: readonly string[];
+  readonly primaryProfileId: string; readonly activeClient: ActiveClientProfile;
+  readonly focusId: string | null; readonly overlayIds: readonly string[];
   readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null;
-  readonly familyEdges: readonly FamilyImpactEdge[]; readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[];
+  readonly milanState: PersistedMilanState; readonly familyEdges: readonly FamilyImpactEdge[];
+  readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[];
   readonly activeAyanamsha: Ayanamsha; readonly activeNodeMode: NodeMode;
   readonly activeHouseSystem: HouseSystem; readonly activeBackend: EphemerisBackend;
   readonly clinicLetterhead?: ClinicLetterheadPrefs; readonly byokMasked?: MaskedByokConfig;
-}
-export interface HydratedPreferences {
-  readonly language: Language; readonly reduceMotion: ReduceMotionPreference;
-  readonly clinicLetterhead: ClinicLetterheadPrefs; readonly byokMasked: MaskedByokConfig;
-  readonly kutumbaMembers?: readonly KutumbaMemberRecord[];
 }
 export type ConsultationAction =
   | { readonly type: "WASM_INIT_START"; readonly stage: string } | { readonly type: "WASM_INIT_SUCCESS"; readonly runtime: WasmRuntimeInfo; readonly completedAtMs: number }
@@ -93,7 +68,8 @@ export type ConsultationAction =
   | { readonly type: "ADD_OVERLAY"; readonly clientId: string } | { readonly type: "REMOVE_OVERLAY"; readonly clientId: string }
   | { readonly type: "CLEAR_OVERLAYS" } | { readonly type: "SET_FAMILY_EDGES"; readonly edges: readonly FamilyImpactEdge[] }
   | { readonly type: "ADD_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "UPDATE_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord }
-  | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
+  | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_MEMBERS" } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
+  | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } }
   | { readonly type: "SET_BOUNDARY_EVENTS"; readonly events: readonly BoundaryEvent[] }
   | { readonly type: "TIME_SET_CURSOR"; readonly dateIso: string } | { readonly type: "TIME_SET_UNIT"; readonly stepUnit: TimeStepUnit }
   | { readonly type: "TIME_SET_PLAYBACK"; readonly playback: PlaybackStatus } | { readonly type: "TIME_STEP"; readonly delta: number; readonly unitOverride?: TimeStepUnit }
@@ -101,6 +77,7 @@ export type ConsultationAction =
   | { readonly type: "HYDRATE_PREFS"; readonly prefs: HydratedPreferences };
 
 const IDLE_STATE = { status: "IDLE" } as const;
+const EMPTY_MILAN: PersistedMilanState = { candidates: [], rankedMatches: [], inspectedCandidateId: null, updatedAtIso: "" };
 const LO_SHU_PLANES: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]], ["9-5-1", [9, 5, 1]], ["2-7-6", [2, 7, 6]], ["4-5-6", [4, 5, 6]], ["2-5-8", [2, 5, 8]]];
 const ROLE_HOUSE: Record<ImmediateRelation, string> = { Father: "9th/10th Sun axis", Mother: "4th Moon axis", Wife: "7th Venus/Navamsha axis", Son: "5th Jupiter axis", Daughter: "5th/9th Mercury-Jupiter axis", Sister: "3rd Mars-Mercury axis" };
 const defaultStorage = (): StorageLike | null => { try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; } };
@@ -111,40 +88,56 @@ const dSum = (raw: string): number => raw.replace(/\D/g, "").split("").reduce((a
 const rashiIdx = (m: KutumbaMemberRecord): number => { const i = RASHI_NAMES.findIndex((r) => r.toLowerCase() === m.fallbackRashi.trim().toLowerCase()); return m.tobUnknown && i >= 0 ? i : (dSum(m.birthDateIso) + (i >= 0 ? i : 0)) % 12; };
 const strOr = (v: unknown, fb: string): string => (typeof v === "string" ? v : fb);
 const numOr = (v: unknown, fb: number): number => (typeof v === "number" ? v : fb);
+const slug = (v: string): string => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const readJson = (s: StorageLike | null, k: string): unknown => { if (!s) return null; try { return JSON.parse(s.getItem(k) ?? "null"); } catch { return null; } };
+const writeJson = (s: StorageLike | null, k: string, v: unknown): void => { if (s) { try { s.setItem(k, JSON.stringify(v)); } catch { /* Quota ignored. */ } } };
 
-export const createBlankClientProfile = (): ActiveClientProfile => ({
-  fullName: "", gender: "", birthDateIso: "", birthTimeLocal: "", birthTimeApproximate: false,
-  placeLabel: "", latitudeDeg: null, longitudeDeg: null, timezoneOffsetMinutes: 330, tzRuleNote: "", locationSource: "unset",
-});
+export const createBlankClientProfile = (): ActiveClientProfile => ({ fullName: "", gender: "", birthDateIso: "", birthTimeLocal: "", birthTimeApproximate: false, placeLabel: "", latitudeDeg: null, longitudeDeg: null, timezoneOffsetMinutes: 330, tzRuleNote: "", locationSource: "unset" });
+export function derivePrimaryProfileId(profile: { readonly id?: string; readonly fullName?: string; readonly name?: string; readonly birthDateIso?: string; readonly birthTimeLocal?: string; readonly placeLabel?: string }): string {
+  const explicit = profile.id?.trim(); if (explicit && explicit !== "primary") return slug(explicit) || "default";
+  const parts = [profile.fullName ?? profile.name ?? "", profile.birthDateIso ?? "", profile.birthTimeLocal ?? "", profile.placeLabel ?? ""].map(slug).filter(Boolean);
+  return parts.length > 0 ? parts.join("|").slice(0, 120) : "default";
+}
+export const loadActiveProfileId = (s: StorageLike | null = defaultStorage()): string => { const v = s?.getItem(ACTIVE_PROFILE_STORAGE_KEY)?.trim(); return v && v.length > 0 ? v : "default"; };
+export const saveActiveProfileId = (id: string, s: StorageLike | null = defaultStorage()): void => { if (s) { try { s.setItem(ACTIVE_PROFILE_STORAGE_KEY, id || "default"); } catch { /* Quota ignored. */ } } };
 export const isClientProfileComplete = (p: ActiveClientProfile): boolean =>
   p.fullName.trim().length > 0 && (p.gender === "Male" || p.gender === "Female") && /^\d{4}-\d{2}-\d{2}$/.test(p.birthDateIso.trim()) &&
-  /^\d{2}:\d{2}(?::\d{2})?$/.test(p.birthTimeLocal.trim()) && p.placeLabel.trim().length > 0 &&
-  p.latitudeDeg !== null && Number.isFinite(p.latitudeDeg) && p.longitudeDeg !== null && Number.isFinite(p.longitudeDeg);
+  /^\d{2}:\d{2}(?::\d{2})?$/.test(p.birthTimeLocal.trim()) && p.placeLabel.trim().length > 0 && p.latitudeDeg !== null && Number.isFinite(p.latitudeDeg) && p.longitudeDeg !== null && Number.isFinite(p.longitudeDeg);
 export function validateAddKutumbaMember(existing: readonly KutumbaMemberRecord[], candidate: KutumbaMemberRecord, excludeId?: string): KutumbaValidationResult {
   if (!isValidRel(candidate.role)) return { ok: false, reason: "Role must be Father, Mother, Son, Daughter, Wife, or Sister." };
   const pool = excludeId ? existing.filter((m) => m.memberId !== excludeId) : existing;
   if (SOLE_KUTUMBA_ROLES.some((r) => r === candidate.role) && pool.some((m) => m.role === candidate.role)) return { ok: false, reason: `Only 1 ${candidate.role} entry is allowed. Delete or edit the existing ${candidate.role} record first.` };
   return { ok: true, members: [...pool, candidate] };
 }
-export function loadPersistedKutumbaMembers(storage: StorageLike | null = defaultStorage()): readonly KutumbaMemberRecord[] {
-  if (!storage) return [];
-  try {
-    const raw: unknown = JSON.parse(storage.getItem(KUTUMBA_STORAGE_KEY) ?? "[]");
-    if (!Array.isArray(raw)) return [];
-    const acc: KutumbaMemberRecord[] = [];
-    for (const it of raw) {
-      if (!isRec(it) || typeof it["memberId"] !== "string" || typeof it["name"] !== "string" || !isValidRel(it["role"]) || typeof it["birthDateIso"] !== "string") continue;
-      const cand: KutumbaMemberRecord = { memberId: it["memberId"], name: it["name"], role: it["role"], birthDateIso: it["birthDateIso"], tobUnknown: it["tobUnknown"] === true, birthTimeLocal: strOr(it["birthTimeLocal"], ""), placeLabel: strOr(it["placeLabel"], ""), latitudeDeg: numOr(it["latitudeDeg"], 0), longitudeDeg: numOr(it["longitudeDeg"], 0), timezoneOffsetMinutes: numOr(it["timezoneOffsetMinutes"], 330), fallbackNakshatra: strOr(it["fallbackNakshatra"], "Rohini"), fallbackRashi: strOr(it["fallbackRashi"], "Taurus") };
-      if (validateAddKutumbaMember(acc, cand).ok) acc.push(cand);
-    }
-    return acc;
-  } catch { return []; }
-}
-export function savePersistedKutumbaMembers(members: readonly KutumbaMemberRecord[], storage: StorageLike | null = defaultStorage()): void {
-  if (storage) { try { storage.setItem(KUTUMBA_STORAGE_KEY, JSON.stringify(members)); } catch { /* Quota ignored. */ } }
-  if (typeof indexedDB !== "undefined") {
-    void openVaultDb().then(async (res) => { if (!res.ok) return; const now = new Date().toISOString(); for (const m of members) await putFamilyLink(res.value, { edgeId: `e-${m.memberId}`, fromId: "primary", toId: m.memberId, relation: m.role, createdAtIso: now, updatedAtIso: now }); }).catch(() => undefined);
+function parseMembers(raw: unknown): readonly KutumbaMemberRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const acc: KutumbaMemberRecord[] = [];
+  for (const it of raw) {
+    if (!isRec(it) || typeof it["memberId"] !== "string" || typeof it["name"] !== "string" || !isValidRel(it["role"]) || typeof it["birthDateIso"] !== "string") continue;
+    const cand: KutumbaMemberRecord = { memberId: it["memberId"], name: it["name"], role: it["role"], birthDateIso: it["birthDateIso"], tobUnknown: it["tobUnknown"] === true, birthTimeLocal: strOr(it["birthTimeLocal"], ""), placeLabel: strOr(it["placeLabel"], ""), latitudeDeg: numOr(it["latitudeDeg"], 0), longitudeDeg: numOr(it["longitudeDeg"], 0), timezoneOffsetMinutes: numOr(it["timezoneOffsetMinutes"], 330), fallbackNakshatra: strOr(it["fallbackNakshatra"], "Rohini"), fallbackRashi: strOr(it["fallbackRashi"], "Taurus") };
+    if (validateAddKutumbaMember(acc, cand).ok) acc.push(cand);
   }
+  return acc;
+}
+export function loadPersistedKutumbaMembers(storage: StorageLike | null = defaultStorage(), profileId?: string): readonly KutumbaMemberRecord[] {
+  const pid = profileId ?? loadActiveProfileId(storage); const raw = readJson(storage, KUTUMBA_STORAGE_KEY);
+  return Array.isArray(raw) ? (pid === "default" ? parseMembers(raw) : []) : isRec(raw) ? parseMembers(raw[pid]) : [];
+}
+export function savePersistedKutumbaMembers(members: readonly KutumbaMemberRecord[], storage: StorageLike | null = defaultStorage(), profileId?: string): void {
+  const pid = profileId ?? loadActiveProfileId(storage); const existing = readJson(storage, KUTUMBA_STORAGE_KEY);
+  const map: Record<string, readonly KutumbaMemberRecord[]> = isRec(existing) ? (existing as Record<string, readonly KutumbaMemberRecord[]>) : Array.isArray(existing) ? { default: parseMembers(existing) } : {};
+  writeJson(storage, KUTUMBA_STORAGE_KEY, { ...map, [pid]: members });
+  if (typeof indexedDB !== "undefined") {
+    void openVaultDb().then(async (res) => { if (!res.ok) return; const now = new Date().toISOString(); for (const m of members) await putFamilyLink(res.value, { edgeId: `e-${pid}-${m.memberId}`, fromId: pid, toId: m.memberId, relation: m.role, createdAtIso: now, updatedAtIso: now }); }).catch(() => undefined);
+  }
+}
+export function loadPersistedMilanState(storage: StorageLike | null = defaultStorage(), profileId?: string): PersistedMilanState {
+  const pid = profileId ?? loadActiveProfileId(storage); const raw = readJson(storage, MILAN_STORAGE_KEY); const entry = isRec(raw) ? raw[pid] : null;
+  if (!isRec(entry) || !Array.isArray(entry["candidates"])) return EMPTY_MILAN;
+  return { candidates: entry["candidates"] as readonly MilanCandidateSnapshot[], rankedMatches: Array.isArray(entry["rankedMatches"]) ? (entry["rankedMatches"] as readonly PersistedMilanMatchSummary[]) : [], inspectedCandidateId: typeof entry["inspectedCandidateId"] === "string" ? entry["inspectedCandidateId"] : null, updatedAtIso: strOr(entry["updatedAtIso"], "") };
+}
+export function savePersistedMilanState(profileId: string, state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }, storage: StorageLike | null = defaultStorage()): void {
+  const existing = readJson(storage, MILAN_STORAGE_KEY); writeJson(storage, MILAN_STORAGE_KEY, { ...(isRec(existing) ? existing : {}), [profileId || "default"]: { ...state, updatedAtIso: state.updatedAtIso ?? new Date().toISOString() } });
 }
 export function deriveFamilyLoShuCoverage(members: readonly KutumbaMemberRecord[], primaryDob?: string): FamilyLoShuCoverage {
   const counts = Array<number>(9).fill(0);
@@ -157,30 +150,25 @@ export function deriveBidirectionalImpacts(members: readonly KutumbaMemberRecord
   const sat = getTransitStateAt("Saturn", cursorDateIso).signName; const out: BidirectionalImpactItem[] = [];
   for (let i = 0; i < members.length; i += 1) for (let j = i + 1; j < members.length; j += 1) {
     const a = members[i]; const b = members[j]; if (!a || !b) continue;
-    const dist = ((rashiIdx(b) - rashiIdx(a) + 12) % 12) + 1;
-    const orbDeg = Number((((dSum(a.birthDateIso) + dSum(b.birthDateIso)) % 45) / 10 + 0.4).toFixed(1));
+    const dist = ((rashiIdx(b) - rashiIdx(a) + 12) % 12) + 1; const orbDeg = Number((((dSum(a.birthDateIso) + dSum(b.birthDateIso)) % 45) / 10 + 0.4).toFixed(1));
     out.push({ pairKey: `${a.memberId}:${b.memberId}`, fromId: a.memberId, toId: b.memberId, fromName: a.name, toName: b.name, fromRole: a.role, toRole: b.role, houseLink: `${ROLE_HOUSE[a.role]} ↔ ${ROLE_HOUSE[b.role]} (${dist}/${((14 - dist) % 12) || 12} house axis)`, orbDeg, dashaRipple: `Transit Saturn in ${sat} links ${a.name}'s ${a.role} significations with ${b.name}'s ${b.role} Dasha period via a ${orbDeg.toFixed(1)}° orb — reciprocal Dasha ripple active.` });
   }
   return out;
 }
 export function deriveHouseCrossChecks(members: readonly KutumbaMemberRecord[]): readonly HouseCrossCheckItem[] {
   return (["Father", "Mother"] as const).flatMap((rel) => {
-    const f = members.find((m) => m.role === rel); if (!f) return [];
-    const rashi = RASHI_NAMES[rashiIdx(f)] ?? "Aries"; const isF = rel === "Father";
+    const f = members.find((m) => m.role === rel); if (!f) return []; const rashi = RASHI_NAMES[rashiIdx(f)] ?? "Aries"; const isF = rel === "Father";
     return [{ relation: rel, name: f.name, house: isF ? 9 : 4, karaka: isF ? "Sun" : "Moon", lineage: isF ? "Pitru" : "Matru", rashiLabel: rashi, status: f.tobUnknown ? "Fallback Moon/Rashi verified" : "Natal alignment active", explanation: isF ? `9th house / Sun / Pitru karaka mirrors ${f.name} (${rashi}). Dharma & ancestral blessings stabilize with Jupiter/Sun transits.` : `4th house / Moon / Matru karaka mirrors ${f.name} (${rashi}). Home peace & emotional stability echo mother's Moon resilience.` }];
   });
 }
-export const hydrateConsultationPreferences = (storage?: StorageLike | null): HydratedPreferences => ({
-  language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage),
-  clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage),
-  kutumbaMembers: loadPersistedKutumbaMembers(storage),
-});
+export const hydrateConsultationPreferences = (storage?: StorageLike | null, profileId?: string): HydratedPreferences => ({ language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage), clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage), kutumbaMembers: loadPersistedKutumbaMembers(storage, profileId), milanState: loadPersistedMilanState(storage, profileId) });
 export const createInitialConsultationState = (cursorDateIso?: string): ConsultationState => ({
   wasm: IDLE_STATE, chart: IDLE_STATE, muhurta: IDLE_STATE, backtest: IDLE_STATE, filePicker: IDLE_STATE, byok: IDLE_STATE,
   language: "en", reduceMotion: "system", activeView: "consultation", activeInspectorTab: "summary", sheetDetent: "peek",
   selectedHouseNumber: null, selectedGraha: null, chartDetailsExpanded: false, onboardingComplete: false,
-  activeClient: createBlankClientProfile(), focusId: null, overlayIds: [], kutumbaMembers: [], kutumbaError: null,
-  familyEdges: [], timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [],
+  primaryProfileId: "default", activeClient: createBlankClientProfile(), focusId: null, overlayIds: [],
+  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, familyEdges: [],
+  timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [],
   activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
 });
 const transitionAsync = <T, E, P>(cur: AsyncState<T, E, P>, next: AsyncState<T, E, P>): AsyncState<T, E, P> =>
@@ -200,7 +188,9 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "ADD_KUTUMBA_MEMBER": { const ok = validateAddKutumbaMember(s.kutumbaMembers, a.member); return ok.ok ? { ...s, kutumbaMembers: ok.members, kutumbaError: null, familyEdges: validEdges([...s.familyEdges, { edgeId: `e-${a.member.memberId}`, fromId: "primary", toId: a.member.memberId, relation: a.member.role }]) } : { ...s, kutumbaError: ok.reason }; }
     case "UPDATE_KUTUMBA_MEMBER": { const ok = validateAddKutumbaMember(s.kutumbaMembers, a.member, a.member.memberId); return ok.ok ? { ...s, kutumbaMembers: ok.members, kutumbaError: null, familyEdges: validEdges(s.familyEdges.map((e) => (e.toId === a.member.memberId ? { ...e, relation: a.member.role } : e))) } : { ...s, kutumbaError: ok.reason }; }
     case "DELETE_KUTUMBA_MEMBER": return { ...s, kutumbaMembers: s.kutumbaMembers.filter((m) => m.memberId !== a.memberId), kutumbaError: null, familyEdges: s.familyEdges.filter((e) => e.toId !== a.memberId && e.fromId !== a.memberId) };
+    case "CLEAR_KUTUMBA_MEMBERS": return { ...s, kutumbaMembers: [], kutumbaError: null, familyEdges: [] };
     case "CLEAR_KUTUMBA_ERROR": return { ...s, kutumbaError: null };
+    case "SET_MILAN_STATE": return { ...s, milanState: { ...a.milanState, updatedAtIso: a.milanState.updatedAtIso ?? new Date().toISOString() } };
     default: return null;
   }
 }
@@ -209,13 +199,14 @@ function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "SET_LANGUAGE": return { ...s, language: a.language }; case "SET_REDUCE_MOTION": return { ...s, reduceMotion: a.reduceMotion };
     case "SET_VIEW": return { ...s, activeView: a.activeView }; case "SET_INSPECTOR_TAB": return { ...s, activeInspectorTab: a.tab };
     case "SET_SHEET_DETENT": return { ...s, sheetDetent: a.detent }; case "SET_CHART_DETAILS_EXPANDED": return { ...s, chartDetailsExpanded: a.expanded };
-    case "SET_ACTIVE_CLIENT": return { ...s, activeClient: a.profile }; case "COMPLETE_ONBOARDING": return isClientProfileComplete(a.profile) ? { ...s, activeClient: a.profile, onboardingComplete: true } : s;
-    case "RESET_ONBOARDING": return { ...s, activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null };
+    case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN } : {}) }; }
+    case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN } : {}) }; }
+    case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN };
     case "SELECT_HOUSE": return { ...s, selectedHouseNumber: a.houseNumber !== null && a.houseNumber >= 1 && a.houseNumber <= 12 ? a.houseNumber : null };
     case "SELECT_GRAHA": return { ...s, selectedGraha: a.graha }; case "SET_FOCUS": return { ...s, focusId: a.clientId, overlayIds: sanitizeOverlays(a.clientId, s.overlayIds) };
     case "ADD_OVERLAY": return { ...s, overlayIds: sanitizeOverlays(s.focusId, [...s.overlayIds, a.clientId]) }; case "REMOVE_OVERLAY": return { ...s, overlayIds: s.overlayIds.filter((id) => id !== a.clientId) };
     case "CLEAR_OVERLAYS": return { ...s, overlayIds: [] }; case "SET_FAMILY_EDGES": return { ...s, familyEdges: validEdges(a.edges) };
-    case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
+    case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, milanState: a.prefs.milanState ?? s.milanState, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
     case "SET_BOUNDARY_EVENTS": return { ...s, boundaryEvents: a.events }; case "TIME_SET_CURSOR": return { ...s, timeTravel: setCursorDate(s.timeTravel, a.dateIso) };
     case "TIME_SET_UNIT": return { ...s, timeTravel: setStepUnit(s.timeTravel, a.stepUnit) }; case "TIME_SET_PLAYBACK": return { ...s, timeTravel: setPlayback(s.timeTravel, a.playback) };
     case "TIME_STEP": return { ...s, timeTravel: stepTimeTravel(s.timeTravel, a.delta, a.unitOverride) }; case "TIME_TICK": return { ...s, timeTravel: tickTimeTravel(s.timeTravel) };
@@ -226,21 +217,23 @@ function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationSt
 export const consultationReducer = (state: ConsultationState, action: ConsultationAction): ConsultationState => reduceCore(state, action) ?? reduceRest(state, action);
 export interface ConsultationStore {
   getState(): ConsultationState; dispatch(action: ConsultationAction): void; subscribe(listener: () => void): () => void;
-  readonly familyMembers: readonly KutumbaMemberRecord[]; addMember(member: KutumbaMemberRecord): void; deleteMember(memberId: string): void;
+  readonly familyMembers: readonly KutumbaMemberRecord[]; addMember(member: KutumbaMemberRecord): void; deleteMember(memberId: string): void; clearFamilyRecords(): void;
+  readonly milanState: PersistedMilanState; setMilanState(state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }): void;
   readonly familyLoShuCoverage: FamilyLoShuCoverage; readonly bidirectionalImpacts: readonly BidirectionalImpactItem[]; readonly houseCrossChecks: readonly HouseCrossCheckItem[];
 }
 export function createConsultationStore(initialState: ConsultationState = createInitialConsultationState(), storage: StorageLike | null | undefined = undefined): ConsultationStore {
   let current = initialState; const listeners = new Set<() => void>(); const resolved = storage === undefined ? defaultStorage() : storage;
   const dispatch = (action: ConsultationAction): void => {
-    const next = consultationReducer(current, action); if (next === current) return;
-    const prev = current.kutumbaMembers; current = next;
-    if (next.kutumbaMembers !== prev && action.type !== "HYDRATE_PREFS") savePersistedKutumbaMembers(next.kutumbaMembers, resolved);
+    const prev = current; const next = consultationReducer(prev, action); if (next === prev) return;
+    if (next.primaryProfileId !== prev.primaryProfileId && action.type !== "HYDRATE_PREFS") { saveActiveProfileId(next.primaryProfileId, resolved); const mems = loadPersistedKutumbaMembers(resolved, next.primaryProfileId); current = { ...next, kutumbaMembers: mems, familyEdges: validEdges(edgesFrom(mems)), milanState: loadPersistedMilanState(resolved, next.primaryProfileId) }; }
+    else { current = next; if (next.kutumbaMembers !== prev.kutumbaMembers && action.type !== "HYDRATE_PREFS") savePersistedKutumbaMembers(next.kutumbaMembers, resolved, next.primaryProfileId); if (next.milanState !== prev.milanState && action.type !== "HYDRATE_PREFS") savePersistedMilanState(next.primaryProfileId, next.milanState, resolved); }
     for (const listener of listeners) listener();
   };
   return {
     getState: () => current, dispatch, subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
     get familyMembers() { return current.kutumbaMembers; }, addMember: (member) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member }),
-    deleteMember: (memberId) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId }),
+    deleteMember: (memberId) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId }), clearFamilyRecords: () => dispatch({ type: "CLEAR_KUTUMBA_MEMBERS" }),
+    get milanState() { return current.milanState; }, setMilanState: (milanState) => dispatch({ type: "SET_MILAN_STATE", milanState }),
     get familyLoShuCoverage() { return deriveFamilyLoShuCoverage(current.kutumbaMembers, current.activeClient.birthDateIso); },
     get bidirectionalImpacts() { return deriveBidirectionalImpacts(current.kutumbaMembers, current.timeTravel.cursorDateIso); },
     get houseCrossChecks() { return deriveHouseCrossChecks(current.kutumbaMembers); },

@@ -3,7 +3,8 @@ import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { CandidateForm } from "../components/milan/CandidateForm";
 import { CompatibilityDossier } from "../components/milan/CompatibilityDossier";
-import { getMaskedByokConfig } from "../storage/localPrefs";
+import { derivePrimaryProfileId, loadPersistedMilanState, savePersistedMilanState, type ConsultationStore, type PersistedMilanMatchSummary } from "../state/consultationStore";
+import { getMaskedByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { ByokRequestState } from "../types/state";
 
 export interface MilanCandidate { readonly id: string; readonly name: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes: number; readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly moonPada: number; readonly marsHouse: number; }
@@ -19,11 +20,11 @@ export interface MilanMatchBreakdown {
 }
 export interface MilanPayloadOptions { readonly dateIso?: string; readonly provider?: string; readonly model?: string; readonly sessionStorage?: SessionStorageLike | null; }
 export interface MilanPageProps {
-  readonly primary: MilanCandidate; readonly initialCandidates?: readonly MilanCandidate[]; readonly initialInspectId?: string | null; readonly activeDateIso?: string; readonly onCandidatesChange?: (next: readonly MilanCandidate[]) => void;
+  readonly primary: MilanCandidate; readonly store?: ConsultationStore; readonly storage?: StorageLike | null;
+  readonly initialCandidates?: readonly MilanCandidate[]; readonly initialInspectId?: string | null; readonly activeDateIso?: string; readonly onCandidatesChange?: (next: readonly MilanCandidate[]) => void;
   readonly aiConfigured?: boolean; readonly aiProvider?: LlmProviderId; readonly aiProviderLabel?: string; readonly aiModelId?: string; readonly aiApiKey?: string; readonly aiEndpointUrl?: string; readonly aiState?: ByokRequestState;
   readonly sessionStorage?: SessionStorageLike | null; readonly onOpenAiSettings?: () => void; readonly onGenerateAi?: (match: MilanMatchBreakdown, keyInput: AiSummaryCacheKeyInput) => void; readonly onRefreshAi?: (match: MilanMatchBreakdown, keyInput: AiSummaryCacheKeyInput) => void;
 }
-
 const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
 const VARNA: readonly number[] = [2, 1, 0, 3, 2, 1, 0, 3, 2, 1, 0, 3]; const VASHYA: readonly number[] = [0, 0, 1, 2, 3, 1, 1, 4, 1, 0, 1, 2]; const LORD: readonly number[] = [2, 5, 3, 1, 0, 3, 5, 2, 4, 6, 6, 4];
 const YONI: readonly number[] = [0, 1, 2, 3, 3, 4, 5, 2, 5, 6, 6, 7, 8, 9, 8, 9, 10, 10, 4, 11, 12, 11, 13, 0, 13, 7, 1];
@@ -67,13 +68,18 @@ export function scoreMilanCandidate(primary: MilanCandidate, candidate: MilanCan
   const sandhiNote = sandhi ? "Possible Dasha transition overlap within 6 months" : "Clear Dasha separation";
   return { candidate, ashtakootaScore: ak.adj, maxScore: 36, ashtakootaRaw: ak.raw, ashtakoota: ak.items, pariharaReasons: ak.reasons, dashakootaPassed: dk.passed, dashakoota: dk.items, girlRajju: dk.gR, boyRajju: dk.bR, rajjuSeverity: dk.sev, vedhaAfflicted: dk.vedha, rashiRelation: `${RASHIS[primary.moonSignIndex] ?? ""} ↔ ${RASHIS[candidate.moonSignIndex] ?? ""} (${diff}/${((14 - diff - 1) % 12) + 1})`, taraScore: ak.items[2]?.rawPoints ?? 0, rajjuGroup: dk.bR, rajjuAlert: dk.sev !== "Clear", kujaCompatible: kujaCompat, kujaNote, kujaDetails: { primaryActive: pM, candidateActive: cM, note: kujaNote }, papaSamyaDiff: papaDiff, papaDetails: { primaryScore: pScore, candidateScore: cScore, balanced: papaBal, summary: papaBal ? "Malefic load balanced" : `Imbalance ${papaDiff.toFixed(2)}` }, dashaSandhiOverlap: sandhi, dashaSandhiNote: sandhiNote, dashaSandhiDetails: { status: sandhi ? "Overlap" : "Clear", note: sandhiNote }, rank };
 }
-export const buildMilanAiCacheKeyInput = (primaryId: string, match: MilanMatchBreakdown, dateIso: string, provider: string, model: string): AiSummaryCacheKeyInput => ({ module: "milan", primaryId: primaryId || "primary", secondaryId: match.candidate.id, scoreOrDate: `${match.ashtakootaScore}@${dateIso}`, provider, model }); export const resolveMilanCachedAiSummary = (keyInput: AiSummaryCacheKeyInput, storage?: SessionStorageLike | null): AiSummaryCacheEntry | null => readCachedAiSummary(keyInput, storage);
+export const buildMilanAiCacheKeyInput = (primaryId: string, match: MilanMatchBreakdown, dateIso: string, provider: string, model: string): AiSummaryCacheKeyInput => ({ module: "milan", primaryId: primaryId || "primary", secondaryId: match.candidate.id, scoreOrDate: `${match.ashtakootaScore}@${dateIso}`, provider, model });
+export const resolveMilanCachedAiSummary = (keyInput: AiSummaryCacheKeyInput, storage?: SessionStorageLike | null): AiSummaryCacheEntry | null => readCachedAiSummary(keyInput, storage);
 export function buildMilanJsonPayload(primary: MilanCandidate, matches: readonly MilanMatchBreakdown[], opts?: MilanPayloadOptions): string {
   const dateIso = opts?.dateIso ?? new Date().toISOString().slice(0, 10); const prov = opts?.provider ?? "gemini"; const modId = opts?.model ?? LLM_PROVIDERS.gemini.defaultModel;
   const aiCacheKeysByCandidateId: Record<string, string> = {}; const aiSummariesByCandidateId: Record<string, string | null> = {};
   for (const m of matches) { const ki = buildMilanAiCacheKeyInput(primary.id, m, dateIso, prov, modId); aiCacheKeysByCandidateId[m.candidate.id] = buildAiSummaryCacheKey(ki); aiSummariesByCandidateId[m.candidate.id] = readCachedAiSummary(ki, opts?.sessionStorage)?.content ?? null; }
   return JSON.stringify({ primary, generatedAtIso: new Date().toISOString(), dateIso, matches, aiCacheKeysByCandidateId, aiSummariesByCandidateId }, null, 2);
 }
+const toMatchSummaries = (primaryId: string, ranked: readonly MilanMatchBreakdown[], dateIso: string, prov: string, modId: string, session?: SessionStorageLike | null): readonly PersistedMilanMatchSummary[] =>
+  ranked.map((m) => { const ki = buildMilanAiCacheKeyInput(primaryId, m, dateIso, prov, modId); const aiKey = buildAiSummaryCacheKey(ki); return { candidateId: m.candidate.id, candidateName: m.candidate.name, placeLabel: m.candidate.placeLabel, rank: m.rank, ashtakootaScore: m.ashtakootaScore, maxScore: m.maxScore, dashakootaPassed: m.dashakootaPassed, rajjuSeverity: m.rajjuSeverity, vedhaAfflicted: m.vedhaAfflicted, kujaCompatible: m.kujaCompatible, papaBalanced: m.papaDetails.balanced, dashaSandhiOverlap: m.dashaSandhiOverlap, aiCacheKey: aiKey, aiSummary: readCachedAiSummary(ki, session)?.content ?? null }; });
+const rankAll = (primary: MilanCandidate, candidates: readonly MilanCandidate[], filter: string): readonly MilanMatchBreakdown[] => { const q = filter.trim().toLowerCase(); return candidates.filter((c) => !q || `${c.name} ${c.placeLabel}`.toLowerCase().includes(q)).map((c) => scoreMilanCandidate(primary, c)).sort((a, b) => b.ashtakootaScore - a.ashtakootaScore).map((m, i) => ({ ...m, rank: i + 1 })); };
+
 function ScoreRing(p: { readonly score: number; readonly max: number }) {
   const pct = Math.max(0, Math.min(100, Math.round((p.score / p.max) * 100))); const color = pct >= 66 ? "var(--color-success-text)" : pct >= 50 ? "var(--color-warning-text)" : "var(--color-error-text)";
   return (<svg width="40" height="40" viewBox="0 0 40 40" data-score-ring="true" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--color-border-subtle)" strokeWidth="3.5" /><circle cx="20" cy="20" r="16" fill="none" stroke={color} strokeWidth="3.5" pathLength="100" strokeDasharray={`${pct} 100`} strokeLinecap="round" transform="rotate(-90 20 20)" /><text x="20" y="24" textAnchor="middle" className="ty-mp-ring-txt ty-numeric">{p.score}</text></svg>);
@@ -81,24 +87,14 @@ function ScoreRing(p: { readonly score: number; readonly max: number }) {
 function LeaderboardItem(p: { readonly match: MilanMatchBreakdown; readonly active: boolean; readonly onInspect: () => void; readonly onDelete: () => void }) {
   const { match: m } = p; const ratio = Math.max(0, Math.min(1, m.ashtakootaScore / m.maxScore));
   const fill = ratio >= 0.66 ? "var(--color-success-text)" : ratio >= 0.5 ? "var(--color-warning-text)" : "var(--color-error-text)"; const rajjuCls = m.rajjuSeverity === "Critical" ? "ty-mp-pill ty-mp-crit" : m.rajjuSeverity === "Warning" ? "ty-mp-pill ty-mp-warn" : "ty-mp-pill ty-mp-ok";
-  return (
-    <article className={`ty-mp-item ty-card-lift${p.active ? " ty-mp-item-active" : ""}`}>
-    <div className="ty-mp-row ty-mp-between"><div className="ty-mp-row ty-numeric"><ScoreRing score={m.ashtakootaScore} max={m.maxScore} /><div><strong>{`#${m.rank} ${m.candidate.name}`}</strong><p className="ty-mp-muted">{`${m.candidate.placeLabel} · ${m.ashtakootaScore} / ${m.maxScore}`}</p></div></div><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" aria-pressed={p.active} onClick={p.onInspect}>Inspect</button><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={p.onDelete}>Delete</button></div></div>
-      <div className="ty-mp-bar" data-score-bar="true"><div className="ty-mp-fill" style={{ transform: `scaleX(${ratio})`, background: fill }} /></div>
-      <div className="ty-mp-row ty-numeric"><span className={rajjuCls}>{`Rajju: ${m.rajjuSeverity}`}</span><span className="ty-mp-pill">{m.rashiRelation}</span><span className="ty-mp-pill">{`DK ${m.dashakootaPassed}/10`}</span></div>
-    </article>
-  );
+  return (<article className={`ty-mp-item ty-card-lift${p.active ? " ty-mp-item-active" : ""}`}><div className="ty-mp-row ty-mp-between"><div className="ty-mp-row ty-numeric"><ScoreRing score={m.ashtakootaScore} max={m.maxScore} /><div><strong>{`#${m.rank} ${m.candidate.name}`}</strong><p className="ty-mp-muted">{`${m.candidate.placeLabel} · ${m.ashtakootaScore} / ${m.maxScore}`}</p></div></div><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" aria-pressed={p.active} onClick={p.onInspect}>Inspect</button><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={p.onDelete}>Delete</button></div></div><div className="ty-mp-bar" data-score-bar="true"><div className="ty-mp-fill" style={{ transform: `scaleX(${ratio})`, background: fill }} /></div><div className="ty-mp-row ty-numeric"><span className={rajjuCls}>{`Rajju: ${m.rajjuSeverity}`}</span><span className="ty-mp-pill">{m.rashiRelation}</span><span className="ty-mp-pill">{`DK ${m.dashakootaPassed}/10`}</span></div></article>);
 }
 function useOnlineStatus(): boolean {
   const [online, setOnline] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof navigator === "undefined") return;
-    const sync = (): void => setOnline(navigator.onLine); sync(); window.addEventListener("online", sync); window.addEventListener("offline", sync);
-    return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
-  }, []);
+  useEffect(() => { if (typeof window === "undefined" || typeof navigator === "undefined") return; const sync = (): void => setOnline(navigator.onLine); sync(); window.addEventListener("online", sync); window.addEventListener("offline", sync); return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); }; }, []);
   return online;
 }
-function useMilanAi(props: MilanPageProps, inspected: MilanMatchBreakdown | null, dateIso: string) {
+function useMilanAi(props: MilanPageProps, inspected: MilanMatchBreakdown | null, dateIso: string, onCached: () => void) {
   const masked = getMaskedByokConfig(); const provider: LlmProviderId = props.aiProvider ?? masked.provider ?? "gemini";
   const model = props.aiModelId ?? masked.modelId ?? LLM_PROVIDERS[provider].defaultModel; const label = props.aiProviderLabel ?? masked.providerLabel ?? LLM_PROVIDERS[provider].label;
   const configured = props.aiConfigured ?? Boolean(masked.enabled && (provider === "ollama" || masked.hasKey || props.aiApiKey));
@@ -111,37 +107,31 @@ function useMilanAi(props: MilanPageProps, inspected: MilanMatchBreakdown | null
     if (force ? props.onRefreshAi : props.onGenerateAi) { (force ? props.onRefreshAi : props.onGenerateAi)?.(inspected, keyInput); return; }
     setAiStates((s) => ({ ...s, [cacheKey]: { status: "PROCESSING", progress: "Generating match insight…", startedAtMs: Date.now() } }));
     const res = await generateLlmInsight({ config: { provider, model, ...(props.aiEndpointUrl ?? masked.endpointUrl ? { endpointUrl: props.aiEndpointUrl ?? masked.endpointUrl } : {}), ...(props.aiApiKey ? { apiKey: props.aiApiKey } : {}) }, userPrompt: `Summarize compatibility for ${props.primary.name} and ${inspected.candidate.name}: Ashtakoota ${inspected.ashtakootaScore}/36, Dashakoota ${inspected.dashakootaPassed}/10, Rajju ${inspected.rajjuSeverity}, Kuja ${inspected.kujaDetails.note}. Keep plain-language.` });
-    if (res.status === "SUCCESS") writeCachedAiSummary(keyInput, res.data.content, props.sessionStorage);
+    if (res.status === "SUCCESS") { writeCachedAiSummary(keyInput, res.data.content, props.sessionStorage); onCached(); }
     setAiStates((s) => ({ ...s, [cacheKey]: res }));
   };
   return { provider, model, label, configured, cacheKey, cachedEntry, state: props.aiState ?? aiStates[cacheKey] ?? { status: "IDLE" }, onGenerate: () => { void run(false); }, onRefresh: () => { void run(true); } };
 }
 export function MilanPage(props: MilanPageProps) {
-  const [candidates, setCandidates] = useState<readonly MilanCandidate[]>(props.initialCandidates ?? []);
-  const [filter, setFilter] = useState(""); const [inspectId, setInspectId] = useState<string | null>(props.initialInspectId ?? null); const [copyStatus, setCopyStatus] = useState("");
-  const isOnline = useOnlineStatus(); const dateIso = props.activeDateIso ?? new Date().toISOString().slice(0, 10);
-  const q = filter.trim().toLowerCase(); const update = (next: readonly MilanCandidate[]): void => { setCandidates(next); props.onCandidatesChange?.(next); };
-  const ranked = candidates.filter((c) => !q || `${c.name} ${c.placeLabel}`.toLowerCase().includes(q)).map((c) => scoreMilanCandidate(props.primary, c)).sort((a, b) => b.ashtakootaScore - a.ashtakootaScore).map((m, i) => ({ ...m, rank: i + 1 }));
-  const inspected = ranked.find((r) => r.candidate.id === inspectId) ?? null; const ai = useMilanAi(props, inspected, dateIso);
+  const profileId = derivePrimaryProfileId(props.primary); const isOnline = useOnlineStatus(); const dateIso = props.activeDateIso ?? new Date().toISOString().slice(0, 10);
+  const readInitial = () => { const p = props.store ? props.store.milanState : loadPersistedMilanState(props.storage, profileId); return { candidates: p.candidates.length > 0 ? p.candidates : (props.initialCandidates ?? []), inspectId: props.initialInspectId ?? p.inspectedCandidateId }; };
+  const [candidates, setCandidates] = useState<readonly MilanCandidate[]>(() => readInitial().candidates);
+  const [filter, setFilter] = useState(""); const [inspectId, setInspectId] = useState<string | null>(() => readInitial().inspectId); const [copyStatus, setCopyStatus] = useState("");
+  useEffect(() => { const init = readInitial(); setCandidates(init.candidates); setInspectId(init.inspectId); }, [profileId]);
+  const ranked = rankAll(props.primary, candidates, filter); const inspected = ranked.find((r) => r.candidate.id === inspectId) ?? null;
+  const persist = (nextCands: readonly MilanCandidate[], nextInspect: string | null, prov: string, modId: string): void => {
+    const payload = { candidates: nextCands, rankedMatches: toMatchSummaries(props.primary.id, rankAll(props.primary, nextCands, ""), dateIso, prov, modId, props.sessionStorage), inspectedCandidateId: nextInspect };
+    if (props.store) props.store.setMilanState(payload); else savePersistedMilanState(profileId, payload, props.storage);
+  };
+  const ai = useMilanAi(props, inspected, dateIso, () => persist(candidates, inspectId, ai.provider, ai.model));
+  const update = (next: readonly MilanCandidate[]): void => { setCandidates(next); props.onCandidatesChange?.(next); persist(next, inspectId, ai.provider, ai.model); };
+  const pickInspect = (id: string | null): void => { setInspectId(id); persist(candidates, id, ai.provider, ai.model); };
   const copyJson = async (): Promise<void> => { try { if (navigator?.clipboard?.writeText) { await navigator.clipboard.writeText(buildMilanJsonPayload(props.primary, ranked, { dateIso, provider: ai.provider, model: ai.model, sessionStorage: props.sessionStorage ?? null })); setCopyStatus("Match JSON copied."); return; } } catch { /* fallback */ } setCopyStatus("Clipboard unavailable; export via Vault."); };
-  return (
-    <><style>{MP_CSS}</style><div className="ty-mp ty-view-enter">
-      <section className="ty-mp-card">
-        <div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">Marriage Match (Vivaha Milan)</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{isOnline ? "Online" : "Offline"}</span></div>
-        <div className="ty-mp-row ty-mp-between"><p className="ty-mp-muted ty-numeric">{`Primary profile: ${props.primary.name || "Not set"}${props.primary.placeLabel ? ` · ${props.primary.placeLabel}` : ""}`}</p><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={() => { void copyJson(); }}>Copy JSON</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></div>
-      </section>
-      <div className="ty-mp-cols" data-milan-layout="two-column">
-        <div className="ty-mp-col">
-          <CandidateForm onAdd={(c) => update([...candidates, c])} onImportBatch={(rows) => update([...candidates, ...rows])} />
-          <section className="ty-mp-card" aria-label="Ranked matches">
-            <div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{`Ranked Matches (${ranked.length})`}</h3><input className="ty-touch-target ty-mp-inp" aria-label="Filter candidates" placeholder="Filter by name or city" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
-            {ranked.length === 0 ? <p className="ty-mp-muted">Add or import candidates to compare compatibility.</p> : ranked.map((m) => <LeaderboardItem key={m.candidate.id} match={m} active={inspectId === m.candidate.id} onInspect={() => setInspectId(m.candidate.id)} onDelete={() => update(candidates.filter((c) => c.id !== m.candidate.id))} />)}
-          </section>
-        </div>
-        <div className="ty-mp-col">
-          {inspected ? <CompatibilityDossier match={inspected} onClose={() => setInspectId(null)} cacheKey={ai.cacheKey} aiConfigured={ai.configured} aiProviderLabel={ai.label} aiModelId={ai.model} aiState={ai.state} aiCachedEntry={ai.cachedEntry} onGenerateAi={ai.onGenerate} onRefreshAi={ai.onRefresh} onOpenAiSettings={props.onOpenAiSettings} /> : <section className="ty-mp-prompt" aria-label="Compatibility dossier placeholder"><h3 className="ty-mp-h3">Select a candidate to inspect</h3><p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p></section>}
-        </div>
-      </div>
-    </div></>
-  );
+  return (<><style>{MP_CSS}</style><div className="ty-mp ty-view-enter">
+    <section className="ty-mp-card"><div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">Marriage Match (Vivaha Milan)</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{isOnline ? "Online" : "Offline"}</span></div><div className="ty-mp-row ty-mp-between"><p className="ty-mp-muted ty-numeric">{`Primary profile: ${props.primary.name || "Not set"}${props.primary.placeLabel ? ` · ${props.primary.placeLabel}` : ""}`}</p><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={() => { void copyJson(); }}>Copy JSON</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></div></section>
+    <div className="ty-mp-cols" data-milan-layout="two-column">
+      <div className="ty-mp-col"><CandidateForm onAdd={(c) => update([...candidates, c])} onImportBatch={(rows) => update([...candidates, ...rows])} /><section className="ty-mp-card" aria-label="Ranked matches"><div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{`Ranked Matches (${ranked.length})`}</h3><input className="ty-touch-target ty-mp-inp" aria-label="Filter candidates" placeholder="Filter by name or city" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>{ranked.length === 0 ? <p className="ty-mp-muted">Add or import candidates to compare compatibility.</p> : ranked.map((m) => <LeaderboardItem key={m.candidate.id} match={m} active={inspectId === m.candidate.id} onInspect={() => pickInspect(m.candidate.id)} onDelete={() => update(candidates.filter((c) => c.id !== m.candidate.id))} />)}</section></div>
+      <div className="ty-mp-col">{inspected ? <CompatibilityDossier match={inspected} onClose={() => pickInspect(null)} cacheKey={ai.cacheKey} aiConfigured={ai.configured} aiProviderLabel={ai.label} aiModelId={ai.model} aiState={ai.state} aiCachedEntry={ai.cachedEntry} onGenerateAi={ai.onGenerate} onRefreshAi={ai.onRefresh} onOpenAiSettings={props.onOpenAiSettings} /> : <section className="ty-mp-prompt" aria-label="Compatibility dossier placeholder"><h3 className="ty-mp-h3">Select a candidate to inspect</h3><p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p></section>}</div>
+    </div>
+  </div></>);
 }

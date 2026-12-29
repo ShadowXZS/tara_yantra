@@ -349,6 +349,24 @@
     "highDemandNotice": "ಅನುಮತಿಸಲಾದ ಎಲ್ಲಾ ಮಾದರಿಗಳಲ್ಲಿ ತಾತ್ಕಾಲಿಕ ಹೆಚ್ಚಿನ ಬೇಡಿಕೆಯಿದೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "clearCache": "ಅಧಿವೇಶನ ಸಂಗ್ರಹ ತೆರವುಗೊಳಿಸಿ",
     "whatEachSectionMeans": "ಪ್ರತಿ ವಿಭಾಗದ ಅರ್ಥ",
+    "generateAllSummaries": "ಎಲ್ಲಾ ಎಐ ಸಾರಾಂಶಗಳನ್ನು ರಚಿಸಿ",
+    "updateKeyToGenerateAll": "ಎಲ್ಲಾ ಸಾರಾಂಶಗಳನ್ನು ರಚಿಸಲು ನಿಮ್ಮ ಕೀಲಿ ಅಥವಾ ಸಂಪರ್ಕವನ್ನು ನವೀಕರಿಸಿ.",
+    "batchStatusAria": "ಸರಣಿ ಸಾರಾಂಶ ಸ್ಥಿತಿ",
+    "batchStatus": {
+      "Queued": "ಸಾಲಿನಲ್ಲಿದೆ",
+      "Generating": "ರಚಿಸಲಾಗುತ್ತಿದೆ",
+      "Done": "ಪೂರ್ಣಗೊಂಡಿದೆ",
+      "Skipped": "ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ",
+      "Error": "ದೋಷ"
+    },
+    "batchModules": {
+      "kundali-chart": "ಕುಂಡಲಿ ಮತ್ತು ಜಾತಕ",
+      "marriage-match": "ವಿವಾಹ ಹೊಂದಾಣಿಕೆ",
+      "family-reading": "ಕುಟುಂಬ ವಾಚನ",
+      "numerology": "ಸಂಖ್ಯಾಶಾಸ್ತ್ರ",
+      "panchang-muhurta": "ಪಂಚಾಂಗ ಮತ್ತು ಮುಹೂರ್ತ",
+      "vault-export": "ಸಂಗ್ರಹ ಮತ್ತು ರಫ್ತು"
+    },
     "modules": {
       "kundali": "ಕುಂಡಲಿ ಮತ್ತು ಜಾತಕ",
       "milan": "ವಿವಾಹ ಹೊಂದಾಣಿಕೆ",

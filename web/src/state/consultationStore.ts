@@ -175,6 +175,10 @@ export const createInitialConsultationState = (cursorDateIso?: string): Consulta
   timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [], activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
 });
 const transitionAsync = <T, E, P>(cur: AsyncState<T, E, P>, next: AsyncState<T, E, P>): AsyncState<T, E, P> => next.status === "IDLE" || next.status === "PROCESSING" ? next : next.status === "INITIALIZING" ? (cur.status === "PROCESSING" ? cur : next) : (cur.status === "INITIALIZING" || cur.status === "PROCESSING" ? next : cur);
+let aiCacheRevision = 0; const aiCacheListeners = new Set<() => void>();
+export const getAiSummaryCacheRevision = (): number => aiCacheRevision;
+export const subscribeAiSummaryCache = (l: () => void): (() => void) => { aiCacheListeners.add(l); return () => { aiCacheListeners.delete(l); }; };
+export const notifyAiSummaryCacheUpdated = (): void => { aiCacheRevision += 1; for (const l of aiCacheListeners) l(); };
 const sanitizeOverlays = (focusId: string | null, ids: readonly string[]): readonly string[] => { const seen = new Set<string>(); return ids.filter((id) => id.length > 0 && id !== focusId && !seen.has(id) && Boolean(seen.add(id))); };
 const validEdges = (edges: readonly FamilyImpactEdge[]): readonly FamilyImpactEdge[] => edges.filter((e) => e.edgeId.length > 0 && e.fromId.length > 0 && e.toId.length > 0 && e.fromId !== e.toId && isValidRel(e.relation));
 function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationState | null {

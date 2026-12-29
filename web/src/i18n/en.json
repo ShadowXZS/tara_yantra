@@ -349,6 +349,24 @@
     "highDemandNotice": "Temporary high demand across all permitted models. Please retry shortly.",
     "clearCache": "Clear Session Cache",
     "whatEachSectionMeans": "What Each Section Means",
+    "generateAllSummaries": "Generate All AI Summaries",
+    "updateKeyToGenerateAll": "Update your API key or endpoint above to generate all summaries.",
+    "batchStatusAria": "Batch summary generation status",
+    "batchStatus": {
+      "Queued": "Queued",
+      "Generating": "Generating",
+      "Done": "Done",
+      "Skipped": "Skipped",
+      "Error": "Error"
+    },
+    "batchModules": {
+      "kundali-chart": "Kundali & Chart",
+      "marriage-match": "Marriage Match",
+      "family-reading": "Family Reading",
+      "numerology": "Numerology",
+      "panchang-muhurta": "Panchang & Muhurta",
+      "vault-export": "Vault & Export"
+    },
     "modules": {
       "kundali": "Kundali & Chart",
       "milan": "Marriage Match (Vivaha Milan)",

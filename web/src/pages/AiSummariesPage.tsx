@@ -1,11 +1,11 @@
 /** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards synced to canonical BYOK state. */
 import { useState, useSyncExternalStore } from "react";
-import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
+import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
 import { translate } from "../i18n/i18n";
 import { hydrateJyotishPrompt } from "../prompts/masterJyotishPrompt";
-import type { ActiveClientProfile, KutumbaMemberRecord } from "../state/consultationStore";
+import { getAiSummaryCacheRevision, notifyAiSummaryCacheUpdated, subscribeAiSummaryCache, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -99,8 +99,19 @@ export async function executeModuleGeneration(
     fetchFn,
   );
 }
+const buildChartSig = (p: AiSummariesPageProps): ChartBirthSignature => ({
+  birthDateIso: p.activeClient.birthDateIso || p.chart?.input.birthDateIso || "", birthTimeLocal: p.activeClient.birthTimeLocal || p.chart?.input.birthTimeLocal || "",
+  latitudeDeg: p.activeClient.latitudeDeg ?? p.chart?.input.latitudeDeg ?? null, longitudeDeg: p.activeClient.longitudeDeg ?? p.chart?.input.longitudeDeg ?? null,
+  timezoneOffsetMinutes: p.activeClient.timezoneOffsetMinutes ?? p.chart?.input.timezoneOffsetMinutes ?? 330, ayanamsha: p.chart?.badge.ayanamsha ?? p.chart?.input.ayanamsha ?? "Lahiri",
+  tobUnknown: p.activeClient.birthTimeApproximate || Boolean(p.chart?.input.birthTimeApproximate),
+});
+const readModuleCache = (modId: AiSummaryModuleId, ctx: AiModuleContext, props: AiSummariesPageProps): AiSummaryCacheEntry | null => {
+  const base = buildModuleCacheKeyInput(modId, ctx);
+  return readCachedAiSummary(base, props.sessionStorage) ?? readCachedAiSummary({ ...base, chartSignature: buildChartSig(props), language: props.language }, props.sessionStorage);
+};
 export function AiSummariesPage(props: AiSummariesPageProps) {
   useSyncExternalStore(subscribeByokConfig, getByokRevision, getByokRevision);
+  const sharedCacheRev = useSyncExternalStore(subscribeAiSummaryCache, getAiSummaryCacheRevision, getAiSummaryCacheRevision);
   const byok = getActiveByokConfig(props.storage);
   const provider: LlmProviderId = props.aiProvider ?? byok.provider ?? "gemini";
   const meta = LLM_PROVIDERS[provider];
@@ -113,27 +124,16 @@ export function AiSummariesPage(props: AiSummariesPageProps) {
   const runModule = async (mod: AiSummaryModuleMeta): Promise<void> => {
     setStates((prev) => ({ ...prev, [mod.id]: { status: "PROCESSING", progress: "Generating…", startedAtMs: Date.now() } }));
     const res = await executeModuleGeneration(mod, props, provider, modelId, endpointUrl);
-    if (res.status === "SUCCESS") { writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), res.data.content, props.sessionStorage); setCacheRev((v) => v + 1); }
+    if (res.status === "SUCCESS") { writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), res.data.content, props.sessionStorage); notifyAiSummaryCacheUpdated(); setCacheRev((v) => v + 1); }
     setStates((prev) => ({ ...prev, [mod.id]: res }));
   };
-  const clearCache = (): void => { setStates({}); setCacheRev((v) => v + 1); setNotice(translate("ui.cacheCleared", props.language, { count: clearAiSummaryCache(props.sessionStorage) })); };
+  const clearCache = (): void => { setStates({}); notifyAiSummaryCacheUpdated(); setCacheRev((v) => v + 1); setNotice(translate("ui.cacheCleared", props.language, { count: clearAiSummaryCache(props.sessionStorage) })); };
   return (
-    <section className="ty-ais-wrap" lang={props.language} aria-label={translate("ai.title", props.language)} data-cache-rev={cacheRev}>
+    <section className="ty-ais-wrap" lang={props.language} aria-label={translate("ai.title", props.language)} data-cache-rev={cacheRev + sharedCacheRev}>
       <style>{HUB_CSS}</style>
-      <header className="ty-ais-head">
-        <div><h2 className="ty-ais-title">{translate("ai.title", props.language)}</h2><p className="ty-ais-sub">{translate("ui.aiHubDesc", props.language)}</p></div>
-        <div className="ty-ais-actions">
-          <span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label}${modelId ? ` · ${modelId}` : ""}` : translate("ui.aiNotConfiguredShort", props.language)}</span>
-          <button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>{translate("ai.clearCache", props.language)}</button>
-          <button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>{translate("ai.byokSettings", props.language)}</button>
-        </div>
-      </header>
+      <header className="ty-ais-head"><div><h2 className="ty-ais-title">{translate("ai.title", props.language)}</h2><p className="ty-ais-sub">{translate("ui.aiHubDesc", props.language)}</p></div><div className="ty-ais-actions"><span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label}${modelId ? ` · ${modelId}` : ""}` : translate("ui.aiNotConfiguredShort", props.language)}</span><button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>{translate("ai.clearCache", props.language)}</button><button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>{translate("ai.byokSettings", props.language)}</button></div></header>
       {notice ? <p className="ty-ais-note" role="status">{notice}</p> : null}
-      <div className="ty-ais-grid">
-        {AI_SUMMARY_MODULES.map((mod, idx) => (
-          <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={configured ? (states[mod.id] ?? IDLE) : IDLE} cached={readCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), props.sessionStorage)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />
-        ))}
-      </div>
+      <div className="ty-ais-grid">{AI_SUMMARY_MODULES.map((mod, idx) => <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={configured ? (states[mod.id] ?? IDLE) : IDLE} cached={readModuleCache(mod.id, ctx, props)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />)}</div>
     </section>
   );
 }

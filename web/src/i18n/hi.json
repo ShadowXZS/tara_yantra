@@ -349,6 +349,24 @@
     "highDemandNotice": "सभी अनुमत मॉडलों पर अस्थायी रूप से अत्यधिक मांग है। कृपया थोड़ी देर बाद पुनः प्रयास करें।",
     "clearCache": "सत्र कैश साफ़ करें",
     "whatEachSectionMeans": "प्रत्येक खंड का अर्थ",
+    "generateAllSummaries": "सभी एआई सारांश बनाएं",
+    "updateKeyToGenerateAll": "सभी सारांश बनाने के लिए अपनी कुंजी या सेवा अपडेट करें।",
+    "batchStatusAria": "क्रमबद्ध सारांश स्थिति",
+    "batchStatus": {
+      "Queued": "कतार में",
+      "Generating": "बन रहा है",
+      "Done": "पूर्ण",
+      "Skipped": "छोड़ा गया",
+      "Error": "त्रुटि"
+    },
+    "batchModules": {
+      "kundali-chart": "कुंडली एवं ग्रह चक्र",
+      "marriage-match": "विवाह मिलान",
+      "family-reading": "परिवार अध्ययन",
+      "numerology": "अंक ज्योतिष",
+      "panchang-muhurta": "पंचांग एवं मुहूर्त",
+      "vault-export": "संग्रह एवं निर्यात"
+    },
     "modules": {
       "kundali": "कुंडली एवं ग्रह चक्र",
       "milan": "विवाह मिलान",

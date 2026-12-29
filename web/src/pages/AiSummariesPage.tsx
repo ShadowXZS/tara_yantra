@@ -1,12 +1,12 @@
-/** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards backed by sessionStorage cache. */
-import { useState } from "react";
+/** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards synced to canonical BYOK state. */
+import { useState, useSyncExternalStore } from "react";
 import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
 import { translate } from "../i18n/i18n";
 import { hydrateJyotishPrompt } from "../prompts/masterJyotishPrompt";
 import type { ActiveClientProfile, KutumbaMemberRecord } from "../state/consultationStore";
-import { getMaskedByokConfig, type StorageLike } from "../storage/localPrefs";
+import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 
@@ -31,7 +31,7 @@ export interface AiSummariesPageProps {
   readonly kutumbaMembers: readonly KutumbaMemberRecord[];
   readonly storage?: StorageLike | null; readonly sessionStorage?: SessionStorageLike | null;
   readonly aiConfigured?: boolean; readonly aiProvider?: LlmProviderId; readonly aiModelId?: string;
-  readonly apiKey?: string; readonly onOpenSettings: () => void;
+  readonly apiKey?: string; readonly endpointUrl?: string; readonly onOpenSettings: () => void;
   readonly onGenerateModule?: (mod: AiSummaryModuleId, prompt: string) => Promise<ByokRequestState>;
 }
 
@@ -82,28 +82,36 @@ function ModuleBlock(p: {
     </div>
   );
 }
-async function executeModuleGeneration(
-  mod: AiSummaryModuleMeta, props: AiSummariesPageProps, provider: LlmProviderId, modelId: string, endpointUrl: string,
+export async function executeModuleGeneration(
+  mod: AiSummaryModuleMeta, props: AiSummariesPageProps, provider: LlmProviderId, modelId: string, endpointUrl: string, fetchFn?: typeof fetch,
 ): Promise<ByokRequestState> {
   const prompt = buildModulePrompt(mod, props);
   if (props.onGenerateModule) return props.onGenerateModule(mod.id, prompt);
-  if (!props.apiKey && provider !== "ollama") {
+  const byok = getActiveByokConfig(props.storage);
+  const activeKey = (props.apiKey ?? byok.apiKey ?? "").trim();
+  const activeEndpoint = (endpointUrl || props.endpointUrl || byok.endpoint || byok.endpointUrl || LLM_PROVIDERS[provider].defaultEndpoint).trim();
+  const activeModel = (modelId || byok.discoveredModel || byok.modelId || "").trim();
+  if (!activeKey && provider !== "ollama") {
     return { status: "FAILURE", error: { code: "NotConfigured", message: "API key not configured for this session." }, recoveryHint: "Open BYOK Settings to enter your key or switch to local Ollama.", failedAtMs: Date.now() };
   }
-  return generateLlmInsight({ config: { provider, model: modelId, endpointUrl, ...(props.apiKey ? { apiKey: props.apiKey } : {}) }, userPrompt: prompt, language: props.language });
+  return generateLlmInsight(
+    { config: { provider, ...(activeModel ? { model: activeModel, discoveredModel: activeModel } : {}), endpointUrl: activeEndpoint, ...(activeKey ? { apiKey: activeKey } : {}) }, userPrompt: prompt, language: props.language },
+    fetchFn,
+  );
 }
 export function AiSummariesPage(props: AiSummariesPageProps) {
-  const byok = getMaskedByokConfig(props.storage);
+  useSyncExternalStore(subscribeByokConfig, getByokRevision, getByokRevision);
+  const byok = getActiveByokConfig(props.storage);
   const provider: LlmProviderId = props.aiProvider ?? byok.provider ?? "gemini";
   const meta = LLM_PROVIDERS[provider];
-  const modelId = props.aiModelId ?? byok.modelId ?? meta.defaultModel;
-  const endpointUrl = byok.endpointUrl ?? meta.defaultEndpoint;
-  const configured = props.aiConfigured ?? (byok.enabled && (provider === "ollama" ? Boolean(endpointUrl) : byok.hasKey));
+  const modelId = props.aiModelId ?? byok.discoveredModel ?? byok.modelId ?? meta.defaultModel;
+  const endpointUrl = props.endpointUrl ?? byok.endpoint ?? byok.endpointUrl ?? meta.defaultEndpoint;
+  const configured = props.aiConfigured ?? isByokConfigured(byok);
   const ctx = buildContext(props, provider, modelId);
   const [states, setStates] = useState<Partial<Record<AiSummaryModuleId, ByokRequestState>>>({});
   const [cacheRev, setCacheRev] = useState(0); const [notice, setNotice] = useState("");
   const runModule = async (mod: AiSummaryModuleMeta): Promise<void> => {
-    setStates((prev) => ({ ...prev, [mod.id]: { status: "PROCESSING", progress: "Generating…" } }));
+    setStates((prev) => ({ ...prev, [mod.id]: { status: "PROCESSING", progress: "Generating…", startedAtMs: Date.now() } }));
     const res = await executeModuleGeneration(mod, props, provider, modelId, endpointUrl);
     if (res.status === "SUCCESS") { writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), res.data.content, props.sessionStorage); setCacheRev((v) => v + 1); }
     setStates((prev) => ({ ...prev, [mod.id]: res }));
@@ -115,7 +123,7 @@ export function AiSummariesPage(props: AiSummariesPageProps) {
       <header className="ty-ais-head">
         <div><h2 className="ty-ais-title">{translate("ai.title", props.language)}</h2><p className="ty-ais-sub">{translate("ui.aiHubDesc", props.language)}</p></div>
         <div className="ty-ais-actions">
-          <span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label} · ${modelId}` : translate("ui.aiNotConfiguredShort", props.language)}</span>
+          <span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label}${modelId ? ` · ${modelId}` : ""}` : translate("ui.aiNotConfiguredShort", props.language)}</span>
           <button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>{translate("ai.clearCache", props.language)}</button>
           <button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>{translate("ai.byokSettings", props.language)}</button>
         </div>
@@ -123,7 +131,7 @@ export function AiSummariesPage(props: AiSummariesPageProps) {
       {notice ? <p className="ty-ais-note" role="status">{notice}</p> : null}
       <div className="ty-ais-grid">
         {AI_SUMMARY_MODULES.map((mod, idx) => (
-          <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={states[mod.id] ?? IDLE} cached={readCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), props.sessionStorage)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />
+          <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={configured ? (states[mod.id] ?? IDLE) : IDLE} cached={readCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), props.sessionStorage)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />
         ))}
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { LLM_PROVIDERS, validateLlmConfig, type LlmModelMode, type LlmProviderId } from "../ai/llmClient";
 import { translate } from "../i18n/i18n";
 import { getExportPreviewFallback, getExportToastMessage } from "../prompts/buildExportBundle";
@@ -10,7 +10,7 @@ import type { Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 
 export type ByokProvider = "Gemini" | "OpenAI" | "Anthropic" | "OpenRouter" | "Ollama";
-export interface ByokSaveOptions { readonly modelId?: string; readonly modelMode?: LlmModelMode; readonly endpointUrl?: string; }
+export interface ByokSaveOptions { readonly modelId?: string; readonly discoveredModel?: string; readonly isValidated?: boolean; readonly modelMode?: LlmModelMode; readonly endpointUrl?: string; }
 export interface SnapshotItem { readonly snapshotId: string; readonly label: string; readonly createdAtIso: string; }
 type CopyToastState = { readonly status: "IDLE" } | { readonly status: "SUCCESS"; readonly message: string } | { readonly status: "WARNING"; readonly message: string };
 export interface VaultAndByokPanelProps {
@@ -115,6 +115,7 @@ function ByokSection(props: VaultAndByokPanelProps) {
   const [draftKey, setDraftKey] = useState("");
   const [localState, setLocalState] = useState<ByokRequestState | null>(null);
   const [toast, setToast] = useState<CopyToastState>({ status: "IDLE" });
+  useEffect(() => { setProvider(props.byokProvider); setEndpointUrl(props.byokEndpointUrl ?? LLM_PROVIDERS[PROVIDER_MAP[props.byokProvider]].defaultEndpoint); }, [props.byokProvider, props.byokEndpointUrl]);
   const lang: Language = props.language ?? props.clientJson?.language ?? props.clientJson?.chart?.input?.language ?? "en";
   const exportInput = buildExportInput(props);
   const preview = hydrateVerifiedJyotishPrompt(exportInput, props.activeDate, lang);
@@ -126,11 +127,8 @@ function ByokSection(props: VaultAndByokPanelProps) {
     props.onCopyPrompt(); void navigator?.clipboard?.writeText(check.prompt);
     setToast({ status: "SUCCESS", message: getExportToastMessage({ ok: true, bundle: check.bundle, json: check.json, warnings: check.warnings }, lang) });
   };
-  const onSave = (): void => {
-    const key = draftKey.trim(); const ep = endpointUrl.trim();
-    setLocalState({ status: "PROCESSING", progress: "Validating…", startedAtMs: Date.now() });
-    void validateLlmConfig({ provider: PROVIDER_MAP[provider], endpointUrl: ep, apiKey: key }).then((res) => { setLocalState(res); if (res.status === "SUCCESS") { props.onSaveByok(provider, key, { modelId: res.data.modelId, endpointUrl: ep }); setDraftKey(""); } });
-  };
+  const onSave = (): void => { const key = draftKey.trim(); const ep = endpointUrl.trim(); setLocalState({ status: "PROCESSING", progress: "Validating…", startedAtMs: Date.now() }); void validateLlmConfig({ provider: PROVIDER_MAP[provider], endpointUrl: ep, apiKey: key }).then((res) => { setLocalState(res); if (res.status === "SUCCESS") { props.onSaveByok(provider, key, { modelId: res.data.modelId, discoveredModel: res.data.modelId, isValidated: true, endpointUrl: ep }); setDraftKey(""); } }); };
+  const onClear = (): void => { setLocalState(null); setDraftKey(""); setEndpointUrl(LLM_PROVIDERS[PROVIDER_MAP[provider]].defaultEndpoint); props.onClearByok(); };
   return (
     <section id="byok-settings-panel" tabIndex={-1} className="ty-vp-card" lang={lang} aria-label={translate("ui.byokTitle", lang)}>
       <h2 className="ty-vp-title">{translate("ui.byokTitle", lang)}</h2>
@@ -139,7 +137,7 @@ function ByokSection(props: VaultAndByokPanelProps) {
       {toast.status !== "IDLE" ? <p className={`ty-vp-pill ${toast.status === "WARNING" ? "ty-vp-warn" : "ty-vp-ok"}`} data-export-toast={toast.status} role={toast.status === "WARNING" ? "alert" : "status"} aria-live={toast.status === "WARNING" ? "assertive" : "polite"}>{toast.message}</p> : null}
       <details><summary className="ty-vp-muted" style={{ cursor: "pointer" }}>{translate("ui.promptTitle", lang)}</summary><pre className="ty-vp-pre">{previewText}</pre></details>
       {lang === "en" ? <ol className="ty-vp-list" aria-label="BYOK setup guide">{AI_STUDIO_STEPS.map((s) => <li key={s}>{s}</li>)}</ol> : null}
-      <ByokFormFields lang={lang} provider={provider} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} onProvider={onProvider} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onSave={onSave} onClear={() => { setLocalState(null); props.onClearByok(); }} />
+      <ByokFormFields lang={lang} provider={provider} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} onProvider={onProvider} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onSave={onSave} onClear={onClear} />
       <ByokStatusBanner lang={lang} state={localState ?? props.byokState} />
     </section>
   );

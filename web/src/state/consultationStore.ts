@@ -63,7 +63,8 @@ export type ConsultationAction =
   | { readonly type: "TIME_SET_CURSOR"; readonly dateIso: string } | { readonly type: "TIME_SET_UNIT"; readonly stepUnit: TimeStepUnit }
   | { readonly type: "TIME_SET_PLAYBACK"; readonly playback: PlaybackStatus } | { readonly type: "TIME_STEP"; readonly delta: number; readonly unitOverride?: TimeStepUnit }
   | { readonly type: "TIME_TICK" } | { readonly type: "TIME_JUMP_BOUNDARY"; readonly kind: TransitBoundaryKind; readonly direction?: 1 | -1 }
-  | { readonly type: "HYDRATE_PREFS"; readonly prefs: HydratedPreferences };
+  | { readonly type: "HYDRATE_PREFS"; readonly prefs: HydratedPreferences }
+  | { readonly type: "SYNC_BYOK"; readonly byokMasked: MaskedByokConfig } | { readonly type: "CLEAR_BYOK" };
 
 const IDLE_STATE = { status: "IDLE" } as const;
 const EMPTY_MILAN: PersistedMilanState = { candidates: [], rankedMatches: [], inspectedCandidateId: null, updatedAtIso: "" };
@@ -204,6 +205,8 @@ function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "ADD_OVERLAY": return { ...s, overlayIds: sanitizeOverlays(s.focusId, [...s.overlayIds, a.clientId]) }; case "REMOVE_OVERLAY": return { ...s, overlayIds: s.overlayIds.filter((id) => id !== a.clientId) };
     case "CLEAR_OVERLAYS": return { ...s, overlayIds: [] }; case "SET_FAMILY_EDGES": return { ...s, familyEdges: validEdges(a.edges) };
     case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, milanState: a.prefs.milanState ?? s.milanState, customRemedyNote: a.prefs.customRemedyNote ?? s.customRemedyNote, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
+    case "SYNC_BYOK": return { ...s, byokMasked: a.byokMasked };
+    case "CLEAR_BYOK": return { ...s, byok: IDLE_STATE, byokMasked: { enabled: false, hasKey: false, isValidated: false, persistLocally: false } };
     case "SET_BOUNDARY_EVENTS": return { ...s, boundaryEvents: a.events }; case "TIME_SET_CURSOR": return { ...s, timeTravel: setCursorDate(s.timeTravel, a.dateIso) };
     case "TIME_SET_UNIT": return { ...s, timeTravel: setStepUnit(s.timeTravel, a.stepUnit) }; case "TIME_SET_PLAYBACK": return { ...s, timeTravel: setPlayback(s.timeTravel, a.playback) };
     case "TIME_STEP": return { ...s, timeTravel: stepTimeTravel(s.timeTravel, a.delta, a.unitOverride) }; case "TIME_TICK": return { ...s, timeTravel: tickTimeTravel(s.timeTravel) };

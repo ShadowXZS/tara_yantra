@@ -1,13 +1,15 @@
-/** Reusable opt-in AI Insight card with localized blue Update AI Summary CTA and unconfigured prompt. */
+/** Reusable opt-in AI Insight card reading shared BYOK state and surfacing real API/network errors. */
+import { useSyncExternalStore } from "react";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
 import { translate } from "../../i18n/i18n";
+import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../../storage/localPrefs";
 import type { Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
 
 export interface AiInsightCardProps {
   readonly title?: string; readonly providerLabel?: string; readonly modelId?: string;
-  readonly language?: Language; readonly configured: boolean; readonly state: ByokRequestState;
-  readonly cachedEntry?: AiSummaryCacheEntry | null;
+  readonly language?: Language; readonly configured?: boolean; readonly storage?: StorageLike | null;
+  readonly state: ByokRequestState; readonly cachedEntry?: AiSummaryCacheEntry | null;
   readonly onGenerate?: () => void; readonly onOpenSettings: () => void;
   readonly onOpenByokSettings?: () => void; readonly onRefresh?: () => void;
 }
@@ -17,11 +19,11 @@ const CARD_CSS = `
 .ty-ai-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .ty-ai-title{margin:0;font-size:var(--text-h3);font-weight:600}
 .ty-ai-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-.ty-ai-pill{display:inline-flex;align-items:center;padding-block:var(--space-1);padding-inline:var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}
+.ty-ai-pill{display:inline-flex;align-items:center;padding-block:var(--space-1);padding-inline:var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
 .ty-ai-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}
 .ty-ai-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}
 .ty-ai-body{margin:0;font-size:var(--text-body-sm);line-height:var(--leading-normal);white-space:pre-wrap;overflow-wrap:anywhere}
-.ty-ai-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted)}
+.ty-ai-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);overflow-wrap:anywhere}
 .ty-ai-btn{display:inline-flex;align-items:center;justify-content:center;padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}
 .ty-ai-btn-primary{border-color:var(--color-brand-primary);background:var(--color-brand-primary);color:var(--color-brand-on-primary);font-weight:600}
 .ty-ai-btn-primary:hover{background:var(--color-brand-primary-hover);border-color:var(--color-brand-primary-hover)}
@@ -78,6 +80,7 @@ function IdleBody(props: AiInsightCardProps & { readonly lang: Language; readonl
 
 function FailureBody(props: { readonly lang: Language; readonly state: Extract<ByokRequestState, { readonly status: "FAILURE" }>; readonly onOpen: () => void; readonly onAction?: () => void }) {
   const { state } = props;
+  if (state.error.code === "NotConfigured") return <UnconfiguredBody lang={props.lang} onOpen={props.onOpen} />;
   const isRate = state.error.code === "RateLimited" || state.error.message.includes("429");
   return (
     <>
@@ -107,7 +110,11 @@ function SuccessBody(props: { readonly lang: Language; readonly state: Extract<B
 }
 
 export function AiInsightCard(props: AiInsightCardProps) {
-  const { configured, state, providerLabel, modelId } = props;
+  useSyncExternalStore(subscribeByokConfig, getByokRevision, getByokRevision);
+  const shared = getActiveByokConfig(props.storage);
+  const configured = props.configured ?? isByokConfigured(shared);
+  const providerLabel = props.providerLabel ?? shared.providerLabel;
+  const modelId = props.modelId ?? shared.discoveredModel ?? shared.modelId;
   const lang: Language = props.language ?? "en";
   const heading = props.title ?? translate("ai.title", lang);
   const onOpen = openSettingsOf(props);
@@ -123,11 +130,11 @@ export function AiInsightCard(props: AiInsightCardProps) {
             {modelId ? <span className="ty-ai-pill ty-numeric">{modelId}</span> : null}
           </div>
         </header>
-        {!configured ? <UnconfiguredBody lang={lang} onOpen={onOpen} /> : null}
-        {configured && state.status === "IDLE" ? <IdleBody {...props} lang={lang} onOpen={onOpen} /> : null}
-        {configured && (state.status === "INITIALIZING" || state.status === "PROCESSING") ? <p className="ty-ai-pill" role="status">{translate("ai.generating", lang)}</p> : null}
-        {configured && state.status === "SUCCESS" ? <SuccessBody lang={lang} state={state} {...(action ? { onAction: action } : {})} /> : null}
-        {configured && state.status === "FAILURE" ? <FailureBody lang={lang} state={state} onOpen={onOpen} {...(action ? { onAction: action } : {})} /> : null}
+        {props.state.status === "FAILURE" && props.state.error.code !== "NotConfigured" ? <FailureBody lang={lang} state={props.state} onOpen={onOpen} {...(action ? { onAction: action } : {})} /> : null}
+        {!configured && !(props.state.status === "FAILURE" && props.state.error.code !== "NotConfigured") ? <UnconfiguredBody lang={lang} onOpen={onOpen} /> : null}
+        {configured && props.state.status === "IDLE" ? <IdleBody {...props} lang={lang} onOpen={onOpen} /> : null}
+        {configured && (props.state.status === "INITIALIZING" || props.state.status === "PROCESSING") ? <p className="ty-ai-pill" role="status">{translate("ai.generating", lang)}</p> : null}
+        {configured && props.state.status === "SUCCESS" ? <SuccessBody lang={lang} state={props.state} {...(action ? { onAction: action } : {})} /> : null}
       </section>
     </>
   );

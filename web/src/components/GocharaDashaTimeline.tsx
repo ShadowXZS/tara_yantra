@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ShastricTermHint } from "./common/ShastricTermHint";
+import { translate } from "../i18n/i18n";
 import {
   MAX_TIME_TRAVEL_DATE, MIN_TIME_TRAVEL_DATE, RASHI_NAMES, computeActiveDashaInfo,
   cursorToNormalizedProgress, getTransitStateAt, normalizedProgressToCursor, resolveBoundaryJump,
@@ -47,7 +48,7 @@ function daysSinceJ2000(dateIso: string): number {
 }
 const normDeg = (deg: number): number => ((deg % 360) + 360) % 360;
 
-export function computeLiveGocharaSnapshot(cursorDateIso: string): {
+export function computeLiveGocharaSnapshot(cursorDateIso: string, lang: Language = "en"): {
   readonly saturn: string; readonly jupiter: string; readonly rahu: string; readonly sun: string;
 } {
   const d = daysSinceJ2000(cursorDateIso);
@@ -55,40 +56,43 @@ export function computeLiveGocharaSnapshot(cursorDateIso: string): {
   const jup = getTransitStateAt("Jupiter", cursorDateIso);
   const rah = normDeg(819.7 - d * 0.05295);
   const sun = normDeg(256.4 + d * 0.98564);
-  const fmt = (lon: number): string => `${RASHI_NAMES[Math.floor(lon / 30)] ?? "Aries"} ${(lon % 30).toFixed(1)}°`;
+  const rashi = (name: string): string => translate(`timeTravel.rashi.${name}`, lang);
+  const rx = translate("timeTravel.retrogradeShort", lang);
+  const fmt = (lon: number): string => `${rashi(RASHI_NAMES[Math.floor(lon / 30)] ?? "Aries")} ${(lon % 30).toFixed(1)}°`;
   return {
-    saturn: `${sat.signName}${sat.isRetrograde ? " (Rx)" : ""}`,
-    jupiter: `${jup.signName}${jup.isRetrograde ? " (Rx)" : ""}`,
+    saturn: `${rashi(sat.signName)}${sat.isRetrograde ? ` (${rx})` : ""}`,
+    jupiter: `${rashi(jup.signName)}${jup.isRetrograde ? ` (${rx})` : ""}`,
     rahu: fmt(rah),
     sun: fmt(sun),
   };
 }
 
-export function computeActiveDashaLabel(birthDateIso: string | undefined, moonLongitudeDeg: number | undefined, cursorDateIso: string): string {
+export function computeActiveDashaLabel(birthDateIso: string | undefined, moonLongitudeDeg: number | undefined, cursorDateIso: string, lang: Language = "en"): string {
   const info = computeActiveDashaInfo(birthDateIso, moonLongitudeDeg, cursorDateIso);
-  return info ? info.label : "Enter birth date to calculate active Dasha";
+  return info ? info.label : translate("timeTravel.dashaMissing", lang);
 }
 
 function TimelineControls(p: {
   readonly props: GocharaDashaTimelineProps;
+  readonly lang: Language;
   readonly onClearNotice: () => void;
   readonly onJump: (kind: TransitBoundaryKind) => void;
 }) {
-  const { props } = p;
+  const { props, lang } = p;
   return (
     <div className="ty-tl-row">
-      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => { p.onClearNotice(); props.onStep(-1); }}>Step Back</button>
-      <button type="button" className="ty-touch-target ty-tl-btn" aria-pressed={props.playback === "PLAYING"} onClick={props.onTogglePlayback}>{props.playback === "PLAYING" ? "Pause" : "Play"}</button>
-      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => { p.onClearNotice(); props.onStep(1); }}>Step Forward</button>
-      <select className="ty-touch-target ty-tl-sel" aria-label="Time step unit" value={props.stepUnit} onChange={(e) => { const u = UNITS.find((x) => x === e.target.value); if (u) props.onUnitChange(u); }}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("SATURN_SHIFT")}>Next Saturn Shift</button>
-      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("JUPITER_SHIFT")}>Next Jupiter Shift</button>
-      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("FAMILY_DASHA_CHANGE")}>Next Dasha Change</button>
+      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => { p.onClearNotice(); props.onStep(-1); }}>{translate("timeTravel.stepBack", lang)}</button>
+      <button type="button" className="ty-touch-target ty-tl-btn" aria-pressed={props.playback === "PLAYING"} onClick={props.onTogglePlayback}>{translate(props.playback === "PLAYING" ? "timeTravel.pause" : "timeTravel.play", lang)}</button>
+      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => { p.onClearNotice(); props.onStep(1); }}>{translate("timeTravel.stepForward", lang)}</button>
+      <select className="ty-touch-target ty-tl-sel" aria-label={translate("timeTravel.unitAriaLabel", lang)} value={props.stepUnit} onChange={(e) => { const u = UNITS.find((x) => x === e.target.value); if (u) props.onUnitChange(u); }}>{UNITS.map((u) => <option key={u} value={u}>{translate(`timeTravel.unit.${u}`, lang)}</option>)}</select>
+      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("SATURN_SHIFT")}>{translate("timeTravel.jumps.saturnShift", lang)}</button>
+      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("JUPITER_SHIFT")}>{translate("timeTravel.jumps.jupiterShift", lang)}</button>
+      <button type="button" className="ty-touch-target ty-tl-btn" onClick={() => p.onJump("FAMILY_DASHA_CHANGE")}>{translate("timeTravel.jumps.dashaChange", lang)}</button>
     </div>
   );
 }
 
-function runBoundaryJump(props: GocharaDashaTimelineProps, kind: TransitBoundaryKind): string {
+function runBoundaryJump(props: GocharaDashaTimelineProps, kind: TransitBoundaryKind, lang: Language): string {
   const result = resolveBoundaryJump(
     { cursorDateIso: props.cursorDateIso, stepUnit: props.stepUnit, direction: 1, playback: props.playback },
     kind,
@@ -102,7 +106,7 @@ function runBoundaryJump(props: GocharaDashaTimelineProps, kind: TransitBoundary
   props.onJumpBoundary(kind);
   if (result.status === "FOUND") {
     props.onCursorChange(result.event.dateIso);
-    return `Jumped to ${result.event.label} (${formatDDMMYYYY(result.event.dateIso)}).`;
+    return translate("timeTravel.jumpedNotice", lang, { label: result.event.label, date: formatDDMMYYYY(result.event.dateIso) });
   }
   return result.message;
 }
@@ -114,19 +118,20 @@ export function GocharaDashaTimeline(props: GocharaDashaTimelineProps) {
     const timer = setInterval(props.onTick, 700);
     return () => clearInterval(timer);
   }, [props.playback, props.onTick]);
-  const progress = Math.round(cursorToNormalizedProgress(props.cursorDateIso) * 1000);
-  const gochara = computeLiveGocharaSnapshot(props.cursorDateIso);
-  const dasha = computeActiveDashaLabel(props.birthDateIso, props.moonLongitudeDeg, props.cursorDateIso);
-  const notice = localNotice || props.boundaryNotice || "";
   const lang: Language = props.language ?? "en";
+  const progress = Math.round(cursorToNormalizedProgress(props.cursorDateIso) * 1000);
+  const gochara = computeLiveGocharaSnapshot(props.cursorDateIso, lang);
+  const dasha = computeActiveDashaLabel(props.birthDateIso, props.moonLongitudeDeg, props.cursorDateIso, lang);
+  const notice = localNotice || props.boundaryNotice || "";
+  const gShort = (id: "Saturn" | "Jupiter" | "Rahu" | "Sun"): string => translate(`chart.grahaShort.${id}`, lang);
   return (
     <><style>{TL_CSS}</style>
-      <section className="ty-tl no-print" aria-label="Gochara and Dasha Timeline">
-        <div className="ty-tl-head"><h3 className="ty-tl-h3">Gochara &amp; Dasha Timeline</h3><span className="ty-tl-pill ty-numeric">{`Date: ${formatDDMMYYYY(props.cursorDateIso)}`}</span></div>
+      <section className="ty-tl no-print" aria-label={translate("timeTravel.sectionAriaLabel", lang)}>
+        <div className="ty-tl-head"><h3 className="ty-tl-h3">{translate("timeTravel.titleCompact", lang)}</h3><span className="ty-tl-pill ty-numeric">{`${translate("timeTravel.dateLabel", lang)}: ${formatDDMMYYYY(props.cursorDateIso)}`}</span></div>
         <div className="ty-tl-row"><ShastricTermHint term="gochara" language={lang} /><ShastricTermHint term="mahadashaAntardasha" language={lang} /></div>
-        <div className="ty-tl-row ty-numeric"><span className="ty-tl-pill">{`Dasha: ${dasha}`}</span><span className="ty-tl-pill">{`Gochara Sa: ${gochara.saturn}`}</span><span className="ty-tl-pill">{`Ju: ${gochara.jupiter}`}</span><span className="ty-tl-pill">{`Ra: ${gochara.rahu}`}</span><span className="ty-tl-pill">{`Su: ${gochara.sun}`}</span></div>
-        <div className="ty-tl-row ty-numeric"><span className="ty-tl-muted">{formatDDMMYYYY(MIN_TIME_TRAVEL_DATE)}</span><input className="ty-touch-target ty-tl-range" type="range" aria-label="Gochara timeline scrubber 2026 to 2040" min={0} max={1000} value={progress} onChange={(e) => { setLocalNotice(""); props.onCursorChange(normalizedProgressToCursor(Number(e.target.value) / 1000)); }} /><span className="ty-tl-muted">{formatDDMMYYYY(MAX_TIME_TRAVEL_DATE)}</span></div>
-        <TimelineControls props={props} onClearNotice={() => setLocalNotice("")} onJump={(kind) => setLocalNotice(runBoundaryJump(props, kind))} />
+        <div className="ty-tl-row ty-numeric"><span className="ty-tl-pill">{`${translate("timeTravel.dashaLabel", lang)}: ${dasha}`}</span><span className="ty-tl-pill">{`${translate("timeTravel.gocharaLabel", lang)} ${gShort("Saturn")}: ${gochara.saturn}`}</span><span className="ty-tl-pill">{`${gShort("Jupiter")}: ${gochara.jupiter}`}</span><span className="ty-tl-pill">{`${gShort("Rahu")}: ${gochara.rahu}`}</span><span className="ty-tl-pill">{`${gShort("Sun")}: ${gochara.sun}`}</span></div>
+        <div className="ty-tl-row ty-numeric"><span className="ty-tl-muted">{formatDDMMYYYY(MIN_TIME_TRAVEL_DATE)}</span><input className="ty-touch-target ty-tl-range" type="range" aria-label={translate("timeTravel.scrubberAriaLabel", lang)} min={0} max={1000} value={progress} onChange={(e) => { setLocalNotice(""); props.onCursorChange(normalizedProgressToCursor(Number(e.target.value) / 1000)); }} /><span className="ty-tl-muted">{formatDDMMYYYY(MAX_TIME_TRAVEL_DATE)}</span></div>
+        <TimelineControls props={props} lang={lang} onClearNotice={() => setLocalNotice("")} onJump={(kind) => setLocalNotice(runBoundaryJump(props, kind, lang))} />
         {notice ? <p className="ty-tl-notice ty-numeric" role="status">{notice}</p> : null}
       </section>
     </>

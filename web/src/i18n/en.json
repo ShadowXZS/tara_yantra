@@ -76,6 +76,8 @@
     "numerologySummary": "Numerology Summary",
     "plainNotes": "Note",
     "remedyGuardrail": "Remedy Guardrail",
+    "aiSummaryHeading": "AI Summary",
+    "customRemedyHeading": "Custom Astrologer Remedy",
     "goToMilan": "Go to Marriage Match →",
     "goToKutumba": "Go to Family Reading →",
     "goToMuhurta": "Go to Panchang & Muhurta →",
@@ -335,6 +337,8 @@
     "byokSettings": "API Key Settings",
     "generateInsight": "Generate AI Insight",
     "refreshInsight": "Refresh Insight",
+    "updateSummary": "Update AI Summary",
+    "updateKeyOrEndpoint": "Update API Key / Endpoint",
     "cached": "Cached",
     "liveInsight": "Live Insight",
     "generating": "Generating insight with your configured provider…",
@@ -449,5 +453,16 @@
       "8": { "a": "Structured Savings", "b": "Earth Tone" },
       "9": { "a": "South Lamp", "b": "Active Service" }
     }
+  },
+  "remedy": {
+    "customTitle": "Custom Astrologer Remedy",
+    "customPlaceholder": "Enter a custom remedy, mantra, charity, or lifestyle guidance for this client…",
+    "customAria": "Custom astrologer remedy note",
+    "saveButton": "Save Remedy",
+    "clearButton": "Clear Remedy",
+    "savedBadge": "Saved for client & PDF export",
+    "advisoryLabel": "Guardrail Advisory (Non-Blocking):",
+    "advisoryRisk": "{{graha}} carries {{classification}} considerations (H{{houses}}). Review Lagna/Maraka/Badhaka balance before recommending strengthening stones. You may still save and export your custom note.",
+    "advisoryClear": "{{graha}} shows no Lagna/Maraka/Badhaka flag here. Custom notes are saved cleanly and included in PDFs when non-empty."
   }
 }

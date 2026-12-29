@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { AiInsightCard } from "../ai/AiInsightCard";
+import { translate } from "../../i18n/i18n";
+import type { Language } from "../../types/contracts";
 import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type SessionStorageLike } from "../../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
 import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type KutumbaMemberRecord } from "../../state/consultationStore";
@@ -9,7 +11,7 @@ import type { ByokRequestState } from "../../types/state";
 import { formatDDMMYYYY } from "../../utils/dateFormat";
 
 export interface KutumbaInsightsProps {
-  readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string;
+  readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string; readonly language?: Language;
   readonly primaryBirthDateIso?: string; readonly primaryId?: string | undefined;
   readonly aiConfigured?: boolean | undefined; readonly aiProvider?: LlmProviderId | undefined;
   readonly aiProviderLabel?: string | undefined; readonly aiModelId?: string | undefined;
@@ -30,11 +32,7 @@ const PHASE_META: Record<SaturnPhase, { readonly label: string; readonly note: s
   AshtamaShani: { label: "Ashtama Shani (8th)", note: "8th from Moon: patience, health checks, and avoiding sudden leverage." },
   None: { label: "Clear", note: "Outside Sade Sati and Ashtama Shani pressure windows." },
 };
-const DIGIT_REMEDY: Readonly<Record<number, string>> = {
-  1: "Copper vessel water & Sun discipline", 2: "Silver ring / calm Moon routine", 3: "Wood element & Guru mantra",
-  4: "Emerald/green study space", 5: "Yellow quartz / center stability", 6: "White/metal harmony & travel",
-  7: "Brass wind-chime / reflection", 8: "Earth crystal / structured planning", 9: "Warm south lighting / service",
-};
+const formatDigitRemedy = (d: number, lang: Language): string => `${translate(`numerology.remedyChips.${d}.a`, lang)} · ${translate(`numerology.remedyChips.${d}.b`, lang)}`;
 const KI_CSS = `.ty-ki{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-ki-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2)}.ty-ki-sub{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3)}.ty-ki-plain{background:var(--color-surface-elevated);border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font-size:var(--text-caption);color:var(--color-text-primary);margin:0;line-height:var(--leading-normal)}.ty-ki-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-ki-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-ki-hm{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:var(--space-2)}.ty-ki-grid{display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));gap:var(--space-2);max-width:228px}.ty-ki-cell{padding:var(--space-2);border:1px solid var(--color-border-standard);border-radius:var(--radius-sm);background:var(--color-surface-base);text-align:center;font-size:var(--text-caption)}.ty-ki-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:500}.ty-ki-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-ki-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-ki-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer}.ty-ki-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-ki-prose{margin:0;font-size:var(--text-body-sm);line-height:var(--leading-normal)}.ty-ki-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted)}`;
 
 const dSum = (raw: string): number => raw.replace(/\D/g, "").split("").reduce((a, c) => a + Number(c), 0);
@@ -123,10 +121,11 @@ function ParentalAndWindowsPanel(p: { readonly members: readonly KutumbaMemberRe
 export function KutumbaInsights(props: KutumbaInsightsProps) {
   const loShu = deriveFamilyLoShuCoverage(props.members, props.primaryBirthDateIso);
   const ai = useKutumbaAi(props);
+  const lang: Language = props.language ?? "en";
   return (
-    <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" aria-label="Astrologer-ready Kutumba insights">
+    <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" lang={lang} aria-label="Astrologer-ready Kutumba insights">
       <h3 className="ty-ki-h3">Household Analysis &amp; Explanations</h3>
-      <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title="AI Family Summary" configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
+      <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title="AI Family Summary" language={lang} configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
       <BidirectionalPanel members={props.members} cursorDateIso={props.cursorDateIso} />
       <SaturnPanel members={props.members} cursorDateIso={props.cursorDateIso} />
       <ParentalAndWindowsPanel members={props.members} cursorDateIso={props.cursorDateIso} />
@@ -135,7 +134,7 @@ export function KutumbaInsights(props: KutumbaInsightsProps) {
         <div className="ty-ki-grid ty-numeric">{LO_SHU_ORDER.map((d) => <div key={d} className="ty-ki-cell"><strong>{d}</strong>{` ×${loShu.gridCounts[d - 1] ?? 0}`}</div>)}</div>
         <div className="ty-ki-row ty-numeric">
           {loShu.completedPlanes.map((pl) => <span key={pl} className="ty-ki-pill ty-ki-ok">{`Plane ${pl}`}</span>)}
-          {loShu.missingDigits.length > 0 ? loShu.missingDigits.map((d) => <span key={d} className="ty-ki-pill ty-ki-warn">{`Missing ${d}: ${DIGIT_REMEDY[d] ?? "Balance"}`}</span>) : <span className="ty-ki-pill ty-ki-ok">All 9 digits balanced</span>}
+          {loShu.missingDigits.length > 0 ? loShu.missingDigits.map((d) => <span key={d} className="ty-ki-pill ty-ki-warn">{`${translate("numerology.missingRemedyLabel", lang, { digit: d })} ${formatDigitRemedy(d, lang)}`}</span>) : <span className="ty-ki-pill ty-ki-ok">All 9 digits balanced</span>}
         </div>
         <PlainNote text={loShu.missingDigits.length > 0 ? `Family members cover each other's strengths. Only digit(s) ${loShu.missingDigits.join(", ")} are missing from everyone — simple daily habits above round out the home.` : "Every number from 1 to 9 is present across your household, giving a balanced mix of practical, emotional, and planning strengths."} />
       </div>

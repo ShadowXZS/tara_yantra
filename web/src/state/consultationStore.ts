@@ -1,23 +1,10 @@
 /** Headless deterministic consultation store scoped by `primaryProfileId` (localStorage + IndexedDB mirror). */
-import {
-  IMMEDIATE_RELATIONS, type Ayanamsha, type ChartOutput, type DomainError, type EphemerisBackend,
-  type FamilyImpactEdge, type GrahaId, type HouseSystem, type ImmediateRelation, type Language, type NodeMode,
-} from "../types/contracts";
-import type {
-  AsyncState, ByokRequestState, ChartComputeState, EventBacktestState,
-  FilePickerState, LifecycleWarning, MuhurtaScanState, WasmInitState, WasmRuntimeInfo,
-} from "../types/state";
+import { IMMEDIATE_RELATIONS, type Ayanamsha, type ChartOutput, type DomainError, type EphemerisBackend, type FamilyImpactEdge, type GrahaId, type HouseSystem, type ImmediateRelation, type Language, type NodeMode } from "../types/contracts";
+import type { AsyncState, ByokRequestState, ChartComputeState, EventBacktestState, FilePickerState, LifecycleWarning, MuhurtaScanState, WasmInitState, WasmRuntimeInfo } from "../types/state";
 import type { ReduceMotionPreference } from "../types/storage";
-import {
-  getActiveLanguage, getClinicLetterhead, getMaskedByokConfig, getReduceMotionPreference,
-  type ClinicLetterheadPrefs, type MaskedByokConfig, type StorageLike,
-} from "../storage/localPrefs";
+import { getActiveLanguage, getClinicLetterhead, getMaskedByokConfig, getReduceMotionPreference, type ClinicLetterheadPrefs, type MaskedByokConfig, type StorageLike } from "../storage/localPrefs";
 import { openVaultDb, putFamilyLink } from "../storage/vaultDb";
-import {
-  RASHI_NAMES, createInitialTimeTravelState, getTransitStateAt, jumpToBoundary, setCursorDate,
-  setPlayback, setStepUnit, stepTimeTravel, tickTimeTravel, type BoundaryEvent,
-  type PlaybackStatus, type TimeStepUnit, type TimeTravelState, type TransitBoundaryKind,
-} from "./timeTravel";
+import { RASHI_NAMES, createInitialTimeTravelState, getTransitStateAt, jumpToBoundary, setCursorDate, setPlayback, setStepUnit, stepTimeTravel, tickTimeTravel, type BoundaryEvent, type PlaybackStatus, type TimeStepUnit, type TimeTravelState, type TransitBoundaryKind } from "./timeTravel";
 
 export type InspectorTab = "summary" | "planets" | "dasha" | "transits";
 export type WorkspaceView = "consultation" | "library" | "settings";
@@ -27,6 +14,7 @@ export const SOLE_KUTUMBA_ROLES: readonly ImmediateRelation[] = ["Father", "Moth
 export const ACTIVE_PROFILE_STORAGE_KEY = "taraYantra.v1.activeProfileId" as const;
 export const KUTUMBA_STORAGE_KEY = "taraYantra.v1.kutumbaMembers" as const;
 export const MILAN_STORAGE_KEY = "taraYantra.v1.milanMatches" as const;
+export const CUSTOM_REMEDY_STORAGE_KEY = "taraYantra.v1.customRemedyNote" as const;
 
 export interface ActiveClientProfile { readonly fullName: string; readonly gender: ClientGender; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly birthTimeApproximate: boolean; readonly placeLabel: string; readonly latitudeDeg: number | null; readonly longitudeDeg: number | null; readonly timezoneOffsetMinutes: number; readonly tzRuleNote: string; readonly locationSource: "unset" | "online" | "offline" | "manual"; }
 export interface KutumbaMemberRecord { readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly birthDateIso: string; readonly tobUnknown: boolean; readonly birthTimeLocal: string; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes?: number; readonly fallbackNakshatra: string; readonly fallbackRashi: string; }
@@ -37,7 +25,7 @@ export type KutumbaValidationResult = { readonly ok: true; readonly members: rea
 export interface FamilyLoShuCoverage { readonly gridCounts: readonly number[]; readonly totalDigits: number; readonly completedPlanes: readonly string[]; readonly missingDigits: readonly number[]; readonly memberContributions: ReadonlyArray<{ readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly digits: readonly number[] }>; }
 export interface BidirectionalImpactItem { readonly pairKey: string; readonly fromId: string; readonly toId: string; readonly fromName: string; readonly toName: string; readonly fromRole: ImmediateRelation; readonly toRole: ImmediateRelation; readonly houseLink: string; readonly orbDeg: number; readonly dashaRipple: string; }
 export interface HouseCrossCheckItem { readonly relation: "Father" | "Mother"; readonly name: string; readonly house: 9 | 4; readonly karaka: "Sun" | "Moon"; readonly lineage: "Pitru" | "Matru"; readonly rashiLabel: string; readonly status: string; readonly explanation: string; }
-export interface HydratedPreferences { readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly clinicLetterhead: ClinicLetterheadPrefs; readonly byokMasked: MaskedByokConfig; readonly kutumbaMembers?: readonly KutumbaMemberRecord[]; readonly milanState?: PersistedMilanState; }
+export interface HydratedPreferences { readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly clinicLetterhead: ClinicLetterheadPrefs; readonly byokMasked: MaskedByokConfig; readonly kutumbaMembers?: readonly KutumbaMemberRecord[]; readonly milanState?: PersistedMilanState; readonly customRemedyNote?: string; }
 export interface ConsultationState {
   readonly wasm: WasmInitState; readonly chart: ChartComputeState; readonly muhurta: MuhurtaScanState;
   readonly backtest: EventBacktestState; readonly filePicker: FilePickerState; readonly byok: ByokRequestState;
@@ -48,7 +36,7 @@ export interface ConsultationState {
   readonly primaryProfileId: string; readonly activeClient: ActiveClientProfile;
   readonly focusId: string | null; readonly overlayIds: readonly string[];
   readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null;
-  readonly milanState: PersistedMilanState; readonly familyEdges: readonly FamilyImpactEdge[];
+  readonly milanState: PersistedMilanState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
   readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[];
   readonly activeAyanamsha: Ayanamsha; readonly activeNodeMode: NodeMode;
   readonly activeHouseSystem: HouseSystem; readonly activeBackend: EphemerisBackend;
@@ -70,6 +58,7 @@ export type ConsultationAction =
   | { readonly type: "ADD_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "UPDATE_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord }
   | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_MEMBERS" } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
   | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } }
+  | { readonly type: "SET_CUSTOM_REMEDY_NOTE"; readonly note: string } | { readonly type: "CLEAR_CUSTOM_REMEDY_NOTE" }
   | { readonly type: "SET_BOUNDARY_EVENTS"; readonly events: readonly BoundaryEvent[] }
   | { readonly type: "TIME_SET_CURSOR"; readonly dateIso: string } | { readonly type: "TIME_SET_UNIT"; readonly stepUnit: TimeStepUnit }
   | { readonly type: "TIME_SET_PLAYBACK"; readonly playback: PlaybackStatus } | { readonly type: "TIME_STEP"; readonly delta: number; readonly unitOverride?: TimeStepUnit }
@@ -127,9 +116,7 @@ export function savePersistedKutumbaMembers(members: readonly KutumbaMemberRecor
   const pid = profileId ?? loadActiveProfileId(storage); const existing = readJson(storage, KUTUMBA_STORAGE_KEY);
   const map: Record<string, readonly KutumbaMemberRecord[]> = isRec(existing) ? (existing as Record<string, readonly KutumbaMemberRecord[]>) : Array.isArray(existing) ? { default: parseMembers(existing) } : {};
   writeJson(storage, KUTUMBA_STORAGE_KEY, { ...map, [pid]: members });
-  if (typeof indexedDB !== "undefined") {
-    void openVaultDb().then(async (res) => { if (!res.ok) return; const now = new Date().toISOString(); for (const m of members) await putFamilyLink(res.value, { edgeId: `e-${pid}-${m.memberId}`, fromId: pid, toId: m.memberId, relation: m.role, createdAtIso: now, updatedAtIso: now }); }).catch(() => undefined);
-  }
+  if (typeof indexedDB !== "undefined") void openVaultDb().then(async (res) => { if (!res.ok) return; const now = new Date().toISOString(); for (const m of members) await putFamilyLink(res.value, { edgeId: `e-${pid}-${m.memberId}`, fromId: pid, toId: m.memberId, relation: m.role, createdAtIso: now, updatedAtIso: now }); }).catch(() => undefined);
 }
 export function loadPersistedMilanState(storage: StorageLike | null = defaultStorage(), profileId?: string): PersistedMilanState {
   const pid = profileId ?? loadActiveProfileId(storage); const raw = readJson(storage, MILAN_STORAGE_KEY); const entry = isRec(raw) ? raw[pid] : null;
@@ -138,6 +125,14 @@ export function loadPersistedMilanState(storage: StorageLike | null = defaultSto
 }
 export function savePersistedMilanState(profileId: string, state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }, storage: StorageLike | null = defaultStorage()): void {
   const existing = readJson(storage, MILAN_STORAGE_KEY); writeJson(storage, MILAN_STORAGE_KEY, { ...(isRec(existing) ? existing : {}), [profileId || "default"]: { ...state, updatedAtIso: state.updatedAtIso ?? new Date().toISOString() } });
+}
+export function loadPersistedCustomRemedy(storage: StorageLike | null = defaultStorage(), profileId?: string): string {
+  const pid = profileId ?? loadActiveProfileId(storage); const raw = readJson(storage, CUSTOM_REMEDY_STORAGE_KEY);
+  return isRec(raw) && typeof raw[pid] === "string" ? raw[pid] : "";
+}
+export function savePersistedCustomRemedy(profileId: string, note: string, storage: StorageLike | null = defaultStorage()): void {
+  const existing = readJson(storage, CUSTOM_REMEDY_STORAGE_KEY); const map: Record<string, string> = isRec(existing) ? { ...(existing as Record<string, string>) } : {};
+  const pid = profileId || "default"; const clean = note.trim(); if (clean) map[pid] = clean; else delete map[pid]; writeJson(storage, CUSTOM_REMEDY_STORAGE_KEY, map);
 }
 export function deriveFamilyLoShuCoverage(members: readonly KutumbaMemberRecord[], primaryDob?: string): FamilyLoShuCoverage {
   const counts = Array<number>(9).fill(0);
@@ -161,13 +156,13 @@ export function deriveHouseCrossChecks(members: readonly KutumbaMemberRecord[]):
     return [{ relation: rel, name: f.name, house: isF ? 9 : 4, karaka: isF ? "Sun" : "Moon", lineage: isF ? "Pitru" : "Matru", rashiLabel: rashi, status: f.tobUnknown ? "Fallback Moon/Rashi verified" : "Natal alignment active", explanation: isF ? `9th house / Sun / Pitru karaka mirrors ${f.name} (${rashi}). Dharma & ancestral blessings stabilize with Jupiter/Sun transits.` : `4th house / Moon / Matru karaka mirrors ${f.name} (${rashi}). Home peace & emotional stability echo mother's Moon resilience.` }];
   });
 }
-export const hydrateConsultationPreferences = (storage?: StorageLike | null, profileId?: string): HydratedPreferences => ({ language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage), clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage), kutumbaMembers: loadPersistedKutumbaMembers(storage, profileId), milanState: loadPersistedMilanState(storage, profileId) });
+export const hydrateConsultationPreferences = (storage?: StorageLike | null, profileId?: string): HydratedPreferences => ({ language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage), clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage), kutumbaMembers: loadPersistedKutumbaMembers(storage, profileId), milanState: loadPersistedMilanState(storage, profileId), customRemedyNote: loadPersistedCustomRemedy(storage, profileId) });
 export const createInitialConsultationState = (cursorDateIso?: string): ConsultationState => ({
   wasm: IDLE_STATE, chart: IDLE_STATE, muhurta: IDLE_STATE, backtest: IDLE_STATE, filePicker: IDLE_STATE, byok: IDLE_STATE,
   language: "en", reduceMotion: "system", activeView: "consultation", activeInspectorTab: "summary", sheetDetent: "peek",
   selectedHouseNumber: null, selectedGraha: null, chartDetailsExpanded: false, onboardingComplete: false,
   primaryProfileId: "default", activeClient: createBlankClientProfile(), focusId: null, overlayIds: [],
-  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, familyEdges: [],
+  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "", familyEdges: [],
   timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [],
   activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
 });
@@ -191,6 +186,8 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "CLEAR_KUTUMBA_MEMBERS": return { ...s, kutumbaMembers: [], kutumbaError: null, familyEdges: [] };
     case "CLEAR_KUTUMBA_ERROR": return { ...s, kutumbaError: null };
     case "SET_MILAN_STATE": return { ...s, milanState: { ...a.milanState, updatedAtIso: a.milanState.updatedAtIso ?? new Date().toISOString() } };
+    case "SET_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: a.note.trim() };
+    case "CLEAR_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: "" };
     default: return null;
   }
 }
@@ -199,14 +196,14 @@ function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "SET_LANGUAGE": return { ...s, language: a.language }; case "SET_REDUCE_MOTION": return { ...s, reduceMotion: a.reduceMotion };
     case "SET_VIEW": return { ...s, activeView: a.activeView }; case "SET_INSPECTOR_TAB": return { ...s, activeInspectorTab: a.tab };
     case "SET_SHEET_DETENT": return { ...s, sheetDetent: a.detent }; case "SET_CHART_DETAILS_EXPANDED": return { ...s, chartDetailsExpanded: a.expanded };
-    case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN } : {}) }; }
-    case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN } : {}) }; }
-    case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN };
+    case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" } : {}) }; }
+    case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" } : {}) }; }
+    case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" };
     case "SELECT_HOUSE": return { ...s, selectedHouseNumber: a.houseNumber !== null && a.houseNumber >= 1 && a.houseNumber <= 12 ? a.houseNumber : null };
     case "SELECT_GRAHA": return { ...s, selectedGraha: a.graha }; case "SET_FOCUS": return { ...s, focusId: a.clientId, overlayIds: sanitizeOverlays(a.clientId, s.overlayIds) };
     case "ADD_OVERLAY": return { ...s, overlayIds: sanitizeOverlays(s.focusId, [...s.overlayIds, a.clientId]) }; case "REMOVE_OVERLAY": return { ...s, overlayIds: s.overlayIds.filter((id) => id !== a.clientId) };
     case "CLEAR_OVERLAYS": return { ...s, overlayIds: [] }; case "SET_FAMILY_EDGES": return { ...s, familyEdges: validEdges(a.edges) };
-    case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, milanState: a.prefs.milanState ?? s.milanState, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
+    case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, milanState: a.prefs.milanState ?? s.milanState, customRemedyNote: a.prefs.customRemedyNote ?? s.customRemedyNote, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
     case "SET_BOUNDARY_EVENTS": return { ...s, boundaryEvents: a.events }; case "TIME_SET_CURSOR": return { ...s, timeTravel: setCursorDate(s.timeTravel, a.dateIso) };
     case "TIME_SET_UNIT": return { ...s, timeTravel: setStepUnit(s.timeTravel, a.stepUnit) }; case "TIME_SET_PLAYBACK": return { ...s, timeTravel: setPlayback(s.timeTravel, a.playback) };
     case "TIME_STEP": return { ...s, timeTravel: stepTimeTravel(s.timeTravel, a.delta, a.unitOverride) }; case "TIME_TICK": return { ...s, timeTravel: tickTimeTravel(s.timeTravel) };
@@ -219,14 +216,15 @@ export interface ConsultationStore {
   getState(): ConsultationState; dispatch(action: ConsultationAction): void; subscribe(listener: () => void): () => void;
   readonly familyMembers: readonly KutumbaMemberRecord[]; addMember(member: KutumbaMemberRecord): void; deleteMember(memberId: string): void; clearFamilyRecords(): void;
   readonly milanState: PersistedMilanState; setMilanState(state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }): void;
+  setCustomRemedyNote(note: string): void; clearCustomRemedyNote(): void;
   readonly familyLoShuCoverage: FamilyLoShuCoverage; readonly bidirectionalImpacts: readonly BidirectionalImpactItem[]; readonly houseCrossChecks: readonly HouseCrossCheckItem[];
 }
 export function createConsultationStore(initialState: ConsultationState = createInitialConsultationState(), storage: StorageLike | null | undefined = undefined): ConsultationStore {
   let current = initialState; const listeners = new Set<() => void>(); const resolved = storage === undefined ? defaultStorage() : storage;
   const dispatch = (action: ConsultationAction): void => {
     const prev = current; const next = consultationReducer(prev, action); if (next === prev) return;
-    if (next.primaryProfileId !== prev.primaryProfileId && action.type !== "HYDRATE_PREFS") { saveActiveProfileId(next.primaryProfileId, resolved); const mems = loadPersistedKutumbaMembers(resolved, next.primaryProfileId); current = { ...next, kutumbaMembers: mems, familyEdges: validEdges(edgesFrom(mems)), milanState: loadPersistedMilanState(resolved, next.primaryProfileId) }; }
-    else { current = next; if (next.kutumbaMembers !== prev.kutumbaMembers && action.type !== "HYDRATE_PREFS") savePersistedKutumbaMembers(next.kutumbaMembers, resolved, next.primaryProfileId); if (next.milanState !== prev.milanState && action.type !== "HYDRATE_PREFS") savePersistedMilanState(next.primaryProfileId, next.milanState, resolved); }
+    if (next.primaryProfileId !== prev.primaryProfileId && action.type !== "HYDRATE_PREFS") { saveActiveProfileId(next.primaryProfileId, resolved); const mems = loadPersistedKutumbaMembers(resolved, next.primaryProfileId); current = { ...next, kutumbaMembers: mems, familyEdges: validEdges(edgesFrom(mems)), milanState: loadPersistedMilanState(resolved, next.primaryProfileId), customRemedyNote: loadPersistedCustomRemedy(resolved, next.primaryProfileId) }; }
+    else { current = next; if (next.kutumbaMembers !== prev.kutumbaMembers && action.type !== "HYDRATE_PREFS") savePersistedKutumbaMembers(next.kutumbaMembers, resolved, next.primaryProfileId); if (next.milanState !== prev.milanState && action.type !== "HYDRATE_PREFS") savePersistedMilanState(next.primaryProfileId, next.milanState, resolved); if (next.customRemedyNote !== prev.customRemedyNote && action.type !== "HYDRATE_PREFS") savePersistedCustomRemedy(next.primaryProfileId, next.customRemedyNote, resolved); }
     for (const listener of listeners) listener();
   };
   return {
@@ -234,6 +232,7 @@ export function createConsultationStore(initialState: ConsultationState = create
     get familyMembers() { return current.kutumbaMembers; }, addMember: (member) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member }),
     deleteMember: (memberId) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId }), clearFamilyRecords: () => dispatch({ type: "CLEAR_KUTUMBA_MEMBERS" }),
     get milanState() { return current.milanState; }, setMilanState: (milanState) => dispatch({ type: "SET_MILAN_STATE", milanState }),
+    setCustomRemedyNote: (note) => dispatch({ type: "SET_CUSTOM_REMEDY_NOTE", note }), clearCustomRemedyNote: () => dispatch({ type: "CLEAR_CUSTOM_REMEDY_NOTE" }),
     get familyLoShuCoverage() { return deriveFamilyLoShuCoverage(current.kutumbaMembers, current.activeClient.birthDateIso); },
     get bidirectionalImpacts() { return deriveBidirectionalImpacts(current.kutumbaMembers, current.timeTravel.cursorDateIso); },
     get houseCrossChecks() { return deriveHouseCrossChecks(current.kutumbaMembers); },

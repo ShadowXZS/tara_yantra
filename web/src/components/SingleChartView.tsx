@@ -15,7 +15,7 @@ export interface SingleChartViewProps {
   readonly detailsExpanded?: boolean; readonly familyMarkers?: readonly FamilyChartMarker[];
   readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>;
   readonly timeline?: GocharaDashaTimelineProps; readonly decadeTimeline?: DecadeTimelineSpan;
-  readonly clientName?: string; readonly motionReduced?: boolean;
+  readonly timelineShiftHouses?: readonly number[]; readonly clientName?: string; readonly motionReduced?: boolean;
   readonly onLayoutChange: (next: ChartLayoutStyle) => void;
   readonly onSelectHouse: (houseNumber: number) => void; readonly onSelectGraha?: (graha: GrahaId) => void;
   readonly onToggleDetails?: (expanded: boolean) => void;
@@ -44,13 +44,27 @@ const VIEW_CSS = `
 .ty-scv-tl{width:100%;min-width:0}
 `;
 
+function deriveTimelineShiftHouses(props: SingleChartViewProps): readonly number[] {
+  if (props.timelineShiftHouses && props.timelineShiftHouses.length > 0) return props.timelineShiftHouses;
+  const cursor = props.timeline?.cursorDateIso;
+  if (!cursor || !props.decadeTimeline) return [];
+  const active = props.decadeTimeline.events.filter((e) => e.isoDate === cursor);
+  if (active.length === 0) return [];
+  const houses = new Set<number>();
+  for (const ev of active) {
+    for (const g of props.chart.grahas) {
+      if (ev.label.toLowerCase().includes(g.graha.toLowerCase())) houses.add(g.houseNumber);
+    }
+  }
+  return [...houses];
+}
+
 function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly selectedHouse: number | null; readonly clientName?: string | undefined }) {
   const ascIdx = Math.floor(normDeg(p.chart.ascendantDeg) / 30);
   const lagnaDeg = normDeg(p.chart.ascendantDeg % 30).toFixed(1);
   const moon = p.chart.grahas.find((g) => g.graha === "Moon");
   const house = p.selectedHouse ?? 1;
-  const hIdx = houseSignIndex(p.chart, house);
-  const hLord = LORDS[hIdx] ?? "Sun";
+  const hLord = LORDS[houseSignIndex(p.chart, house)] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === hLord);
   const nakText = moon ? `${NAKSHATRAS[moon.nakshatraIndex] ?? "Ashwini"} P${moon.pada}` : "Pending";
   return (
@@ -91,7 +105,7 @@ function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutpu
 
 function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly onSelectHouse: (n: number) => void }) {
   return (
-    <div data-chart-details="open" className="ty-expand-panel ty-scv-wrap">
+    <div data-chart-details="open" className="ty-scv-wrap">
       <table className="ty-scv-table ty-numeric" aria-label="House and planet details">
         <thead><tr><th>House / Sign / Lord</th><th>Planets</th><th>Nakshatra / KP Sub / Badges</th><th>Classical &amp; Note</th></tr></thead>
         <tbody>{Array.from({ length: 12 }, (_, idx) => <HouseDetailsRow key={idx + 1} house={idx + 1} chart={p.chart} lang={p.lang} selected={p.selectedHouse === idx + 1} onSelectHouse={p.onSelectHouse} />)}</tbody>
@@ -101,8 +115,10 @@ function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Lang
 }
 
 export function SingleChartView(props: SingleChartViewProps) {
+  const shiftHouses = deriveTimelineShiftHouses(props);
   const shared = {
     chart: props.chart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: props.onSelectHouse,
+    ...(shiftHouses.length > 0 ? { timelineShiftHouses: shiftHouses } : {}),
     ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}),
     ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}),
     ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}),
@@ -112,20 +128,20 @@ export function SingleChartView(props: SingleChartViewProps) {
   };
   return (
     <><style>{VIEW_CSS}</style>
-      <div className="ty-scv ty-view-enter" data-active-layout={props.layout}>
+      <div className="ty-scv" data-active-layout={props.layout}>
         <div className="ty-scv-bar no-print">
           <div role="group" aria-label="Chart layout style" className="ty-scv-seg">
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>North Indian</button>
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>South Indian</button>
           </div>
         </div>
-        <div key={props.layout} className="ty-tab-panel ty-scv-canvas">
+        <div key={props.layout} className="ty-scv-canvas">
           {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
         </div>
         <ChartSummaryStrip chart={props.chart} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
         {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} /> : null}
         {props.detailsExpanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
-        {props.timeline ? <div className="ty-card-lift ty-scv-tl"><GocharaDashaTimeline {...props.timeline} /></div> : null}
+        {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} /></div> : null}
       </div>
     </>
   );

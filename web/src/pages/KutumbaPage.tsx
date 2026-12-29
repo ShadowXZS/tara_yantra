@@ -6,14 +6,14 @@ import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { SOLE_KUTUMBA_ROLES, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
-import { IMMEDIATE_RELATIONS, type FamilyImpactEdge, type ImmediateRelation } from "../types/contracts";
+import { IMMEDIATE_RELATIONS, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 import { formatDDMMYYYY } from "../utils/dateFormat";
 import { to24HourTime, type Meridiem } from "../utils/timeFormat";
 
 export interface KutumbaPageProps {
   readonly store?: ConsultationStore; readonly members: readonly KutumbaMemberRecord[]; readonly edges: readonly FamilyImpactEdge[];
-  readonly kutumbaError?: string | null; readonly cursorDateIso: string;
+  readonly kutumbaError?: string | null; readonly cursorDateIso: string; readonly language?: Language;
   readonly playback: PlaybackStatus; readonly stepUnit: TimeStepUnit;
   readonly birthDateIso?: string; readonly moonLongitudeDeg?: number; readonly primaryId?: string;
   readonly aiConfigured?: boolean; readonly aiProvider?: LlmProviderId; readonly aiProviderLabel?: string; readonly aiModelId?: string;
@@ -137,7 +137,7 @@ export function KutumbaPage(props: KutumbaPageProps) {
           </div>
         ))}
       </section>
-      {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
+      {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} {...(props.language ? { language: props.language } : {})} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
       <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />
     </div></>
   );

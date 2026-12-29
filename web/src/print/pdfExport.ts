@@ -13,7 +13,7 @@ export interface StoredMuhurtaSlip { readonly dateIso: string; readonly window: 
 export interface PdfReportPayload {
   readonly title: string; readonly subtitle: string; readonly language: Language;
   readonly preset?: PdfPresetKey; readonly aiSummary?: string | null; readonly aiConfigured?: boolean;
-  readonly clinicLine?: string; readonly lines: readonly string[]; readonly footer?: string;
+  readonly customRemedyNote?: string | null; readonly clinicLine?: string; readonly lines: readonly string[]; readonly footer?: string;
   readonly chart?: ChartOutput; readonly chartLayout?: ChartLayout; readonly chartSvg?: string;
 }
 export interface DossierSections {
@@ -63,8 +63,8 @@ const base64ToBytes = (b64: string): Uint8Array => { const bin = atob(b64); retu
 
 export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali"): readonly string[] =>
   SECTION_MEANING_GUIDES[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"];
-export const resolvePdfAiSummaryText = (aiSummary?: string | null, _aiConfigured?: boolean): string =>
-  aiSummary && aiSummary.trim().length > 0 ? aiSummary.trim() : `${PDF_API_KEY_NOT_CONFIGURED} — add an API key or local Ollama endpoint in BYOK Settings to include AI insights.`;
+export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && aiSummary && aiSummary.trim().length > 0);
+export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
   const words = text.trim().split(/\s+/).filter(Boolean); const out: string[] = []; let cur = "";
   for (const w of words) { if (!cur) cur = w; else if (cur.length + 1 + w.length <= maxChars) cur = `${cur} ${w}`; else { out.push(cur); cur = w; } }
@@ -164,9 +164,12 @@ function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
   return [...ops, "Q"];
 }
 function buildPdfLinesWithGuides(payload: PdfReportPayload): readonly string[] {
-  const raw = payload.lines.map((l) => formatIsoDatesInText(l));
-  if (!raw.some((l) => l.includes("AI Summary:") || l.includes(PDF_API_KEY_NOT_CONFIGURED))) raw.push(`AI Summary: ${formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured))}`);
-  if (!raw.some((l) => l.includes("What Each Section Means"))) raw.push("What Each Section Means:", ...getSectionMeaningGuide(payload.preset).map((g) => `- ${g}`));
+  const raw = payload.lines.map((l) => formatIsoDatesInText(l)); const lang = payload.language;
+  const aiH = translate("print.aiSummaryHeading", lang); const remH = translate("print.customRemedyHeading", lang); const gH = translate("ai.whatEachSectionMeans", lang);
+  const remedy = (payload.customRemedyNote ?? "").trim();
+  if (remedy && !raw.some((l) => l.includes(`${remH}:`))) raw.push(`${remH}: ${formatIsoDatesInText(remedy)}`);
+  if (hasConfiguredAiSummary(payload.aiSummary, payload.aiConfigured) && !raw.some((l) => l.includes(`${aiH}:`))) raw.push(`${aiH}: ${formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured))}`);
+  if (!raw.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) raw.push(`${gH}:`, ...getSectionMeaningGuide(payload.preset).map((g) => `- ${g}`));
   return raw.flatMap((line) => wrapTextLines(line, 92));
 }
 function assemblePdf(objects: readonly Uint8Array[]): Uint8Array {
@@ -224,13 +227,17 @@ export function buildPdfDocument(payload: PdfReportPayload): Uint8Array {
   const drawCmd = ascii(`q ${A4_W} 0 0 ${A4_H} 0 0 cm /Im0 Do Q`);
   return assemblePdf([ascii("<< /Type /Catalog /Pages 2 0 R >>"), ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`), concatBytes([ascii(`<< /Type /XObject /Subtype /Image /Width ${CW} /Height ${CH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`), jpeg, ascii("\nendstream")]), concatBytes([ascii(`<< /Length ${drawCmd.byteLength} >>\nstream\n`), drawCmd, ascii("\nendstream")])]);
 }
-export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali"): readonly string[] {
+export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali", aiConfigured?: boolean, customRemedyNote?: string | null): readonly string[] {
   const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
   if (chart) {
     const d = buildDossierSections(chart, lang);
     lines.push(`DOB: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `Dasha Balance: ${d.dashaBalance} | Active: ${formatIsoDatesInText(d.dashaActive)}`, `Numerology: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `H${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | H${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `Yoga/Dosha: ${y}`), `Remedy Guardrail: ${d.remedyNote}`);
   }
-  return [...lines, `AI Summary: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, Boolean(aiSummary)))}`, "What Each Section Means:", ...getSectionMeaningGuide(preset).map((g) => `- ${g}`)];
+  const remedy = (customRemedyNote ?? "").trim();
+  if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
+  const isConf = aiConfigured ?? Boolean(aiSummary && aiSummary.trim().length > 0);
+  if (hasConfiguredAiSummary(aiSummary, isConf)) lines.push(`${translate("print.aiSummaryHeading", lang)}: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, isConf))}`);
+  return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset).map((g) => `- ${g}`)];
 }
 export function downloadReportPdf(payload: PdfReportPayload): boolean {
   if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;

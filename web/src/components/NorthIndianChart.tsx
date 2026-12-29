@@ -3,21 +3,18 @@ import { formatCompactRelationGraha, getAscendantGlyph, translate } from "../i18
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
 import {
   formatGrahaToken,
-  getConditionEdges,
+  getChartEventFlags,
   isGrahaChalitShifted,
   type ChartCommonProps,
+  type ChartEventFlags,
   type FamilyChartMarker,
 } from "./SouthIndianChart";
 
 export type NorthIndianChartProps = ChartCommonProps;
 
 interface DiamondSlot {
-  readonly house: number;
-  readonly points: string;
-  readonly cx: number;
-  readonly cy: number;
-  readonly sx: number;
-  readonly sy: number;
+  readonly house: number; readonly points: string;
+  readonly cx: number; readonly cy: number; readonly sx: number; readonly sy: number;
 }
 
 const DIAMOND_SLOTS: readonly DiamondSlot[] = [
@@ -35,43 +32,42 @@ const DIAMOND_SLOTS: readonly DiamondSlot[] = [
   { house: 12, points: "200,0 400,0 300,100", cx: 300, cy: 40, sx: 300, sy: 84 },
 ];
 
-function diamondLabel(slot: DiamondSlot, signIndex: number, ascGlyph: string | null, conj: boolean, chalit: boolean, sandhi: boolean, lang: Language): string {
+function diamondLabel(slot: DiamondSlot, signIndex: number, ascGlyph: string | null, ev: ChartEventFlags, chalit: boolean, lang: Language): string {
   const base = `${translate("chart.houseLabel", lang, { house: slot.house })} sign ${signIndex + 1}`;
-  return `${base}${ascGlyph ? ` ${ascGlyph}` : ""}${conj ? " ±5°" : ""}${chalit ? " Chalit shift" : ""}${sandhi ? " Sandhi" : ""}`;
+  return `${base}${ascGlyph ? ` ${ascGlyph}` : ""}${ev.conjunction ? " ±5°" : ""}${chalit ? " Chalit shift" : ""}${ev.sandhi ? " Sandhi" : ""}${ev.timelineShift ? " Shift" : ""}`;
 }
 
 function NorthCell(props: {
   readonly slot: DiamondSlot; readonly signIndex: number; readonly isSelected: boolean; readonly isFocused: boolean;
-  readonly grahas: readonly GrahaPosition[]; readonly markers: readonly FamilyChartMarker[];
+  readonly timelineShift: boolean; readonly grahas: readonly GrahaPosition[]; readonly markers: readonly FamilyChartMarker[];
   readonly chart: ChartOutput; readonly language: Language;
   readonly chalitMap: Readonly<Partial<Record<GrahaId, number>>>;
   readonly onSelect: () => void; readonly onKeyDown: (e: KeyboardEvent<SVGGElement>) => void;
 }) {
-  const { conj, sandhi, warn, exalt, directNode } = getConditionEdges(props.grahas, props.chart);
+  const ev = getChartEventFlags(props.grahas, props.chart, props.isSelected, props.timelineShift);
   const chalit = props.grahas.some((g) => isGrahaChalitShifted(g, props.chart, props.chalitMap));
   const ascGlyph = props.slot.house === 1 ? getAscendantGlyph(props.language) : null;
-  const label = diamondLabel(props.slot, props.signIndex, ascGlyph, conj, chalit, sandhi, props.language);
   const fill = props.isSelected ? "var(--color-surface-muted)" : "var(--color-surface-elevated)";
   const stroke = props.isSelected ? "var(--color-border-accent)" : "var(--color-border-standard)";
-  const edge = props.isSelected ? "beam" : conj || warn || exalt || directNode ? "pulse" : "none";
   return (
-    <g role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={label} aria-pressed={props.isSelected}
-      data-house={props.slot.house} data-sign-index={props.signIndex} data-conjunction={conj ? "true" : "false"}
-      data-chalit-shift={chalit ? "true" : "false"} data-sandhi={sandhi ? "true" : "false"} data-edge-light={edge}
+    <g role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={diamondLabel(props.slot, props.signIndex, ascGlyph, ev, chalit, props.language)} aria-pressed={props.isSelected}
+      data-house={props.slot.house} data-sign-index={props.signIndex} data-conjunction={ev.conjunction ? "true" : "false"}
+      data-chalit-shift={chalit ? "true" : "false"} data-sandhi={ev.sandhi ? "true" : "false"}
+      data-edge-light={ev.edgeLight} data-event-types={ev.eventTypes.join(",")}
       onClick={props.onSelect} onKeyDown={props.onKeyDown} style={{ cursor: "pointer" }}>
       <polygon points={props.slot.points} fill={fill} stroke={stroke} strokeWidth={props.isSelected ? 1.5 : 1} />
-      {conj ? <polygon points={props.slot.points} className="ty-edge-pulse" /> : null}
-      {warn ? <polygon points={props.slot.points} className="ty-edge-pulse-warn" /> : null}
-      {exalt ? <polygon points={props.slot.points} className="ty-edge-pulse-exalt" /> : null}
-      {directNode ? <polygon points={props.slot.points} className="ty-edge-pulse-node" /> : null}
+      {ev.conjunction ? <polygon points={props.slot.points} className="ty-edge-pulse" /> : null}
+      {ev.sandhi ? <polygon points={props.slot.points} className="ty-edge-pulse-warn" /> : null}
+      {ev.station ? <polygon points={props.slot.points} className="ty-edge-pulse-station" /> : null}
+      {ev.timelineShift ? <polygon points={props.slot.points} className="ty-edge-pulse-shift" /> : null}
       {props.isSelected ? <><polygon points={props.slot.points} className="ty-edge-beam-track" /><polygon points={props.slot.points} pathLength={100} className="ty-edge-beam" /></> : null}
       {!props.isSelected && props.isFocused ? <polygon points={props.slot.points} className="ty-edge-focus" /> : null}
       <text x={props.slot.sx} y={props.slot.sy} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--color-text-muted)" className="ty-numeric">{props.signIndex + 1}</text>
       {ascGlyph ? <text x={props.slot.cx} y={props.slot.cy - 28} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--color-text-accent)">{ascGlyph}</text> : null}
       {props.grahas.slice(0, 4).map((g, i) => <text key={g.graha} x={props.slot.cx} y={props.slot.cy - 10 + i * 12} textAnchor="middle" fontSize="10" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">{formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}</text>)}
       {props.markers.slice(0, 2).map((m, i) => <text key={`${m.relation}-${m.graha}`} x={props.slot.cx} y={props.slot.cy + 30 + i * 11} textAnchor="middle" fontSize="9.5" fill="var(--color-text-accent)">{formatCompactRelationGraha(m.relation, m.graha, props.language)}</text>)}
-      {conj ? <text x={props.slot.cx} y={props.slot.cy + 46} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-text-accent)" className="ty-cue-pulse">±5°</text> : null}
-      {sandhi ? <text x={props.slot.cx + 22} y={props.slot.cy - 18} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-warning-text)" className="ty-cue-pulse">S</text> : null}
+      {ev.conjunction ? <text x={props.slot.cx} y={props.slot.cy + 46} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-text-accent)">±5°</text> : null}
+      {ev.sandhi ? <text x={props.slot.cx + 22} y={props.slot.cy - 18} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-warning-text)">S</text> : null}
     </g>
   );
 }
@@ -94,6 +90,7 @@ export function NorthIndianChart(props: NorthIndianChartProps) {
             <NorthCell
               key={slot.house} slot={slot} signIndex={signIndex}
               isSelected={props.selectedHouseNumber === slot.house} isFocused={focusHouse === slot.house}
+              timelineShift={Boolean(props.timelineShiftHouses?.includes(slot.house))}
               grahas={props.chart.grahas.filter((g) => g.signIndex === signIndex)}
               markers={(props.familyMarkers ?? []).filter((m) => m.signIndex === signIndex)}
               chart={props.chart} language={props.language} chalitMap={props.chalitSignByGraha ?? {}}

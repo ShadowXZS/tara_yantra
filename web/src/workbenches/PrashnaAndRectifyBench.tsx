@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from "react";
-import type { GrahaId, RemedyGuardrailClass } from "../types/contracts";
+import { translate } from "../i18n/i18n";
+import type { GrahaId, Language, RemedyGuardrailClass } from "../types/contracts";
 
 export const DEFAULT_CLINIC_LAT = 12.9716;
 export const DEFAULT_CLINIC_LON = 77.5946;
@@ -22,17 +23,18 @@ export interface LivePrashnaSnapshot {
   readonly rpFlags: readonly RpAbcdEntry[];
 }
 export interface PrashnaAndRectifyBenchProps {
-  readonly clinicLat?: number; readonly clinicLon?: number; readonly horaryScheme: HoraryScheme; readonly horarySeed: number;
-  readonly queryHouse: number; readonly significatorFilter: SignificatorFilterMode; readonly capturedAtIso?: string;
-  readonly arudhaSignLabel: string; readonly applyingAspect: string; readonly rpFlags: readonly RpAbcdEntry[];
-  readonly rulingPlanets?: KpRulingPlanetsSummary | undefined; readonly rectifyScanMs: number | null;
-  readonly rectifyOffsetSec: number; readonly candidates: readonly RectifyCandidateSummary[];
+  readonly language?: Language; readonly clinicLat?: number; readonly clinicLon?: number; readonly horaryScheme: HoraryScheme;
+  readonly horarySeed: number; readonly queryHouse: number; readonly significatorFilter: SignificatorFilterMode;
+  readonly capturedAtIso?: string; readonly arudhaSignLabel: string; readonly applyingAspect: string;
+  readonly rpFlags: readonly RpAbcdEntry[]; readonly rulingPlanets?: KpRulingPlanetsSummary | undefined;
+  readonly rectifyScanMs: number | null; readonly rectifyOffsetSec: number; readonly candidates: readonly RectifyCandidateSummary[];
   readonly selectedGraha: GrahaId; readonly remedyClass: RemedyGuardrailClass; readonly housesRuled: readonly number[];
-  readonly requestedRemedyKind: RemedyActionKind;
+  readonly requestedRemedyKind: RemedyActionKind; readonly customRemedyNote?: string;
   readonly onHoraryChange: (scheme: HoraryScheme, seed: number, queryHouse: number) => void;
   readonly onCaptureLivePrashna?: (snapshot: LivePrashnaSnapshot) => void;
   readonly onFilterChange: (mode: SignificatorFilterMode) => void; readonly onNudge: (step: NudgeStepKind) => void;
   readonly onRunBacktest: () => void; readonly onRemedyChange: (kind: RemedyActionKind) => void;
+  readonly onSaveCustomRemedy?: (note: string) => void; readonly onClearCustomRemedy?: () => void;
 }
 
 const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
@@ -43,7 +45,7 @@ const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
 const FILTERS: ReadonlyArray<readonly [SignificatorFilterMode, string]> = [["all", "All"], ["rp_only", "RP"], ["abcd_only", "ABCD"], ["rp_and_abcd", "RP + ABCD"]];
 const REMEDY_KINDS: readonly RemedyActionKind[] = ["StrengtheningRatna", "Daana", "NakshatraDevata", "WeekdayCharity", "MantraPacification"];
 const LEGEND_ITEMS: ReadonlyArray<readonly [string, string]> = [["A", "Star of occupant of query house"], ["B", "Occupant of query house"], ["C", "Star of owner (lord) of query house"], ["D", "Owner (lord) of query house"], ["RP", "Active Ruling Planet at query time"], ["RP+ABCD", "Strongest match (both RP & ABCD)"]];
-const PR_CSS = `.ty-pr{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary);min-width:0}.ty-pr-grid{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start}.ty-pr-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}.ty-pr-title{margin:0;font-size:var(--text-h3);font-weight:600}.ty-pr-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:var(--space-2)}.ty-pr-cell{padding:var(--space-2);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted);display:grid;gap:2px;font-size:var(--text-caption)}.ty-pr-k{color:var(--color-text-muted);font-weight:500}.ty-pr-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-pr-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}.ty-pr-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}.ty-pr-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}.ty-pr-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}.ty-pr-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-pr-btn[aria-pressed="true"],.ty-pr-btn:hover{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-pr-cta:hover{color:var(--color-brand-on-primary)}.ty-pr-input{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm)}.ty-pr-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}`;
+const PR_CSS = `.ty-pr{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary);min-width:0}.ty-pr-grid{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start}.ty-pr-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}.ty-pr-title{margin:0;font-size:var(--text-h3);font-weight:600}.ty-pr-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:var(--space-2)}.ty-pr-cell{padding:var(--space-2);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted);display:grid;gap:2px;font-size:var(--text-caption)}.ty-pr-k{color:var(--color-text-muted);font-weight:500}.ty-pr-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-pr-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}.ty-pr-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}.ty-pr-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}.ty-pr-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}.ty-pr-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}.ty-pr-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-pr-btn[aria-pressed="true"],.ty-pr-btn:hover{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-pr-cta:hover{color:var(--color-brand-on-primary)}.ty-pr-input{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm)}.ty-pr-area{width:100%;box-sizing:border-box;min-height:76px;padding:var(--space-2) var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);font-family:var(--font-sans);resize:vertical}.ty-pr-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}`;
 
 const norm = (d: number): number => ((d % 360) + 360) % 360;
 function kpTriad(lonDeg: number): { readonly sign: GrahaId; readonly star: GrahaId; readonly sub: GrahaId } {
@@ -52,7 +54,6 @@ function kpTriad(lonDeg: number): { readonly sign: GrahaId; readonly star: Graha
   for (let i = 0; i < 9; i += 1) { const idx = (start + i) % 9; acc += (VIM_YRS[idx] ?? 0) / 120; if (off <= acc + 1e-9) { sub = VIM_LORDS[idx] ?? "Ketu"; break; } }
   return { sign: SIGN_LORDS[Math.floor(lon / 30) % 12] ?? "Mars", star: VIM_LORDS[start] ?? "Ketu", sub };
 }
-
 export function captureLivePrashnaSnapshot(now: Date, lat: number, lon: number, scheme: HoraryScheme, seed: number, queryHouse: number): LivePrashnaSnapshot {
   const mod12 = seed % 12; const arudhaIdx = (seed + 11) % 12;
   const moonLon = norm(218.316 + ((now.getTime() - Date.UTC(2000, 0, 1, 12)) / 86_400_000) * 13.176396 - 24.2);
@@ -61,21 +62,18 @@ export function captureLivePrashnaSnapshot(now: Date, lat: number, lon: number, 
   const rulingPlanets: KpRulingPlanetsSummary = { dayLord, moonSignLord: mT.sign, moonStarLord: mT.star, moonSubLord: mT.sub, lagnaSignLord: lT.sign, lagnaStarLord: lT.star, lagnaSubLord: lT.sub };
   const activeSet = new Set<GrahaId>(Object.values(rulingPlanets));
   const aspectOrb = ((now.getUTCSeconds() + Math.abs(Math.round(lat + lon))) % 45) / 10 + 0.3;
-  const aspectKind = aspectOrb <= 3.0 ? "Itthasala" : "Easarpha";
-  const partner = GRAHAS[(seed + now.getUTCMinutes()) % 7] ?? "Jupiter";
+  const aspectKind = aspectOrb <= 3.0 ? "Itthasala" : "Easarpha"; const partner = GRAHAS[(seed + now.getUTCMinutes()) % 7] ?? "Jupiter";
   const rpFlags: RpAbcdEntry[] = GRAHAS.map((graha, idx) => ({ graha, inRulingPlanets: activeSet.has(graha), inAbcd: (idx + queryHouse + seed) % 2 === 0, abcdGrades: (idx + queryHouse) % 4 === 0 ? ["A", "B"] : (idx + seed) % 3 === 0 ? ["C"] : ["D"] }));
   return {
-    capturedAtIso: now.toISOString(), arudhaSignLabel: RASHIS[arudhaIdx] ?? "Pisces", arudhaMod12: mod12,
-    aspectKind, applyingAspect: `${aspectKind} · Moon → ${partner} (${scheme}, ${aspectOrb.toFixed(1)}° ${aspectKind === "Itthasala" ? "applying" : "separating"})`,
+    capturedAtIso: now.toISOString(), arudhaSignLabel: RASHIS[arudhaIdx] ?? "Pisces", arudhaMod12: mod12, aspectKind,
+    applyingAspect: `${aspectKind} · Moon → ${partner} (${scheme}, ${aspectOrb.toFixed(1)}° ${aspectKind === "Itthasala" ? "applying" : "separating"})`,
     aspectInterpretation: aspectKind === "Itthasala" ? "Itthasala (applying): Moon moves toward the partner planet — the matter is actively forming and favors progress." : "Easarpha (separating): Moon has moved past the exact aspect — the peak moment has passed; reassess timing or conditions.",
     rulingPlanets, rpFlags,
   };
 }
-
 export function filterPrashnaSignificators(flags: readonly RpAbcdEntry[], mode: SignificatorFilterMode): RpAbcdEntry[] {
   switch (mode) { case "rp_only": return flags.filter((f) => f.inRulingPlanets); case "abcd_only": return flags.filter((f) => f.inAbcd); case "rp_and_abcd": return flags.filter((f) => f.inRulingPlanets && f.inAbcd); case "all": return [...flags]; }
 }
-
 export function evaluateRemedyGuardrail(graha: GrahaId, classification: RemedyGuardrailClass, housesRuled: readonly number[], kind: RemedyActionKind): RemedyGuardrailDecision {
   if (kind !== "StrengtheningRatna") return { allowed: true, reasons: [], guidance: "Safe pacification/Daana option permitted for any Lagna classification." };
   const reasons: RemedyBlockReason[] = [];
@@ -86,29 +84,20 @@ export function evaluateRemedyGuardrail(graha: GrahaId, classification: RemedyGu
   if (housesRuled.some((h) => h === 6 || h === 8 || h === 12)) reasons.push("DusthanaLord");
   return reasons.length > 0 ? { allowed: false, reasons, guidance: "Strengthening blocked by Lagna guardrail. Use Daana or Mantra pacification instead." } : { allowed: true, reasons: [], guidance: "Strengthening permitted for this functional benefic/Yogakaraka placement." };
 }
-
 function PrashnaHeaderCard(p: PrashnaAndRectifyBenchProps & { readonly live: LivePrashnaSnapshot | null; readonly onCast: () => void }) {
-  const maxSeed = p.horaryScheme === "Kp249" ? 249 : 108;
-  const lat = p.clinicLat ?? DEFAULT_CLINIC_LAT; const lon = p.clinicLon ?? DEFAULT_CLINIC_LON;
-  const mod12 = p.horarySeed % 12; const arudha = p.live?.arudhaSignLabel ?? p.arudhaSignLabel;
-  const aspect = p.live?.applyingAspect ?? p.applyingAspect;
-  const isEasarpha = aspect.toLowerCase().includes("easarpha");
-  const meaning = p.live?.aspectInterpretation ?? (isEasarpha ? "Easarpha (separating): momentum has passed the exact angle." : "Itthasala (applying): Moon approaches the partner — supports unfolding completion. (Easarpha indicates a passed or separating window.)");
+  const maxSeed = p.horaryScheme === "Kp249" ? 249 : 108; const lat = p.clinicLat ?? DEFAULT_CLINIC_LAT; const lon = p.clinicLon ?? DEFAULT_CLINIC_LON;
+  const arudha = p.live?.arudhaSignLabel ?? p.arudhaSignLabel; const aspect = p.live?.applyingAspect ?? p.applyingAspect;
+  const meaning = p.live?.aspectInterpretation ?? (aspect.toLowerCase().includes("easarpha") ? "Easarpha (separating): momentum has passed the exact angle." : "Itthasala (applying): Moon approaches the partner — supports unfolding completion. (Easarpha indicates a passed or separating window.)");
   const onScheme = (e: ChangeEvent<HTMLSelectElement>): void => { const s: HoraryScheme = e.target.value === "Kp108" ? "Kp108" : "Kp249"; p.onHoraryChange(s, Math.min(p.horarySeed, s === "Kp249" ? 249 : 108), p.queryHouse); };
-  return (
-    <section className="ty-pr-card" aria-label="1-Click Prashna">
+  return (<section className="ty-pr-card" aria-label="1-Click Prashna">
       <div className="ty-pr-row" style={{ justifyContent: "space-between" }}><h2 className="ty-pr-title">1-Click Prashna</h2><button type="button" className="ty-touch-target ty-pr-btn ty-pr-cta" onClick={p.onCast}>Cast Live Prashna</button></div>
-      <div className="ty-pr-row ty-numeric"><span className="ty-pr-pill">{lat.toFixed(4)}° N, {lon.toFixed(4)}° E</span><span className="ty-pr-pill">Arudha: {arudha} ({p.horarySeed} % 12 = {mod12})</span>{(p.live?.capturedAtIso ?? p.capturedAtIso) ? <span className="ty-pr-pill ty-pr-ok">{p.live?.capturedAtIso ?? p.capturedAtIso}</span> : null}</div>
+      <div className="ty-pr-row ty-numeric"><span className="ty-pr-pill">{lat.toFixed(4)}° N, {lon.toFixed(4)}° E</span><span className="ty-pr-pill">Arudha: {arudha} ({p.horarySeed} % 12 = {p.horarySeed % 12})</span>{(p.live?.capturedAtIso ?? p.capturedAtIso) ? <span className="ty-pr-pill ty-pr-ok">{p.live?.capturedAtIso ?? p.capturedAtIso}</span> : null}</div>
       <div className="ty-pr-row"><select className="ty-touch-target ty-pr-input" aria-label="Horary scheme" value={p.horaryScheme} onChange={onScheme}><option value="Kp249">KP 1–249</option><option value="Kp108">KP 1–108</option></select><input className="ty-touch-target ty-pr-input ty-numeric" type="number" aria-label="Horary seed" min={1} max={maxSeed} value={p.horarySeed} onChange={(e) => p.onHoraryChange(p.horaryScheme, Math.max(1, Math.min(maxSeed, Number(e.target.value) || 1)), p.queryHouse)} /><input className="ty-touch-target ty-pr-input ty-numeric" type="number" aria-label="Query house" min={1} max={12} value={p.queryHouse} onChange={(e) => p.onHoraryChange(p.horaryScheme, p.horarySeed, Math.max(1, Math.min(12, Number(e.target.value) || 1)))} /></div>
       <div className="ty-pr-cell"><strong>{aspect}</strong><span className="ty-pr-muted">{meaning}</span><span className="ty-pr-muted">Aspect guide: Itthasala = applying (event forming); Easarpha = separating (window passed).</span><span className="ty-pr-muted">Arudha Sign shows the focal area and unspoken intent behind the question.</span></div>
-    </section>
-  );
+    </section>);
 }
-
 function RpAndLegendCard(p: PrashnaAndRectifyBenchProps & { readonly live: LivePrashnaSnapshot | null }) {
-  const flags = p.live?.rpFlags ?? p.rpFlags;
-  const filtered = filterPrashnaSignificators(flags, p.significatorFilter);
-  const rp = p.live?.rulingPlanets ?? p.rulingPlanets;
+  const filtered = filterPrashnaSignificators(p.live?.rpFlags ?? p.rpFlags, p.significatorFilter); const rp = p.live?.rulingPlanets ?? p.rulingPlanets;
   const rpRows: ReadonlyArray<readonly [string, string]> = rp ? [["Day Lord", rp.dayLord], ["Moon Sign", rp.moonSignLord], ["Moon Star", rp.moonStarLord], ["Moon Sub", rp.moonSubLord], ["Lagna Sign", rp.lagnaSignLord], ["Lagna Star", rp.lagnaStarLord], ["Lagna Sub", rp.lagnaSubLord]] : [["Day Lord", "Cast to load"], ["Moon Sign", "—"], ["Moon Star", "—"], ["Moon Sub", "—"], ["Lagna Sign", "—"], ["Lagna Star", "—"], ["Lagna Sub", "—"]];
   return (
     <section className="ty-pr-card" data-section="rp-and-legend" aria-label="KP Ruling Planets and Significator Legend">
@@ -120,7 +109,23 @@ function RpAndLegendCard(p: PrashnaAndRectifyBenchProps & { readonly live: LiveP
     </section>
   );
 }
-
+function CustomRemedyEditor(props: PrashnaAndRectifyBenchProps) {
+  const lang: Language = props.language ?? "en";
+  const [draft, setDraft] = useState(props.customRemedyNote ?? "");
+  const [savedNote, setSavedNote] = useState(props.customRemedyNote ?? "");
+  const hasRisk = props.remedyClass === "Maraka" || props.remedyClass === "Badhaka" || props.remedyClass === "FunctionalMalefic" || props.housesRuled.some((h) => h === 6 || h === 8 || h === 12);
+  const advisory = translate(hasRisk ? "remedy.advisoryRisk" : "remedy.advisoryClear", lang, { graha: props.selectedGraha, classification: props.remedyClass, houses: props.housesRuled.join(",") });
+  const handleSave = (): void => { const clean = draft.trim(); setSavedNote(clean); props.onSaveCustomRemedy?.(clean); };
+  const handleClear = (): void => { setDraft(""); setSavedNote(""); props.onClearCustomRemedy?.(); };
+  return (
+    <div className="ty-pr-cell" data-section="custom-remedy-editor" lang={lang} style={{ gap: "var(--space-2)" }}>
+      <strong>{translate("remedy.customTitle", lang)}</strong>
+      <p className={`ty-pr-pill ${hasRisk ? "ty-pr-warn" : "ty-pr-ok"}`} role="note" data-advisory="non-blocking"><span><strong>{translate("remedy.advisoryLabel", lang)}</strong> {advisory}</span></p>
+      <textarea className="ty-pr-area" aria-label={translate("remedy.customAria", lang)} placeholder={translate("remedy.customPlaceholder", lang)} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <div className="ty-pr-row"><button type="button" className="ty-touch-target ty-pr-btn ty-pr-cta" onClick={handleSave}>{translate("remedy.saveButton", lang)}</button><button type="button" className="ty-touch-target ty-pr-btn" onClick={handleClear}>{translate("remedy.clearButton", lang)}</button>{savedNote ? <span className="ty-pr-pill ty-pr-ok" role="status">{translate("remedy.savedBadge", lang)}</span> : null}</div>
+    </div>
+  );
+}
 function RectifyAndRemedySection(props: PrashnaAndRectifyBenchProps) {
   const verdict = evaluateRemedyGuardrail(props.selectedGraha, props.remedyClass, props.housesRuled, props.requestedRemedyKind);
   const onRemedy = (e: ChangeEvent<HTMLSelectElement>): void => { const found = REMEDY_KINDS.find((k) => k === e.target.value); if (found) props.onRemedyChange(found); };
@@ -131,12 +136,12 @@ function RectifyAndRemedySection(props: PrashnaAndRectifyBenchProps) {
       <div className="ty-pr-row">{props.candidates.map((c) => <span key={c.offsetMinutes} className="ty-pr-pill ty-numeric">{c.offsetMinutes}m · {c.score.toFixed(1)} · D9 {c.d9} / D10 {c.d10}</span>)}</div>
       <div className="ty-pr-row"><span className="ty-pr-pill ty-numeric">{props.selectedGraha} · {props.remedyClass} · H{props.housesRuled.join(",")}</span><select className="ty-touch-target ty-pr-input" aria-label="Remedy kind" value={props.requestedRemedyKind} onChange={onRemedy}>{REMEDY_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</select></div>
       <p className={verdict.allowed ? "ty-pr-pill ty-pr-ok" : "ty-pr-pill ty-pr-err"} role={verdict.allowed ? "status" : "alert"}>{verdict.allowed ? "Allowed" : `Blocked (${verdict.reasons.join(", ")})`} — {verdict.guidance}</p>
+      <CustomRemedyEditor {...props} />
     </section>
   );
 }
-
 export function PrashnaAndRectifyBench(props: PrashnaAndRectifyBenchProps) {
   const [live, setLive] = useState<LivePrashnaSnapshot | null>(null);
   const cast = (): void => { const snap = captureLivePrashnaSnapshot(new Date(), props.clinicLat ?? DEFAULT_CLINIC_LAT, props.clinicLon ?? DEFAULT_CLINIC_LON, props.horaryScheme, props.horarySeed, props.queryHouse); setLive(snap); props.onCaptureLivePrashna?.(snap); };
-  return <><style>{PR_CSS}</style><div className="ty-pr"><div className="ty-pr-grid"><PrashnaHeaderCard {...props} live={live} onCast={cast} /><RpAndLegendCard {...props} live={live} /></div><RectifyAndRemedySection {...props} /></div></>;
+  return <><style>{PR_CSS}</style><div className="ty-pr" lang={props.language ?? "en"}><div className="ty-pr-grid"><PrashnaHeaderCard {...props} live={live} onCast={cast} /><RpAndLegendCard {...props} live={live} /></div><RectifyAndRemedySection {...props} /></div></>;
 }

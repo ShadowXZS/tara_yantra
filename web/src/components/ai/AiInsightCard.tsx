@@ -1,4 +1,4 @@
-/** Reusable opt-in AI Insight card with blue Update AI Summary CTA and localized missing-key prompt. */
+/** Reusable opt-in AI Insight card with localized blue Update AI Summary CTA and unconfigured prompt. */
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
 import { translate } from "../../i18n/i18n";
 import type { Language } from "../../types/contracts";
@@ -12,12 +12,6 @@ export interface AiInsightCardProps {
   readonly onOpenByokSettings?: () => void; readonly onRefresh?: () => void;
 }
 
-const UPDATE_LABEL: Record<Language, string> = {
-  en: "Update AI Summary",
-  kn: "ಎಐ ಸಾರಾಂಶ ನವೀಕರಿಸಿ",
-  hi: "एआई सारांश अपडेट करें",
-};
-const UNCONF_EN = "Optional AI interpretation is not active yet. Update your API key or local Ollama endpoint to generate tailored insights.";
 const CARD_CSS = `
 .ty-ai-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);font-family:var(--font-sans);color:var(--color-text-primary);box-shadow:var(--shadow-elevation-2);min-width:0}
 .ty-ai-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
@@ -37,7 +31,7 @@ const CARD_CSS = `
 const openSettingsOf = (p: AiInsightCardProps): (() => void) => p.onOpenByokSettings ?? p.onOpenSettings;
 
 function UpdateSummaryButton(props: { readonly lang: Language; readonly onClick?: () => void }) {
-  const label = UPDATE_LABEL[props.lang];
+  const label = translate("ai.updateSummary", props.lang);
   return (
     <button type="button" data-action="update-ai-summary" className="ty-touch-target ty-ai-btn ty-ai-btn-primary" aria-label={label} onClick={props.onClick}>
       {label}
@@ -46,18 +40,17 @@ function UpdateSummaryButton(props: { readonly lang: Language; readonly onClick?
 }
 
 function UnconfiguredBody(props: { readonly lang: Language; readonly onOpen: () => void }) {
-  const notice = props.lang === "en" ? UNCONF_EN : translate("ai.unconfiguredBody", props.lang);
-  const cta = props.lang === "en" ? "Open BYOK Settings" : translate("ai.openByokSettings", props.lang);
   return (
-    <div className="ty-ai-row" role="note" aria-label="AI provider not configured">
-      <p className="ty-ai-body">{notice}</p>
-      <button type="button" data-action="open-byok-settings" className="ty-touch-target ty-ai-btn ty-ai-btn-primary" onClick={props.onOpen}>{cta}</button>
+    <div className="ty-ai-row" role="note" aria-label={translate("ai.apiKeyNotConfigured", props.lang)}>
+      <p className="ty-ai-body">{translate("ai.unconfiguredBody", props.lang)}</p>
+      <button type="button" data-action="open-byok-settings" className="ty-touch-target ty-ai-btn ty-ai-btn-primary" onClick={props.onOpen}>
+        {translate("ai.openByokSettings", props.lang)}
+      </button>
     </div>
   );
 }
 
 function IdleBody(props: AiInsightCardProps & { readonly lang: Language; readonly onOpen: () => void }) {
-  const settingsLabel = props.lang === "en" ? "BYOK Settings" : translate("ai.byokSettings", props.lang);
   const action = props.cachedEntry ? (props.onRefresh ?? props.onGenerate) : (props.onGenerate ?? props.onRefresh);
   if (props.cachedEntry) {
     return (
@@ -70,7 +63,7 @@ function IdleBody(props: AiInsightCardProps & { readonly lang: Language; readonl
         <p className="ty-ai-body">{props.cachedEntry.content}</p>
         <div className="ty-ai-row">
           <UpdateSummaryButton lang={props.lang} {...(action ? { onClick: action } : {})} />
-          <button type="button" className="ty-touch-target ty-ai-btn" onClick={props.onOpen}>{settingsLabel}</button>
+          <button type="button" className="ty-touch-target ty-ai-btn" onClick={props.onOpen}>{translate("ai.byokSettings", props.lang)}</button>
         </div>
       </>
     );
@@ -92,7 +85,7 @@ function FailureBody(props: { readonly lang: Language; readonly state: Extract<B
       <p className="ty-ai-muted">{state.recoveryHint}</p>
       <div className="ty-ai-row">
         <UpdateSummaryButton lang={props.lang} {...(props.onAction ? { onClick: props.onAction } : {})} />
-        <button type="button" className="ty-touch-target ty-ai-btn" onClick={props.onOpen}>{props.lang === "en" ? "Update API Key / Endpoint" : translate("ai.byokSettings", props.lang)}</button>
+        <button type="button" className="ty-touch-target ty-ai-btn" onClick={props.onOpen}>{translate("ai.updateKeyOrEndpoint", props.lang)}</button>
       </div>
     </>
   );
@@ -116,7 +109,7 @@ function SuccessBody(props: { readonly lang: Language; readonly state: Extract<B
 export function AiInsightCard(props: AiInsightCardProps) {
   const { configured, state, providerLabel, modelId } = props;
   const lang: Language = props.language ?? "en";
-  const heading = props.title ?? (lang === "en" ? "AI Insight" : translate("ai.title", lang));
+  const heading = props.title ?? translate("ai.title", lang);
   const onOpen = openSettingsOf(props);
   const action = props.onRefresh ?? props.onGenerate;
   return (

@@ -2,7 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { buildPrefixedPrompt, type AiPromptModuleKey } from "../../ai-prompt-prefixes";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
-import { generateLlmInsight, resolveByokErrorKey } from "../../ai/llmClient";
+import { generateLlmInsight, resolveByokErrorKey, sanitizeAiSummaryOutput } from "../../ai/llmClient";
 import { translate } from "../../i18n/i18n";
 import { getActiveConsultationState } from "../../state/consultationStore";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../../storage/localPrefs";
@@ -12,14 +12,14 @@ import type { ByokRequestState } from "../../types/state";
 export interface AiInsightCardProps {
   readonly title?: string; readonly providerLabel?: string; readonly modelId?: string;
   readonly language?: Language; readonly configured?: boolean; readonly storage?: StorageLike | null;
-  readonly chart?: ChartOutput | null; readonly birthDateIso?: string; readonly promptContext?: string;
+  readonly chart?: ChartOutput | null; readonly birthDateIso?: string; readonly cursorDateIso?: string; readonly promptContext?: string;
   readonly state: ByokRequestState; readonly cachedEntry?: AiSummaryCacheEntry | null;
   readonly onGenerate?: () => void; readonly onOpenSettings: () => void;
   readonly onOpenByokSettings?: () => void; readonly onRefresh?: () => void;
 }
 export interface DefaultAiRunOptions {
   readonly storage?: StorageLike | null; readonly language?: Language; readonly title?: string;
-  readonly chart?: ChartOutput | null; readonly birthDateIso?: string; readonly promptContext?: string;
+  readonly chart?: ChartOutput | null; readonly birthDateIso?: string; readonly cursorDateIso?: string; readonly promptContext?: string;
   readonly fetchFn?: typeof fetch; readonly delayFn?: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly randomFn?: () => number;
 }
@@ -37,15 +37,16 @@ const resolvePromptModule = (title: string): AiPromptModuleKey => {
   return "kundali-chart";
 };
 /** Builds a strictly name-free AI summary prompt using `ai-prompt-prefixes` and active DOB/chart JSON. */
-export function buildDefaultInsightPrompt(opts: Pick<DefaultAiRunOptions, "title" | "language" | "chart" | "birthDateIso" | "promptContext">): string {
+export function buildDefaultInsightPrompt(opts: Pick<DefaultAiRunOptions, "title" | "language" | "chart" | "birthDateIso" | "cursorDateIso" | "promptContext">): string {
   const active = getActiveConsultationState();
   const lang: Language = opts.language ?? opts.chart?.input.language ?? active?.language ?? "en";
   const focus = (opts.title ?? translate("ai.title", lang)).trim();
   const chart = opts.chart ?? (active?.chart.status === "SUCCESS" ? active.chart.data : null);
   const dob = (opts.birthDateIso ?? chart?.input.birthDateIso ?? active?.activeClient.birthDateIso ?? "").trim();
-  const input = { ...(active ? { client: active.activeClient, kutumbaMembers: active.kutumbaMembers, milanMatches: active.milanState.rankedMatches } : dob ? { client: { birthDateIso: dob } } : {}), ...(chart ? { chart } : {}), language: lang };
+  const evalDate = (opts.cursorDateIso ?? active?.timeTravel.cursorDateIso ?? "2026-12-29").trim();
+  const input = { ...(active ? { client: active.activeClient, kutumbaMembers: active.kutumbaMembers, milanMatches: active.milanState.rankedMatches } : dob ? { client: { birthDateIso: dob } } : {}), ...(chart ? { chart } : {}), activeDate: evalDate, language: lang };
   const extra = [focus, (opts.promptContext ?? "").trim()].filter(Boolean).join(" — ");
-  return buildPrefixedPrompt(resolvePromptModule(focus), input, active?.timeTravel.cursorDateIso ?? "2026-12-29", lang, extra);
+  return buildPrefixedPrompt(resolvePromptModule(focus), input, evalDate, lang, extra);
 }
 
 /** Runs live LLM summary generation with shared BYOK config, retry/backoff, and model fallback. */
@@ -93,7 +94,7 @@ function IdleBody(props: { readonly lang: Language; readonly cachedEntry?: AiSum
           <span className="ty-ai-pill ty-numeric">{props.cachedEntry.model}</span>
           <span className="ty-ai-muted ty-numeric">{props.cachedEntry.cachedAtIso.slice(0, 16).replace("T", " ")}</span>
         </div>
-        <p className="ty-ai-body">{props.cachedEntry.content}</p>
+        <p className="ty-ai-body">{sanitizeAiSummaryOutput(props.cachedEntry.content)}</p>
         <div className="ty-ai-row">
           <UpdateSummaryButton lang={props.lang} {...(props.onAction ? { onClick: props.onAction } : {})} />
           <button type="button" className="ty-touch-target ty-ai-btn" onClick={props.onOpen}>{translate("ai.byokSettings", props.lang)}</button>
@@ -123,7 +124,7 @@ function SuccessBody(props: { readonly lang: Language; readonly state: Extract<B
   return (
     <>
       <div className="ty-ai-row"><span className="ty-ai-pill ty-ai-ok">{translate("ai.liveInsight", props.lang)}</span><span className="ty-ai-pill ty-numeric">{data.modelId}</span><span className="ty-ai-muted ty-numeric">{data.receivedAtIso.slice(0, 16).replace("T", " ")}</span></div>
-      <p className="ty-ai-body">{data.content}</p>
+      <p className="ty-ai-body">{sanitizeAiSummaryOutput(data.content)}</p>
       <div className="ty-ai-row"><UpdateSummaryButton lang={props.lang} {...(props.onAction ? { onClick: props.onAction } : {})} /></div>
     </>
   );
@@ -140,7 +141,7 @@ export function AiInsightCard(props: AiInsightCardProps) {
   const onOpen = openSettingsOf(props);
   const state = localState ?? props.state;
   const hasRealFailure = state.status === "FAILURE" && state.error.code !== "NotConfigured";
-  const runDefault = (): void => { setLocalState({ status: "PROCESSING", progress: translate("ai.generating", lang), startedAtMs: Date.now() }); void runAiSummaryRequest({ ...(props.storage !== undefined ? { storage: props.storage } : {}), language: lang, title: heading, chart: props.chart ?? null, ...(props.birthDateIso ? { birthDateIso: props.birthDateIso } : {}), ...(props.promptContext ? { promptContext: props.promptContext } : {}) }).then(setLocalState); };
+  const runDefault = (): void => { setLocalState({ status: "PROCESSING", progress: translate("ai.generating", lang), startedAtMs: Date.now() }); void runAiSummaryRequest({ ...(props.storage !== undefined ? { storage: props.storage } : {}), language: lang, title: heading, chart: props.chart ?? null, ...(props.birthDateIso ? { birthDateIso: props.birthDateIso } : {}), ...(props.cursorDateIso ? { cursorDateIso: props.cursorDateIso } : {}), ...(props.promptContext ? { promptContext: props.promptContext } : {}) }).then(setLocalState); };
   const idleAction = props.cachedEntry ? (props.onRefresh ?? props.onGenerate) : (props.onGenerate ?? props.onRefresh);
   const action = (props.onRefresh ?? props.onGenerate) ?? (configured ? runDefault : undefined);
   const resolvedIdle = idleAction ?? action;

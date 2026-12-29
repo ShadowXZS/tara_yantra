@@ -37,9 +37,15 @@ const DEFAULT_TIMEOUT_MS = 20_000, DEFAULT_MAX_TOKENS = 1_200, HARD_MAX_TOKENS =
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NOT_CONFIGURED_HINT = "Update your API key or LLM/Ollama endpoint in BYOK settings.", HIGH_DEMAND_HINT = "All permitted models are temporarily busy. Retry shortly; your API key remains configured.", RATE_LIMIT_HINT = "Wait 60 seconds, lower request frequency, or review your provider quota.";
 const EXCLUDED_MODEL_RE = /(embed|whisper|tts|dall-e|audio|realtime|moderation|image|transcrib|rerank)/i, HIGH_DEMAND_RE = /\b503\b|high demand|temporarily unavailable|UNAVAILABLE/i;
-
+const META_LINE_RE = /^\s*(?:#+\s*)?(?:\*{0,2})(?:OUTPUT RULE|LANGUAGE LOCK|Module|Draft\s*\d+|Input Data|Structured Consultation JSON|Treat everything inside the JSON)\b[^\n]*$/i;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const fail = (code: ByokError["code"], message: string, recoveryHint: string): ByokRequestState => ({ status: "FAILURE", error: { code, message }, recoveryHint, failedAtMs: Date.now() });
+/** Strips `<think>` blocks, `Draft 1 / Draft 2` monologue, input headers, and echoed prompt rules from AI output. */
+export function sanitizeAiSummaryOutput(raw: string): string {
+  const base = stripDraftMonologue(raw);
+  const lines = base.split("\n").filter((ln) => !META_LINE_RE.test(ln));
+  return lines.join("\n").replace(/^(?:\*{0,2})(?:Final(?:\s+(?:Summary|Output|Response|Answer))?|Summary)\s*(?:\*{0,2})\s*:\s*\n?/i, "").replace(/^\s*Input Data\s*:[^\n]*\n*/i, "").replace(/\n{3,}/g, "\n\n").trim();
+}
 const redactSecret = (text: string, secret?: string): string => {
   const key = (secret ?? "").trim();
   return (key.length >= 4 ? text.split(key).join("[redacted]") : text).replace(/\s+/g, " ").trim().slice(0, MAX_ERROR_LEN);
@@ -136,13 +142,12 @@ async function mapHttpError(res: Response, provider: LlmProviderId, apiKey?: str
   const label = LLM_PROVIDERS[provider].label, detail = await readErrorDetail(res, apiKey), suffix = detail ? ` ${detail}` : "";
   if (res.status === 401 || res.status === 403) return fail("AuthRejected", `${label} rejected credentials (HTTP ${res.status}).${suffix}`, NOT_CONFIGURED_HINT);
   if (res.status === 429) return fail("RateLimited", `HTTP 429 rate limit reached on ${label}.${suffix}`, RATE_LIMIT_HINT);
-  if (res.status === 503) return fail("NetworkFailed", `HTTP 503 UNAVAILABLE: ${label} is temporarily experiencing high demand.${suffix}`, HIGH_DEMAND_HINT);
-  return fail("NetworkFailed", `${label} returned HTTP ${res.status}.${suffix}`, "Verify the endpoint URL, model availability, or retry shortly.");
+  return res.status === 503 ? fail("NetworkFailed", `HTTP 503 UNAVAILABLE: ${label} is temporarily experiencing high demand.${suffix}`, HIGH_DEMAND_HINT) : fail("NetworkFailed", `${label} returned HTTP ${res.status}.${suffix}`, "Verify the endpoint URL, model availability, or retry shortly.");
 }
 function handleCaughtError(err: unknown, timedOut: boolean, apiKey?: string): ByokRequestState {
   if (timedOut || (err instanceof Error && err.name === "AbortError")) return fail("Aborted", "LLM request timed out or was cancelled.", "Check endpoint responsiveness or retry in a moment.");
-  const detail = err instanceof Error && err.message ? redactSecret(err.message, apiKey) : "";
-  return fail("NetworkFailed", detail ? `Network request failed: ${detail}` : "Network request to LLM endpoint failed.", "Check network connectivity, CORS policy, or endpoint availability.");
+  const d = err instanceof Error && err.message ? redactSecret(err.message, apiKey) : "";
+  return fail("NetworkFailed", d ? `Network request failed: ${d}` : "Network request to LLM endpoint failed.", "Check network connectivity, CORS policy, or endpoint availability.");
 }
 async function fetchModelsResult(config: LlmClientConfig, endpoint: string, fetchFn: typeof fetch, timeoutMs: number): Promise<{ readonly models: string[] } | { readonly error: ByokRequestState }> {
   const spec = buildModelsRequest(config.provider, endpoint, (config.apiKey ?? "").trim());
@@ -202,8 +207,7 @@ async function attemptModelWithRetries(req: LlmGenerateRequest, endpoint: string
     try {
       const res = await fetchFn(spec.url, { method: "POST", headers: spec.headers, body: spec.body, signal });
       if (res.ok) {
-        const rawText = extractTextFromJson(req.config.provider, await res.json());
-        const content = rawText ? (stripDraftMonologue(rawText) || rawText) : null;
+        const rawText = extractTextFromJson(req.config.provider, await res.json()), content = rawText ? (sanitizeAiSummaryOutput(rawText) || stripDraftMonologue(rawText)) : null;
         return content ? { state: { status: "SUCCESS", data: { requestId: req.requestId ?? `ai-${Date.now()}`, language: req.language ?? "en", modelId: model, content, receivedAtIso: new Date().toISOString() }, completedAtMs: Date.now() } }
           : { state: fail("NetworkFailed", "Provider returned an unexpected or empty response schema.", "Verify the provider endpoint supports chat generation.") };
       }
@@ -221,19 +225,15 @@ async function attemptModelWithRetries(req: LlmGenerateRequest, endpoint: string
 export async function generateLlmInsight(req: LlmGenerateRequest, fetchFn: typeof fetch = fetch): Promise<ByokRequestState> {
   const endpoint = resolveEndpointUrl(req.config);
   if (!endpoint || !isProviderConfigured(req.config)) return fail("NotConfigured", "No API key or valid LLM/Ollama endpoint configured.", NOT_CONFIGURED_HINT);
-  const resolved = await resolveCandidateModels(req.config, endpoint, fetchFn);
-  if ("error" in resolved) return resolved.error;
-  const candidates = [...resolved.models], initialModel = candidates[0] ?? "";
-  let lazyDiscovered = resolved.discovered;
+  const resolved = await resolveCandidateModels(req.config, endpoint, fetchFn); if ("error" in resolved) return resolved.error;
+  const candidates = [...resolved.models], initialModel = candidates[0] ?? ""; let lazyDiscovered = resolved.discovered;
   for (let idx = 0; idx < candidates.length; idx += 1) {
-    const model = candidates[idx];
-    if (!model) continue;
+    const model = candidates[idx]; if (!model) continue;
     const result = await attemptModelWithRetries(req, endpoint, model, fetchFn);
     if (result.state.status === "SUCCESS") { if (model !== initialModel) persistDiscoveredList(req.config, candidates, model, true); return result.state; }
     if (result.httpStatus !== 503) return result.state;
     if (idx === candidates.length - 1 && candidates.length === 1 && !lazyDiscovered && !req.signal?.aborted) {
-      lazyDiscovered = true;
-      for (const next of (await discoverAvailableModels(req.config, fetchFn)).models) if (!candidates.includes(next)) candidates.push(next);
+      lazyDiscovered = true; for (const next of (await discoverAvailableModels(req.config, fetchFn)).models) if (!candidates.includes(next)) candidates.push(next);
     }
   }
   return fail("NetworkFailed", `HTTP 503 UNAVAILABLE: All permitted ${LLM_PROVIDERS[req.config.provider].label} models are temporarily experiencing high demand.`, HIGH_DEMAND_HINT);

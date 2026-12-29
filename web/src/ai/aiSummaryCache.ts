@@ -1,5 +1,5 @@
 /** Deterministic, name-free `sessionStorage` AI summary cache keyed by chart signature hash, module/item, date, and language. */
-import type { Language } from "../types/contracts";
+import type { ChartOutput, Language } from "../types/contracts";
 
 export const AI_SUMMARY_CACHE_PREFIX = "taraYantra.aiSummary.v2:" as const;
 const MAX_CACHE_CONTENT_CHARS = 32_000;
@@ -11,6 +11,24 @@ export interface ChartBirthSignature {
   readonly birthDateIso: string; readonly birthTimeLocal: string; readonly latitudeDeg: number | null; readonly longitudeDeg: number | null;
   readonly timezoneOffsetMinutes: number; readonly ayanamsha?: string; readonly lagnaSignIndex?: number | null;
   readonly moonSignIndex?: number | null; readonly moonNakshatraIndex?: number | null; readonly moonPada?: number | null; readonly tobUnknown?: boolean;
+}
+/** Builds a canonical name-free birth & chart signature from a live computed `ChartOutput`. */
+export function buildChartBirthSignature(chart: ChartOutput): ChartBirthSignature {
+  const moon = chart.grahas.find((g) => g.graha === "Moon");
+  const ascSign = Math.floor((((chart.ascendantDeg % 360) + 360) % 360) / 30);
+  return {
+    birthDateIso: chart.input.birthDateIso,
+    birthTimeLocal: chart.input.birthTimeLocal,
+    latitudeDeg: chart.input.latitudeDeg,
+    longitudeDeg: chart.input.longitudeDeg,
+    timezoneOffsetMinutes: chart.input.timezoneOffsetMinutes,
+    ayanamsha: chart.badge.ayanamsha,
+    lagnaSignIndex: chart.input.birthTimeApproximate ? null : ascSign,
+    moonSignIndex: moon?.signIndex ?? null,
+    moonNakshatraIndex: moon?.nakshatraIndex ?? null,
+    moonPada: moon?.pada ?? null,
+    tobUnknown: chart.input.birthTimeApproximate,
+  };
 }
 export interface AiSummaryCacheKeyInput {
   readonly module: string; readonly itemId?: string; readonly primaryId: string; readonly secondaryId?: string;

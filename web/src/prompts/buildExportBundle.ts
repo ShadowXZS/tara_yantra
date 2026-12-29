@@ -1,15 +1,13 @@
 /** Deterministic consultation export bundle builder, normalizer & zero-leak validator. */
 import { buildDossierSections } from "../print/pdfExport";
-import {
-  deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks,
-  type ActiveClientProfile, type KutumbaMemberRecord,
-} from "../state/consultationStore";
+import { computeGocharaPositions, deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
 import { computeActiveDashaInfo, getTransitStateAt, isValidIsoDate } from "../state/timeTravel";
 import type { ChartOutput, GrahaId, HouseCusp, Language, VargaSummary } from "../types/contracts";
+import { formatDDMMYYYY } from "../utils/dateFormat";
 
 export interface ExportClientRecord {
   readonly fullName: string; readonly gender?: string;
-  readonly birthDateIso: string; readonly birthTimeLocal: string;
+  readonly birthDateIso: string; readonly dobDisplay: string; readonly birthTimeLocal: string;
   readonly timezoneOffsetMinutes: number; readonly placeLabel: string;
   readonly latitudeDeg: number; readonly longitudeDeg: number;
   readonly birthTimeApproximate: boolean; readonly currentLocation: string;
@@ -17,16 +15,17 @@ export interface ExportClientRecord {
 }
 export interface ExportChartSection {
   readonly chartId: string; readonly ascendantDeg: number; readonly ayanamshaDeg: number;
+  readonly lagnaSignIndex: number; readonly lagnaSign: string; readonly lagnaDegreeInSign: number;
+  readonly moonSignIndex: number | null; readonly moonSign: string | null;
+  readonly moonNakshatraIndex: number | null; readonly moonNakshatra: string | null; readonly moonPada: number | null;
   readonly badge: ChartOutput["badge"];
   readonly longitudes: ReadonlyArray<{
-    readonly graha: GrahaId; readonly longitudeDeg: number; readonly signIndex: number;
-    readonly degreeInSign: number; readonly nakshatraIndex: number; readonly pada: number;
-    readonly houseNumber: number; readonly speedDegPerDay: number;
-    readonly isRetrograde: boolean; readonly isCombust: boolean;
+    readonly graha: GrahaId; readonly longitudeDeg: number; readonly signIndex: number; readonly sign: string;
+    readonly degreeInSign: number; readonly nakshatraIndex: number; readonly nakshatra: string; readonly pada: number;
+    readonly houseNumber: number; readonly speedDegPerDay: number; readonly isRetrograde: boolean; readonly isCombust: boolean;
   }>;
   readonly cusps: readonly HouseCusp[]; readonly vargas: readonly VargaSummary[];
-  readonly sandhiAlerts: ChartOutput["sandhiAlerts"];
-  readonly nodeMotionFlags: ChartOutput["nodeMotionFlags"];
+  readonly sandhiAlerts: ChartOutput["sandhiAlerts"]; readonly nodeMotionFlags: ChartOutput["nodeMotionFlags"];
   readonly remedyGuardrails: ChartOutput["remedyGuardrails"];
 }
 export interface ExportClientLike extends Partial<ActiveClientProfile> {
@@ -65,6 +64,9 @@ const LO_SHU_PLANES: ReadonlyArray<readonly [string, readonly [number, number, n
   ["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]],
   ["9-5-1", [9, 5, 1]], ["2-7-6", [2, 7, 6]], ["4-5-6", [4, 5, 6]], ["2-5-8", [2, 5, 8]],
 ];
+const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
+const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
+const normDeg = (d: number): number => ((d % 360) + 360) % 360;
 const TOAST_MSGS: Readonly<Record<Language, { readonly ok: string; readonly warn: string; readonly missing: string; readonly leak: string }>> = {
   en: { ok: "Verified JSON & master prompt copied.", warn: "Cannot copy incomplete export. Missing:", missing: "Add required birth details before copying:", leak: "Export blocked by payload validation:" },
   kn: { ok: "ಪರಿಶೀಲಿಸಿದ JSON ಮತ್ತು ಪ್ರಾಂಪ್ಟ್ ನಕಲಿಸಲಾಗಿದೆ.", warn: "ಅಪೂರ್ಣ ರಫ್ತು ನಕಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಕೊರತೆ:", missing: "ನಕಲಿಸುವ ಮೊದಲು ಅಗತ್ಯ ಜನನ ವಿವರಗಳನ್ನು ಸೇರಿಸಿ:", leak: "ಪೇಲೋಡ್ ಪರಿಶೀಲನೆಯಿಂದ ರಫ್ತು ತಡೆಯಲಾಗಿದೆ:" },
@@ -108,7 +110,7 @@ function resolveClient(input: ExportBundleInput, lang: Language): { readonly cli
   return {
     missing: [],
     client: {
-      fullName, ...(gender ? { gender } : {}), birthDateIso, birthTimeLocal, timezoneOffsetMinutes: tz,
+      fullName, ...(gender ? { gender } : {}), birthDateIso, dobDisplay: formatDDMMYYYY(birthDateIso), birthTimeLocal, timezoneOffsetMinutes: tz,
       placeLabel, latitudeDeg, longitudeDeg, birthTimeApproximate: approx,
       currentLocation: strTrim(input.currentLocation) || `${placeLabel} (${latitudeDeg.toFixed(4)}, ${longitudeDeg.toFixed(4)})`,
       activeGemstone: strTrim(input.activeGemstone) || "None", language: lang,
@@ -117,9 +119,13 @@ function resolveClient(input: ExportBundleInput, lang: Language): { readonly cli
 }
 function buildChartSection(chart: ChartOutput | null | undefined): ExportChartSection | null {
   if (!chart) return null;
+  const ascIdx = Math.floor(normDeg(chart.ascendantDeg) / 30); const moon = chart.grahas.find((g) => g.graha === "Moon");
   return {
-    chartId: chart.chartId, ascendantDeg: chart.ascendantDeg, ayanamshaDeg: chart.ayanamshaDeg, badge: chart.badge,
-    longitudes: chart.grahas.map((g) => ({ graha: g.graha, longitudeDeg: g.longitudeDeg, signIndex: g.signIndex, degreeInSign: g.degreeInSign, nakshatraIndex: g.nakshatraIndex, pada: g.pada, houseNumber: g.houseNumber, speedDegPerDay: g.speedDegPerDay, isRetrograde: g.isRetrograde, isCombust: g.isCombust })),
+    chartId: chart.chartId, ascendantDeg: chart.ascendantDeg, ayanamshaDeg: chart.ayanamshaDeg,
+    lagnaSignIndex: ascIdx, lagnaSign: RASHIS[ascIdx] ?? "Aries", lagnaDegreeInSign: Number((normDeg(chart.ascendantDeg) % 30).toFixed(2)),
+    moonSignIndex: moon?.signIndex ?? null, moonSign: moon ? (RASHIS[moon.signIndex] ?? null) : null,
+    moonNakshatraIndex: moon?.nakshatraIndex ?? null, moonNakshatra: moon ? (NAKSHATRAS[moon.nakshatraIndex] ?? null) : null, moonPada: moon?.pada ?? null, badge: chart.badge,
+    longitudes: chart.grahas.map((g) => ({ graha: g.graha, longitudeDeg: g.longitudeDeg, signIndex: g.signIndex, sign: RASHIS[g.signIndex] ?? "Aries", degreeInSign: g.degreeInSign, nakshatraIndex: g.nakshatraIndex, nakshatra: NAKSHATRAS[g.nakshatraIndex] ?? "Ashwini", pada: g.pada, houseNumber: g.houseNumber, speedDegPerDay: g.speedDegPerDay, isRetrograde: g.isRetrograde, isCombust: g.isCombust })),
     cusps: chart.houses.map((h) => ({ houseNumber: h.houseNumber, longitudeDeg: h.longitudeDeg, signIndex: h.signIndex })),
     vargas: chart.vargas.map((v) => ({ varga: v.varga, ascendantSignIndex: v.ascendantSignIndex, grahaSigns: v.grahaSigns.map((gs) => ({ graha: gs.graha, signIndex: gs.signIndex })) })),
     sandhiAlerts: chart.sandhiAlerts, nodeMotionFlags: chart.nodeMotionFlags, remedyGuardrails: chart.remedyGuardrails,
@@ -177,10 +183,12 @@ export function buildExportBundle(input: ExportBundleInput | null | undefined, a
   const { client, missing } = resolveClient(input, resolvedLang);
   if (!client) return { ok: false, missingFields: missing, reason: `Missing required client fields: ${missing.join(", ")}`, issues: missing.map((f) => `Missing ${f}`) };
   const { dashas, savAndYogas } = buildDashaAndSav(client, input.chart, evalDate, resolvedLang, input);
-  const transits: Record<string, unknown> = { cursorDateIso: evalDate, saturn: getTransitStateAt("Saturn", evalDate), jupiter: getTransitStateAt("Jupiter", evalDate), ...asCleanObj(input.transits) };
+  const chartSec = buildChartSection(input.chart); const refSign = chartSec ? (client.birthTimeApproximate ? (chartSec.moonSignIndex ?? chartSec.lagnaSignIndex) : chartSec.lagnaSignIndex) : 0;
+  const gochara = computeGocharaPositions(evalDate, refSign).map((g) => ({ graha: g.graha, signIndex: g.signIndex, sign: RASHIS[g.signIndex] ?? "Aries", degreeInSign: Number(g.degreeInSign.toFixed(2)), houseNumber: g.houseNumber, isRetrograde: g.isRetrograde }));
+  const transits: Record<string, unknown> = { cursorDateIso: evalDate, cursorDateDisplay: formatDDMMYYYY(evalDate), saturn: getTransitStateAt("Saturn", evalDate), jupiter: getTransitStateAt("Jupiter", evalDate), gochara, ...asCleanObj(input.transits) };
   const milanRaw = Array.isArray(input.milanMatches) ? (stripSecrets(input.milanMatches) as readonly unknown[]) : [];
   const bundle: ExportBundlePayload = {
-    schemaVersion: "1.0", evaluationDate: evalDate, language: resolvedLang, client, chart: buildChartSection(input.chart),
+    schemaVersion: "1.0", evaluationDate: evalDate, language: resolvedLang, client, chart: chartSec,
     dashas, transits, savAndYogas, numerology: buildNumerologySection(client, evalDate, input.numerology),
     kutumba: buildKutumbaSection(client, evalDate, input), milanMatches: milanRaw, ...(input.houses !== undefined ? { houses: stripSecrets(input.houses) } : {}),
   };

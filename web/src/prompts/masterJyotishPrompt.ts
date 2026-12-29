@@ -140,22 +140,23 @@ function extractTokenMapFromBundle(bundle: ExportBundlePayload): Record<MasterPr
   const moon = ch?.longitudes.find((g) => g.graha === "Moon");
   const sun = ch?.longitudes.find((g) => g.graha === "Sun");
   const rahu = ch?.longitudes.find((g) => g.graha === "Rahu");
-  const ascIdx = ch ? Math.floor(normDeg(ch.ascendantDeg) / 30) : -1;
-  const ascDeg = ch ? (normDeg(ch.ascendantDeg) % 30).toFixed(2) : "";
+  const lagnaSign = ch?.lagnaSign ?? (ch ? (RASHIS[Math.floor(normDeg(ch.ascendantDeg) / 30)] ?? "Aries") : "");
+  const lagnaDeg = ch ? (ch.lagnaDegreeInSign ?? (normDeg(ch.ascendantDeg) % 30)).toFixed(2) : "";
+  const dobText = c.dobDisplay || formatDDMMYYYY(c.birthDateIso);
   return {
-    "{{BIRTH_TIMESTAMP}}": `${c.birthDateIso} ${c.birthTimeLocal} ${formatTzOffset(c.timezoneOffsetMinutes)} (DOB: ${formatDDMMYYYY(c.birthDateIso)})`,
+    "{{BIRTH_TIMESTAMP}}": `${c.birthDateIso} ${c.birthTimeLocal} ${formatTzOffset(c.timezoneOffsetMinutes)} (DOB: ${dobText})`,
     "{{BIRTH_LOCATION}}": `${c.placeLabel} (${c.latitudeDeg.toFixed(4)}, ${c.longitudeDeg.toFixed(4)})`,
     "{{CURRENT_LOCATION}}": c.currentLocation,
-    "{{LAGNA}}": ascIdx >= 0 ? `${RASHIS[ascIdx] ?? "Aries"} ${ascDeg}°` : PENDING_CHART,
-    "{{RASHI}}": moon ? (RASHIS[moon.signIndex] ?? PENDING_CHART) : PENDING_CHART,
-    "{{NAKSHATRA_PADA}}": moon ? `${NAKSHATRAS[moon.nakshatraIndex] ?? "Ashwini"} Pada ${moon.pada}` : PENDING_CHART,
+    "{{LAGNA}}": lagnaSign ? `${lagnaSign} ${lagnaDeg}°` : PENDING_CHART,
+    "{{RASHI}}": ch?.moonSign ?? (moon ? (moon.sign ?? RASHIS[moon.signIndex] ?? PENDING_CHART) : PENDING_CHART),
+    "{{NAKSHATRA_PADA}}": moon ? `${ch?.moonNakshatra ?? moon.nakshatra ?? NAKSHATRAS[moon.nakshatraIndex] ?? "Ashwini"} Pada ${ch?.moonPada ?? moon.pada}` : PENDING_CHART,
     "{{ATMAKARAKA}}": findAtmakaraka(bundle),
-    "{{SUN_SIGN}}": sun ? (RASHIS[sun.signIndex] ?? PENDING_CHART) : PENDING_CHART,
-    "{{RAHU_HOUSE}}": rahu ? `House ${rahu.houseNumber} (${RASHIS[rahu.signIndex] ?? ""})` : PENDING_CHART,
+    "{{SUN_SIGN}}": sun ? (sun.sign ?? RASHIS[sun.signIndex] ?? PENDING_CHART) : PENDING_CHART,
+    "{{RAHU_HOUSE}}": rahu ? `House ${rahu.houseNumber} (${rahu.sign ?? RASHIS[rahu.signIndex] ?? ""})` : PENDING_CHART,
     "{{ACTIVE_GEMSTONE_OR_NONE}}": c.activeGemstone,
     "{{BIRTH_NUMBER}}": String(bundle.numerology["mulank"] ?? "1"),
     "{{LIFE_PATH_NUMBER}}": String(bundle.numerology["bhagyank"] ?? "1"),
-    "{{EVALUATION_DATE}}": bundle.evaluationDate,
+    "{{EVALUATION_DATE}}": formatDDMMYYYY(bundle.evaluationDate),
   };
 }
 function assemblePromptText(values: Record<MasterPromptToken, string>, lang: Language, jsonBlock: string): string {

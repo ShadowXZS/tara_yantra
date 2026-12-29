@@ -573,7 +573,11 @@
     "modeNatalTooltip": "Shows planetary positions from the birth moment.",
     "modeGocharaTooltip": "Shows current transit planetary positions mapped to this chart.",
     "gocharaChart": "Current Transit (Gochara)",
-    "transitDate": "Transit Date"
+    "transitDate": "Transit Date",
+    "aiSummaryPill": "AI Summary",
+    "aiSummaryTitle": "Kundali & Chart AI Summary",
+    "aiSummaryShowAria": "Show personal AI Summary",
+    "aiSummaryHideAria": "Hide personal AI Summary"
   },
   "onboarding": {
     "desc": "Enter birth details to begin a private, local-first consultation on this device.",

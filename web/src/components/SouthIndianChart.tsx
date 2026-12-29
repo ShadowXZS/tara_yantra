@@ -87,7 +87,7 @@ function SouthCell(props: {
       {asc ? <text x={x + 93} y={y + 15} textAnchor="end" fontSize="11" fontWeight="700" fill="var(--color-text-accent)">{asc}</text> : null}
       {conj ? <text x={x + 93} y={y + 92} textAnchor="end" fontSize="9" fontWeight="600" fill="var(--color-text-accent)" className="ty-cue-pulse">±5°</text> : null}
       {sandhi ? <text x={x + 7} y={y + 92} fontSize="9" fontWeight="600" fill="var(--color-warning-text)" className="ty-cue-pulse">S</text> : null}
-      {props.grahas.slice(0, 4).map((g, i) => <text key={g.graha} x={x + 8} y={y + 32 + i * 14} fontSize="11" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">{formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}</text>)}
+      {props.grahas.slice(0, 6).map((g, i) => <text key={g.graha} x={x + (i < 4 ? 8 : 54)} y={y + 32 + (i % 4) * 14} fontSize={props.grahas.length > 4 ? "9.5" : "11"} fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">{formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}</text>)}
       {props.markers.slice(0, 2).map((m, i) => <text key={`${m.relation}-${m.graha}`} x={x + 92} y={y + 32 + i * 14} textAnchor="end" fontSize="10" fill="var(--color-text-accent)">{formatCompactRelationGraha(m.relation, m.graha, props.language)}</text>)}
     </g>
   );

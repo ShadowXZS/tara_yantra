@@ -65,8 +65,8 @@ function NorthCell(props: {
       {conj ? <polygon points={props.slot.points} fill="url(#ty-north-orb)" className="ty-orb-aura" pointerEvents="none" /> : null}
       <text x={props.slot.sx} y={props.slot.sy} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--color-text-muted)" className="ty-numeric">{props.signIndex + 1}</text>
       {ascGlyph ? <text x={props.slot.cx} y={props.slot.cy - 28} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--color-text-accent)">{ascGlyph}</text> : null}
-      {props.grahas.slice(0, 3).map((g, i) => (
-        <text key={g.graha} x={props.slot.cx} y={props.slot.cy - 8 + i * 13} textAnchor="middle" fontSize="10.5" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">
+      {props.grahas.slice(0, 4).map((g, i) => (
+        <text key={g.graha} x={props.slot.cx} y={props.slot.cy - 10 + i * 12} textAnchor="middle" fontSize="10" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">
           {formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}
         </text>
       ))}

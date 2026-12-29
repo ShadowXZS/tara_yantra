@@ -1,16 +1,20 @@
-import { useState, type FormEvent } from "react";
-import { buildManualLocation, geocodePlace, lookupOfflineLocations, type GeocodingResult } from "../data/geocoder";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { buildManualLocation, geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult } from "../data/geocoder";
 import { formatUtcOffset } from "../data/locations";
 import { isClientProfileComplete, type ActiveClientProfile, type ClientGender } from "../state/consultationStore";
 import type { ChartInput, Language } from "../types/contracts";
 
 export interface OnboardingFormProps {
-  readonly profile: ActiveClientProfile; readonly language: Language;
+  readonly profile: ActiveClientProfile;
+  readonly language: Language;
   readonly onChange: (next: ActiveClientProfile) => void;
   readonly onSubmit: (input: ChartInput, profile: ActiveClientProfile) => void;
 }
+type LookupState =
+  | { readonly status: "idle" | "searching" | "ready"; readonly results: readonly GeocodingResult[]; readonly note: string };
 
-const FORM_CSS = `.ty-ob-wrap{min-height:100dvh;display:grid;place-items:center;padding:var(--space-6) var(--space-4);background:var(--color-surface-base);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-ob{width:100%;max-width:680px;background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-xl);padding:var(--space-6);box-shadow:var(--shadow-elevation-3);display:grid;gap:var(--space-4)}.ty-ob-brand{display:flex;align-items:center;gap:var(--space-3)}.ty-ob-logo{width:44px;height:44px;display:block}.ty-ob-title{margin:0;font-size:var(--text-display);font-weight:700;letter-spacing:var(--tracking-tight)}.ty-ob-desc{margin:0;font-size:var(--text-body-sm);color:var(--color-text-muted)}.ty-ob-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-3)}.ty-ob-field{display:grid;gap:var(--space-1);position:relative}.ty-ob-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:var(--tracking-label)}.ty-ob-inp{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-ob-sugg{position:absolute;top:100%;left:0;right:0;z-index:var(--z-modal);background:var(--color-surface-elevated);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);box-shadow:var(--shadow-elevation-4);margin-top:var(--space-1);display:grid;overflow:hidden}.ty-ob-opt{width:100%;text-align:left;padding:var(--space-2) var(--space-3);border:0;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;font-size:var(--text-body-sm)}.ty-ob-opt:hover{background:var(--color-surface-muted);color:var(--color-text-accent)}.ty-ob-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-ob-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}.ty-ob-err{margin:0;color:var(--color-error-text);font-size:var(--text-caption);font-weight:500}.ty-ob-cta{border:1px solid var(--color-brand-primary);border-radius:var(--radius-md);background:var(--color-brand-primary);color:var(--color-brand-on-primary);padding:0 var(--space-6);font-size:var(--text-body-sm);font-weight:600;cursor:pointer}.ty-ob-sec{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-label);font-weight:600;cursor:pointer}`;
+const FORM_CSS = `.ty-ob-wrap{min-height:100dvh;display:grid;place-items:center;padding:var(--space-6) var(--space-4);background:var(--color-surface-base);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-ob{width:100%;max-width:680px;background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-xl);padding:var(--space-6);box-shadow:var(--shadow-elevation-3);display:grid;gap:var(--space-4)}.ty-ob-brand{display:flex;align-items:center;gap:var(--space-3)}.ty-ob-logo{width:44px;height:44px;display:block}.ty-ob-title{margin:0;font-size:var(--text-display);font-weight:700;letter-spacing:var(--tracking-tight)}.ty-ob-desc{margin:0;font-size:var(--text-body-sm);color:var(--color-text-muted)}.ty-ob-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-3)}.ty-ob-field{display:grid;gap:var(--space-1);position:relative}.ty-ob-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:var(--tracking-label)}.ty-ob-inp{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-ob-sugg{position:absolute;top:100%;left:0;right:0;z-index:var(--z-modal);background:var(--color-surface-elevated);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);box-shadow:var(--shadow-elevation-4);margin-top:var(--space-1);display:grid;max-height:240px;overflow-y:auto}.ty-ob-opt{width:100%;text-align:left;padding:var(--space-2) var(--space-3);border:0;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;font-size:var(--text-body-sm)}.ty-ob-opt:hover,.ty-ob-opt:focus-visible{background:var(--color-surface-muted);color:var(--color-text-accent)}.ty-ob-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-ob-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}.ty-ob-note{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}.ty-ob-err{margin:0;color:var(--color-error-text);font-size:var(--text-caption);font-weight:500}.ty-ob-cta{border:1px solid var(--color-brand-primary);border-radius:var(--radius-md);background:var(--color-brand-primary);color:var(--color-brand-on-primary);padding:0 var(--space-6);font-size:var(--text-body-sm);font-weight:600;cursor:pointer}.ty-ob-sec{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-label);font-weight:600;cursor:pointer}`;
+const DEBOUNCE_MS = 280;
 
 export function activeProfileToChartInput(profile: ActiveClientProfile, language: Language): ChartInput {
   return {
@@ -33,24 +37,55 @@ function applyGeoResult(profile: ActiveClientProfile, res: GeocodingResult): Act
   };
 }
 
-function PlaceLookupField(p: { readonly profile: ActiveClientProfile; readonly onApply: (res: GeocodingResult) => void; readonly onType: (val: string) => void }) {
-  const [results, setResults] = useState<readonly GeocodingResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const runLookup = async (): Promise<void> => {
-    setSearching(true);
-    setResults(await geocodePlace(p.profile.placeLabel, p.profile.birthDateIso, p.profile.birthTimeLocal));
-    setSearching(false);
+function parseFiniteOrNull(raw: string): number | null {
+  const t = raw.trim();
+  if (!t || t === "-" || t === "+") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+function usePlaceLookup(birthDateIso: string, birthTimeLocal: string, onType: (val: string) => void) {
+  const [lookup, setLookup] = useState<LookupState>({ status: "idle", results: [], note: "" });
+  const abortRef = useRef<AbortController | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = (): void => {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    abortRef.current?.abort(); abortRef.current = null;
   };
+  useEffect(() => cancel, []);
+  const run = async (query: string): Promise<void> => {
+    cancel();
+    const ctrl = new AbortController(); abortRef.current = ctrl;
+    setLookup({ status: "searching", results: lookupOfflineLocations(query, birthDateIso, birthTimeLocal, 6), note: "Searching online locations…" });
+    const out = await geocodePlaceWithStatus(query, birthDateIso, birthTimeLocal, undefined, { limit: 6, signal: ctrl.signal });
+    if (!ctrl.signal.aborted) setLookup({ status: "ready", results: out.results, note: out.notice });
+  };
+  const type = (val: string): void => {
+    onType(val); cancel();
+    setLookup({ status: "ready", results: val.trim() ? lookupOfflineLocations(val, birthDateIso, birthTimeLocal, 6) : [], note: "" });
+    if (val.trim().length >= 2) timerRef.current = setTimeout(() => { void run(val); }, DEBOUNCE_MS);
+  };
+  const clear = (note = ""): void => { cancel(); setLookup({ status: "idle", results: [], note }); };
+  return { lookup, run, type, clear };
+}
+
+function PlaceLookupField(p: { readonly profile: ActiveClientProfile; readonly onApply: (res: GeocodingResult) => void; readonly onType: (val: string) => void }) {
+  const { lookup, run, type, clear } = usePlaceLookup(p.profile.birthDateIso, p.profile.birthTimeLocal, p.onType);
   return (
     <div className="ty-ob-field" style={{ gridColumn: "1 / -1" }}>
       <label className="ty-ob-lbl" htmlFor="ob-place">Place of Birth</label>
       <div style={{ display: "flex", gap: "var(--space-2)" }}>
-        <input id="ob-place" className="ty-touch-target ty-ob-inp" type="text" required autoComplete="off" placeholder="Type city name to look up coordinates" value={p.profile.placeLabel} onChange={(e) => { p.onType(e.target.value); setResults(lookupOfflineLocations(e.target.value, p.profile.birthDateIso, p.profile.birthTimeLocal, 5)); }} />
-        <button type="button" className="ty-touch-target ty-ob-sec" onClick={() => { void runLookup(); }}>{searching ? "Finding…" : "Lookup"}</button>
+        <input id="ob-place" className="ty-touch-target ty-ob-inp" type="text" required autoComplete="off" aria-autocomplete="list" aria-expanded={lookup.results.length > 0} aria-controls="ob-place-list" placeholder="Type city name for live suggestions" value={p.profile.placeLabel} onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") clear(); }} />
+        <button type="button" className="ty-touch-target ty-ob-sec" onClick={() => { void run(p.profile.placeLabel); }}>{lookup.status === "searching" ? "Finding…" : "Lookup"}</button>
       </div>
-      {results.length > 0 ? (
-        <div role="listbox" aria-label="Place of birth suggestions" className="ty-ob-sugg">
-          {results.map((r) => <button key={r.id} type="button" role="option" aria-selected={false} className="ty-touch-target ty-ob-opt" onClick={() => { p.onApply(r); setResults([]); }}><strong>{r.name}</strong>{r.region || r.country ? ` · ${[r.region, r.country].filter(Boolean).join(", ")}` : ""} · {r.tzLabel} ({r.source})</button>)}
+      {lookup.note ? <p className="ty-ob-note" role="status">{lookup.note}</p> : null}
+      {lookup.results.length > 0 ? (
+        <div id="ob-place-list" role="listbox" aria-label="Place of birth suggestions" className="ty-ob-sugg">
+          {lookup.results.map((r) => (
+            <button key={r.id} type="button" role="option" aria-selected={false} className="ty-touch-target ty-ob-opt" onClick={() => { p.onApply(r); clear(`${r.name} selected (${r.source}).`); }}>
+              <strong>{r.name}</strong>{r.region || r.country ? ` · ${[r.region, r.country].filter(Boolean).join(", ")}` : ""} · <span className="ty-numeric">{r.tzLabel}</span> ({r.source})
+            </button>
+          ))}
         </div>
       ) : null}
     </div>
@@ -62,8 +97,9 @@ export function OnboardingForm(props: OnboardingFormProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const patch = (next: Partial<ActiveClientProfile>): void => { setErrorMsg(null); props.onChange({ ...profile, ...next }); };
   const handleManual = (latVal: string, lonVal: string, tzVal: string): void => {
-    const lat = latVal === "" ? null : Number(latVal); const lon = lonVal === "" ? null : Number(lonVal);
-    const safeTz = Number.isFinite(Number(tzVal)) ? Number(tzVal) : profile.timezoneOffsetMinutes;
+    const lat = parseFiniteOrNull(latVal); const lon = parseFiniteOrNull(lonVal);
+    const parsedTz = parseFiniteOrNull(tzVal);
+    const safeTz = parsedTz !== null ? Math.round(parsedTz) : profile.timezoneOffsetMinutes;
     const manual = lat !== null && lon !== null ? buildManualLocation(profile.placeLabel, lat, lon, safeTz) : null;
     patch({ latitudeDeg: lat, longitudeDeg: lon, timezoneOffsetMinutes: safeTz, tzRuleNote: manual ? manual.historicalRule : `${formatUtcOffset(safeTz)} · Manual override`, locationSource: manual ? "manual" : profile.locationSource });
   };

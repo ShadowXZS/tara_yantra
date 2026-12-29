@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { translate } from "../i18n/i18n";
-import { saveReduceMotionPreference, type StorageLike } from "../storage/localPrefs";
+import type { StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, Language } from "../types/contracts";
 import type { ReduceMotionPreference } from "../types/storage";
 
@@ -24,7 +24,7 @@ export interface ConsultationChromeProps {
   readonly chartTitle?: string;
   readonly activePage?: AppPageId;
   readonly onNavigatePage?: (page: AppPageId) => void;
-  readonly onReduceMotionChange: (next: ReduceMotionPreference) => void;
+  readonly onReduceMotionChange?: (next: ReduceMotionPreference) => void;
   readonly storage?: StorageLike | null;
   readonly rightSlot?: ReactNode;
 }
@@ -37,14 +37,10 @@ const CHROME_CSS = `
 .ty-chrome-title{margin:0;font-size:var(--text-display);font-weight:700;line-height:var(--leading-tight);letter-spacing:var(--tracking-tight);color:var(--color-text-primary)}
 .ty-chrome-warn{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-warning-text);background:var(--color-surface-elevated);color:var(--color-warning-text);font-size:var(--text-caption);font-weight:500}
 .ty-chrome-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-.ty-chrome-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);padding:0 var(--space-3);border-radius:var(--radius-md);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer;transition:opacity var(--duration-fast) var(--ease-standard)}
-.ty-chrome-btn:hover{opacity:0.88}
-.ty-chrome-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}
 .ty-chrome-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:var(--space-1);padding:0 var(--space-4) var(--space-2);border-top:1px solid var(--color-border-subtle);background:var(--color-surface-muted)}
 .ty-chrome-tab{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 var(--space-3);border:1px solid transparent;border-bottom:2px solid transparent;border-radius:var(--radius-md) var(--radius-md) 0 0;background:transparent;color:var(--color-text-muted);font-size:var(--text-label);font-weight:500;cursor:pointer}
 .ty-chrome-tab:hover{color:var(--color-text-primary)}
 .ty-chrome-tab[aria-current="page"]{color:var(--color-text-accent);border-bottom-color:var(--color-border-accent);background:var(--color-surface-elevated)}
-.ty-chrome-note{font-size:var(--text-caption);color:var(--color-text-muted);margin:0}
 @keyframes ty-cue-opacity{0%,100%{opacity:1}50%{opacity:0.48}}
 @keyframes ty-orb-pulse{0%,100%{opacity:0.85;transform:scale(1)}50%{opacity:0.42;transform:scale(0.96)}}
 .ty-cue-pulse{animation:ty-cue-opacity 2.8s var(--ease-standard) infinite}
@@ -54,24 +50,9 @@ const CHROME_CSS = `
 @media print{.ty-chrome{position:static;box-shadow:none}.ty-chrome-logo{width:var(--size-logo-print);height:var(--size-logo-print)}.ty-cue-pulse,.ty-orb-aura{animation:none!important;opacity:1!important;transform:none!important}}
 `;
 
-function nextMotionState(current: ReduceMotionPreference): ReduceMotionPreference {
-  return current === "reduce" ? "no-preference" : "reduce";
-}
-
 function syncMotionDataset(isReduced: boolean): void {
   if (typeof document === "undefined") return;
   document.documentElement.dataset["motion"] = isReduced ? "reduce" : "active";
-}
-
-function MotionControls(props: { readonly isReduced: boolean; readonly language: Language; readonly onToggle: () => void; readonly rightSlot: ReactNode }) {
-  const label = props.isReduced ? "Resume motion" : "Reduce motion";
-  return (
-    <div className="ty-chrome-controls no-print">
-      {props.isReduced ? <p className="ty-chrome-note">{translate("app.motionReduced", props.language)}</p> : null}
-      <button type="button" className="ty-touch-target ty-chrome-btn" aria-pressed={props.isReduced} aria-label={label} onClick={props.onToggle}>{label}</button>
-      {props.rightSlot}
-    </div>
-  );
 }
 
 function PrimaryPageNav(props: { readonly activePage: AppPageId; readonly onNavigatePage: (page: AppPageId) => void }) {
@@ -95,12 +76,10 @@ function PrimaryPageNav(props: { readonly activePage: AppPageId; readonly onNavi
 export function ConsultationChrome(props: ConsultationChromeProps) {
   const isReduced = props.reduceMotion === "reduce";
   const appName = translate("app.name", props.language);
-  useEffect(() => { syncMotionDataset(isReduced); }, [isReduced]);
-  const handleToggle = (): void => {
-    const next = nextMotionState(props.reduceMotion);
-    saveReduceMotionPreference(next, props.storage);
-    props.onReduceMotionChange(next);
-  };
+  useEffect(() => {
+    syncMotionDataset(isReduced);
+  }, [isReduced]);
+
   return (
     <>
       <style>{CHROME_CSS}</style>
@@ -115,7 +94,7 @@ export function ConsultationChrome(props: ConsultationChromeProps) {
               </span>
             ) : null}
           </div>
-          <MotionControls isReduced={isReduced} language={props.language} onToggle={handleToggle} rightSlot={props.rightSlot} />
+          {props.rightSlot ? <div className="ty-chrome-controls no-print">{props.rightSlot}</div> : null}
         </div>
         {props.onNavigatePage ? <PrimaryPageNav activePage={props.activePage ?? "chart"} onNavigatePage={props.onNavigatePage} /> : null}
       </header>

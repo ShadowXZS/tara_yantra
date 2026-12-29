@@ -18,8 +18,6 @@ import {
   PrintReportSheet,
   PRINT_PRESETS,
   buildQrMatrix,
-  type KutumbaMemberCard,
-  type KutumbaDashaSpan,
   type MuhurtaSlot,
   type MatchSummaryRow,
 } from "../PrintReportSheet";
@@ -93,38 +91,19 @@ const MATCH_ROWS: readonly MatchSummaryRow[] = [
   { factor: "Kuja Dosha", score: "Balanced", status: "Cancelled" },
 ];
 
-const KUTUMBA_MEMBERS: readonly KutumbaMemberCard[] = [
-  { relation: "Father", name: "Raghavendra", ascLabel: "Ta 14.5°", keyGraha: "Ju R" },
-  { relation: "Mother", name: "Savitri", ascLabel: "Ca 08.2°", keyGraha: "Mo" },
-  { relation: "Wife", name: "Ananya", ascLabel: "Le 22.1°", keyGraha: "Ve" },
-  { relation: "Son", name: "Aarav", ascLabel: "Pi 03.7°", keyGraha: "Ma" },
-];
-
-const KUTUMBA_DASHAS: readonly KutumbaDashaSpan[] = [
-  { memberName: "Raghavendra", periodLabel: "Ju–Sa", startYear: 2026, endYear: 2030 },
-  { memberName: "Savitri", periodLabel: "Mo–Ke", startYear: 2026, endYear: 2029 },
-  { memberName: "Ananya", periodLabel: "Ve–Ju", startYear: 2028, endYear: 2034 },
-  { memberName: "Aarav", periodLabel: "Me–Ve", startYear: 2030, endYear: 2036 },
-];
-
-const SHARED_REMEDIES: readonly string[] = [
-  "Weekly Saturday lamp lighting for the household.",
-  "Joint Guru mantra chanting on Thursdays.",
-];
-
 const MUHURTA_SLOTS: readonly MuhurtaSlot[] = [
   { dateIso: "2026-12-30", window: "09:12 – 10:04", taraLabel: "Sadhana", quality: "Best" },
   { dateIso: "2027-01-04", window: "07:45 – 08:38", taraLabel: "Mitra", quality: "Good" },
 ];
 
-describe("PrintReportSheet presets and Kutumba 2-page layout", () => {
-  it("exposes all 4 A4 print profile presets", () => {
+describe("PrintReportSheet presets and remaining export formats", () => {
+  it("exposes the 3 A4 print profile presets without Kutumba 2-Page", () => {
     expect(PRINT_PRESETS.map((p) => p.label)).toEqual([
       "Clinic Kundali",
       "Match Sheet",
-      "Kutumba 2-Page",
       "Muhurta Slip",
     ]);
+    expect(PRINT_PRESETS.some((p) => /kutumba|2-page/i.test(p.label) || /kutumba/i.test(p.id))).toBe(false);
   });
 
   it("renders Single Kundali, Vivaha Milan, and Muhurta Slip with Drik Ganita badge", () => {
@@ -176,37 +155,6 @@ describe("PrintReportSheet presets and Kutumba 2-page layout", () => {
     expect(muhurta).toContain("09:12 – 10:04");
     expect(muhurta).toContain("ty-print-slot-row");
     expect(muhurta).not.toContain("Sri Tara Jyotish Clinic");
-  });
-
-  it("structures Kutumba 2-Page Summary with 4 mini-charts top, 10-year Dasha Gantt middle, shared remedies bottom", () => {
-    const html = renderToStaticMarkup(
-      <PrintReportSheet
-        preset="kutumba_summary"
-        language="en"
-        title="Family Overview"
-        letterhead={SAMPLE_LETTERHEAD}
-        showLetterhead
-        verificationUrl="https://tarayantra.local/?view=kutumba"
-        kutumbaMembers={KUTUMBA_MEMBERS}
-        dashaRows={KUTUMBA_DASHAS}
-        sharedRemedies={SHARED_REMEDIES}
-      />,
-    );
-
-    const miniIdx = html.indexOf('data-section="kutumba-mini-charts"');
-    const ganttIdx = html.indexOf('data-section="kutumba-dasha-gantt"');
-    const breakIdx = html.indexOf("ty-print-page-break");
-    const remIdx = html.indexOf('data-section="kutumba-shared-remedies"');
-
-    expect(miniIdx).toBeGreaterThan(-1);
-    expect(ganttIdx).toBeGreaterThan(miniIdx);
-    expect(breakIdx).toBeGreaterThan(ganttIdx);
-    expect(remIdx).toBeGreaterThan(breakIdx);
-    expect(html.match(/ty-print-chart-box/g)?.length).toBe(4);
-    expect(html.match(/ty-print-dasha-row/g)?.length).toBe(4);
-    expect(html.match(/ty-print-remedy-card/g)?.length).toBe(2);
-    expect(html).toContain("10-year Dasha Gantt");
-    expect(html).toContain("Joint Guru mantra chanting");
   });
 });
 

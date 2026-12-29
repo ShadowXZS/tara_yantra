@@ -45,9 +45,6 @@
   letter-spacing: 0;
 }
 
-.ty-print-page { display: grid; gap: var(--space-3); }
-.ty-print-page-break { border-top: 1px dashed var(--palette-light-border-standard); padding-top: var(--space-4); }
-
 .ty-print-letterhead {
   display: flex;
   flex-wrap: wrap;
@@ -91,7 +88,7 @@
   padding-bottom: var(--space-1);
 }
 
-.ty-print-grid2, .ty-kutumba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.ty-print-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .ty-print-sav { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: var(--space-1); }
 
 .ty-print-table {
@@ -239,7 +236,6 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .ty-print-page-break { border-top: none; padding-top: 0; break-before: page; page-break-before: always; }
   .ty-print-avoid-break, .ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
   .ty-print-slot-row, .ty-print-match-row, .ty-print-letterhead, .ty-print-qr {
     break-inside: avoid;

@@ -78,9 +78,9 @@ function VaultPane(p: { readonly state: ConsultationState; readonly layout: Char
   };
   const copyPrompt = (): void => { setNotice(translate("ui.promptCopied", lang)); };
   const onExport = (): void => { void saveTaraYantraJson({ schema: "tara-yantra-vault-backup", schemaVersion: 1, exportedAtIso: new Date().toISOString(), clients: [...clients], familyLinks: [], consultationSnapshots: [], remedyNotes: [] }, "tara-yantra-vault"); };
-  const presetKey = (id: PrintPresetId): string => id === "single_kundali" ? "ui.pdfPresetClinic" : id === "vivaha_milan" ? "ui.pdfPresetMatch" : id === "kutumba_summary" ? "ui.pdfPresetKutumba" : "ui.pdfPresetMuhurta";
+  const presetKey = (id: PrintPresetId): string => id === "single_kundali" ? "ui.pdfPresetClinic" : id === "vivaha_milan" ? "ui.pdfPresetMatch" : "ui.pdfPresetMuhurta";
   const title = lh.clinicName || translate(presetKey(preset), lang) || translate("app.name", lang);
-  const modMap: Record<PrintPresetId, AiSummaryModuleId> = { single_kundali: "kundali", vivaha_milan: "milan", kutumba_summary: "kutumba", muhurta_slip: "panchang" };
+  const modMap: Record<PrintPresetId, AiSummaryModuleId> = { single_kundali: "kundali", vivaha_milan: "milan", muhurta_slip: "panchang" };
   const chartSig: ChartBirthSignature = { birthDateIso: p.state.activeClient.birthDateIso, birthTimeLocal: p.state.activeClient.birthTimeLocal, latitudeDeg: p.state.activeClient.latitudeDeg, longitudeDeg: p.state.activeClient.longitudeDeg, timezoneOffsetMinutes: p.state.activeClient.timezoneOffsetMinutes, ayanamsha: p.state.activeAyanamsha, tobUnknown: p.state.activeClient.birthTimeApproximate };
   const cachedAi = readCachedAiSummary({ ...buildModuleCacheKeyInput(modMap[preset], { primaryId: chart?.chartId || "primary", clientName: "", birthDateIso: p.state.activeClient.birthDateIso, placeLabel: p.state.activeClient.placeLabel, kutumbaCount: p.state.kutumbaMembers.length, cursorDateIso: p.state.timeTravel.cursorDateIso, provider: byok?.provider ?? "gemini", model: activeModel ?? "" }), chartSignature: chartSig, language: lang });
   return (

@@ -11,7 +11,7 @@ import hiDict from "../i18n/hi.json";
 import { flattenTranslationKeys, formatCompactRelationGraha, getRelationLabel, translate } from "../i18n/i18n";
 import knDict from "../i18n/kn.json";
 import { KutumbaPage } from "../pages/KutumbaPage";
-import { PrintReportSheet, type KutumbaMemberCard } from "../print/PrintReportSheet";
+import { PrintReportSheet } from "../print/PrintReportSheet";
 import {
   buildDossierSections,
   buildPdfDocument,
@@ -163,7 +163,7 @@ describe("Phase 8.23 — No QR, Brother Role, ABCD Legend, Lords Casing & Copy P
     expect(FAMILY_READING_PREFIX).not.toContain("Vikram");
   });
 
-  it("renders Brother in Add Member, Kundali Strip, House Mesh, Insights, and Kutumba PDF across EN / KN / HI", () => {
+  it("renders Brother in Add Member, Kundali Strip, House Mesh, and Insights across EN / KN / HI", () => {
     const langs: readonly Language[] = ["en", "kn", "hi"];
     expect(getRelationLabel("Brother", "en")).toBe("Brother");
     expect(getRelationLabel("Brother", "kn")).toBe("ಸಹೋದರ");
@@ -171,17 +171,6 @@ describe("Phase 8.23 — No QR, Brother Role, ABCD Legend, Lords Casing & Copy P
     expect(formatCompactRelationGraha("Brother", "Mars", "en")).toBe("Br:Ma");
     expect(formatCompactRelationGraha("Brother", "Mars", "kn")).toBe("ಸೋ:ಕು");
     expect(formatCompactRelationGraha("Brother", "Mars", "hi")).toBe("भा:मं");
-
-    const cards: readonly KutumbaMemberCard[] = [
-      { relation: "Father", name: "F", ascLabel: "Ar", keyGraha: "Su" },
-      { relation: "Mother", name: "M", ascLabel: "Ta", keyGraha: "Mo" },
-      { relation: "Wife", name: "W", ascLabel: "Le", keyGraha: "Ve" },
-      { relation: "Husband", name: "H", ascLabel: "Li", keyGraha: "Ju" },
-      { relation: "Son", name: "So", ascLabel: "Sc", keyGraha: "Ma" },
-      { relation: "Daughter", name: "Da", ascLabel: "Pi", keyGraha: "Ju" },
-      { relation: "Sister", name: "Si", ascLabel: "Ge", keyGraha: "Me" },
-      { relation: "Brother", name: "Arjun", ascLabel: "Pi", keyGraha: "Ma", birthDateIso: "1994-03-11" },
-    ];
 
     for (const lang of langs) {
       const pageHtml = renderToStaticMarkup(
@@ -218,14 +207,6 @@ describe("Phase 8.23 — No QR, Brother Role, ABCD Legend, Lords Casing & Copy P
         }),
       );
       expect(insightsHtml).toContain(translate("mesh.brotherCheckTitle", lang));
-
-      const pdfHtml = renderToStaticMarkup(
-        createElement(PrintReportSheet, {
-          preset: "kutumba_summary", language: lang, title: "Kutumba", letterhead: LETTERHEAD,
-          showLetterhead: false, verificationUrl: "https://tarayantra.local", kutumbaMembers: cards,
-        }),
-      );
-      expect(pdfHtml).toContain(`${getRelationLabel("Brother", lang)}: Arjun`);
     }
   });
 

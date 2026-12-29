@@ -253,18 +253,14 @@ describe("Phase 8.4e Print A4 removal, Light A4 Dossier & Live Empty CTAs", () =
     expect(printCss).toContain("--palette-light-ink");
   });
 
-  it("shows sleek inline CTAs when Match Sheet, Kutumba 2-Page, or Muhurta Slip data is empty", () => {
+  it("shows sleek inline CTAs when Match Sheet or Muhurta Slip data is empty", () => {
     const emptyMatch = renderToStaticMarkup(
       <PrintReportSheet preset="vivaha_milan" language="en" title="Match" letterhead={LETTERHEAD} showLetterhead={false} verificationUrl="https://tarayantra.local" matchRows={[]} />,
-    );
-    const emptyKutumba = renderToStaticMarkup(
-      <PrintReportSheet preset="kutumba_summary" language="en" title="Family" letterhead={LETTERHEAD} showLetterhead={false} verificationUrl="https://tarayantra.local" kutumbaMembers={[]} />,
     );
     const emptyMuhurta = renderToStaticMarkup(
       <PrintReportSheet preset="muhurta_slip" language="en" title="Muhurta" letterhead={LETTERHEAD} showLetterhead={false} verificationUrl="https://tarayantra.local" muhurtaSlots={[]} />,
     );
     expect(emptyMatch).toContain("Go to Marriage Match →");
-    expect(emptyKutumba).toContain("Go to Family Reading →");
     expect(emptyMuhurta).toContain("Go to Panchang &amp; Muhurta →");
   });
 });

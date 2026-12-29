@@ -6,7 +6,7 @@ import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { sharePdfFileWithFallback, triggerBlobDownload, type CapacitorBridge, type PdfShareOutcome, type WebShareNavigator } from "./nativeShare";
 
 export type ChartLayout = "south" | "north";
-export type PdfPresetKey = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
+export type PdfPresetKey = "single_kundali" | "vivaha_milan" | "muhurta_slip";
 export interface StoredMuhurtaSlip { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
 export interface PdfReportPayload {
   readonly title: string; readonly subtitle: string; readonly language: Language;
@@ -55,7 +55,7 @@ const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArr
   { h: 9, pts: [[400,400],[300,300],[400,200]], cx: 362, cy: 300, sx: 322, sy: 304 }, { h: 10, pts: [[200,200],[300,100],[400,200],[300,300]], cx: 300, cy: 200, sx: 228, sy: 204 },
   { h: 11, pts: [[400,0],[400,200],[300,100]], cx: 362, cy: 100, sx: 322, sy: 104 }, { h: 12, pts: [[200,0],[400,0],[300,100]], cx: 300, cy: 40, sx: 300, sy: 84 },
 ];
-const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = { single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"], vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"], kutumba_summary: ["pdfGuideKutumba1", "pdfGuideKutumba2", "pdfGuideKutumba3", "pdfGuideKutumba4"], muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"] };
+const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = { single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"], vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"], muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"] };
 const CLASS_LABELS: Record<Language, Record<RemedyGuardrailClass, string>> = { en: { Yogakaraka: "Yogakaraka", FunctionalBenefic: "Functional Benefic", FunctionalMalefic: "Functional Malefic", Maraka: "Maraka", Badhaka: "Badhaka" }, kn: { Yogakaraka: "ಯೋಗಕಾರಕ", FunctionalBenefic: "ಶುಭ ಕಾರಕ", FunctionalMalefic: "ಪಾಪ ಕಾರಕ", Maraka: "ಮಾರಕ", Badhaka: "ಬಾಧಕ" }, hi: { Yogakaraka: "योगकारक", FunctionalBenefic: "शुभ कारक", FunctionalMalefic: "पाप कारक", Maraka: "मारक", Badhaka: "बाधक" } };
 const escXml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escPdf = (s: string): string => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 108);
@@ -75,7 +75,7 @@ const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lan
   const body = entries.map((r) => { const cls = lang === "en" ? toTitleCaseLabel(CLASS_LABELS.en[r.classification]) : CLASS_LABELS[lang][r.classification]; const b = `${getGrahaName(r.graha, lang)}: ${cls}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ");
   return `${head}: ${body}`;
 };
-export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] => GUIDE_KEYS[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
+export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] => GUIDE_KEYS[preset === "vivaha_milan" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
 export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/api key not configured/i.test(aiSummary ?? ""));
 export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {

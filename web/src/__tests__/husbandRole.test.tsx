@@ -9,7 +9,6 @@ import hiDict from "../i18n/hi.json";
 import { flattenTranslationKeys, formatCompactRelationGraha, getRelationLabel, translate } from "../i18n/i18n";
 import knDict from "../i18n/kn.json";
 import { KutumbaPage } from "../pages/KutumbaPage";
-import { PrintReportSheet, type KutumbaMemberCard } from "../print/PrintReportSheet";
 import {
   KUTUMBA_STORAGE_KEY,
   SOLE_KUTUMBA_ROLES,
@@ -23,7 +22,6 @@ import {
   validateAddKutumbaMember,
   type KutumbaMemberRecord,
 } from "../state/consultationStore";
-import { getClinicLetterhead } from "../storage/localPrefs";
 import { IMMEDIATE_RELATIONS, type ChartOutput, type GrahaPosition, type Language } from "../types/contracts";
 
 function createMemoryStorage() {
@@ -214,23 +212,6 @@ describe("Husband Kutumba role, 7th-house Kalatra Bhava mapping, i18n & PDF", ()
         />,
       );
       expect(insightsHtml).toContain(translate("mesh.husbandCheckTitle", lang));
-
-      const cards: readonly KutumbaMemberCard[] = [
-        { relation: "Father", name: "F", ascLabel: "Ar", keyGraha: "Su" },
-        { relation: "Mother", name: "M", ascLabel: "Ta", keyGraha: "Mo" },
-        { relation: "Wife", name: "W", ascLabel: "Le", keyGraha: "Ve" },
-        { relation: "Son", name: "So", ascLabel: "Sc", keyGraha: "Ma" },
-        { relation: "Daughter", name: "Da", ascLabel: "Pi", keyGraha: "Ju" },
-        { relation: "Sister", name: "Si", ascLabel: "Ge", keyGraha: "Me" },
-        { relation: "Husband", name: "Rohan", ascLabel: "Li", keyGraha: "Ju", birthDateIso: "1989-11-05" },
-      ];
-      const pdfHtml = renderToStaticMarkup(
-        <PrintReportSheet
-          preset="kutumba_summary" language={lang} title="Kutumba" letterhead={getClinicLetterhead(null)}
-          showLetterhead={false} verificationUrl="https://example.invalid" kutumbaMembers={cards}
-        />,
-      );
-      expect(pdfHtml).toContain(`${getRelationLabel("Husband", lang)}: Rohan`);
     }
   });
 });

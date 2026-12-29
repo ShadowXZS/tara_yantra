@@ -201,8 +201,8 @@ describe("Phase 8.5d SidebarNav & App routing for AI Summaries", () => {
   });
 });
 
-describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across all 4 presets", () => {
-  it("renders AI Summary (or API key not configured) and What Each Section Means on every preset", () => {
+describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across all 3 presets", () => {
+  it("renders AI Summary (or omits when unconfigured) and What Each Section Means on every preset", () => {
     for (const preset of PRINT_PRESETS) {
       const unconfHtml = renderToStaticMarkup(
         <PrintReportSheet
@@ -214,7 +214,6 @@ describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across
           verificationUrl="https://tarayantra.local"
           chart={SAMPLE_CHART}
           matchRows={[{ factor: "Ashtakoota", score: "28 / 36", status: "Good" }]}
-          kutumbaMembers={[{ relation: "Father", name: "Ramesh", ascLabel: "Aq", keyGraha: "Dhanishta" }]}
           muhurtaSlots={[{ dateIso: "2026-12-30", window: "11:45-12:35", taraLabel: "Mitra", quality: "Best" }]}
           aiConfigured={false}
         />,
@@ -236,7 +235,6 @@ describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across
           verificationUrl="https://tarayantra.local"
           chart={SAMPLE_CHART}
           matchRows={[{ factor: "Ashtakoota", score: "28 / 36", status: "Good" }]}
-          kutumbaMembers={[{ relation: "Father", name: "Ramesh", ascLabel: "Aq", keyGraha: "Dhanishta" }]}
           muhurtaSlots={[{ dateIso: "2026-12-30", window: "11:45-12:35", taraLabel: "Mitra", quality: "Best" }]}
           aiConfigured
           aiProviderLabel="Gemini"

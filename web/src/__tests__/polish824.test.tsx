@@ -197,7 +197,50 @@ describe("Phase 8.24 — Tablet Landscape House Details Wrapping & Density", () 
       expect(html).toContain("white-space:normal");
       expect(html).toContain("ty-insp-planet");
       expect(html).toContain("flex-wrap:wrap");
+      expect(html.replace(/&gt;/g, ">")).toContain(".ty-insp-body>*{flex:0 0 auto;min-width:0;max-width:100%}");
+      expect(html).toContain("flex:0 0 auto;height:auto;overflow:visible");
+      expect(html).toContain("flex-1 min-h-0 overflow-y-auto overscroll-contain");
+      expect(html).toContain(`data-inspector-panel="${tab}"`);
     }
+
+    const crowdedChart: ChartOutput = {
+      ...SAMPLE_CHART,
+      grahas: [
+        ...SAMPLE_CHART.grahas.slice(0, 3).map((g, i) => ({ ...g, houseNumber: 1, signIndex: SAMPLE_CHART.grahas[0]?.signIndex ?? 0, degreeInSign: 3.1 + i * 2.4 })),
+        ...SAMPLE_CHART.grahas.slice(3),
+      ],
+    };
+    for (const tab of ["summary", "planets", "dasha", "transits"] as const) {
+      const multiHtml = renderToStaticMarkup(
+        createElement(HouseInspector, {
+          chart: crowdedChart,
+          language: "en",
+          selectedHouseNumber: 1,
+          selectedGraha: null,
+          activeTab: tab,
+          sheetDetent: "half",
+          viewportMode: "desktop",
+          cursorDateIso: "2026-12-29",
+          onSelectHouse: noop,
+          onSelectGraha: noop,
+          onTabChange: noop,
+          onDetentChange: noop,
+        }),
+      );
+      expect(multiHtml).toContain(`data-inspector-panel="${tab}"`);
+      expect(multiHtml).toContain('tabindex="0"');
+      if (tab === "summary" || tab === "planets") {
+        expect(multiHtml.match(/class="ty-touch-target ty-insp-btn ty-insp-planet ty-card-lift"/g)?.length).toBeGreaterThanOrEqual(2);
+        expect(multiHtml).toContain("Note:");
+      }
+    }
+
+    const vaultHtml = renderToStaticMarkup(createElement(App, { store: makeStoreWithChart("en"), initialPage: "vault", viewportMode: "desktop" }));
+    expect(vaultHtml).toContain("Clinic Kundali");
+    expect(vaultHtml).toContain("Match Sheet");
+    expect(vaultHtml).toContain("Muhurta Slip");
+    expect(vaultHtml).not.toContain("Kutumba 2-Page");
+    expect(vaultHtml).not.toContain("kutumba_summary");
 
     const planetsHtml = renderToStaticMarkup(
       createElement(HouseInspector, {

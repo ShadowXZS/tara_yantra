@@ -386,22 +386,6 @@ describe("Phase 8.6e Client-scoped persistence, Clear Family Records guard & Mil
     expect(milanHtml).toContain("What Each Section Means");
     expect(milanHtml).not.toContain("Print A4");
 
-    const kutumbaHtml = renderToStaticMarkup(
-      <PrintReportSheet
-        preset="kutumba_summary"
-        language="en"
-        title="Kutumba 2-Page"
-        letterhead={LETTERHEAD}
-        showLetterhead
-        verificationUrl="https://tarayantra.local"
-        primaryProfileId={idA}
-        storage={storage}
-      />,
-    );
-    expect(kutumbaHtml).toContain("Ramesh");
-    expect(kutumbaHtml).toContain("12/02/1964");
-    expect(kutumbaHtml).not.toContain("1964-02-12");
-
     const muhurtaHtml = renderToStaticMarkup(
       <PrintReportSheet
         preset="muhurta_slip"

@@ -2,21 +2,21 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
 import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
-import { getAscendantGlyph, getRelationLabel, translate } from "../i18n/i18n";
-import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedKutumbaMembers, loadPersistedMilanState, resolveCalculationMetadata } from "../state/consultationStore";
+import { getAscendantGlyph, translate } from "../i18n/i18n";
+import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedMilanState, resolveCalculationMetadata } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
-import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
+import type { Ayanamsha, ChartOutput, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { A4_LAYOUT_SPEC, buildUnifiedA4Document, loadSelectedMuhurtaSlip, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
 
-export type PrintPresetId = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
+export type PrintPresetId = "single_kundali" | "vivaha_milan" | "muhurta_slip";
 export interface PrintPresetMeta { readonly id: PrintPresetId; readonly label: string; readonly heading: string; }
 export const PRINT_PRESETS: readonly PrintPresetMeta[] = [
-  { id: "single_kundali", label: "Clinic Kundali", heading: "Single Kundali" }, { id: "vivaha_milan", label: "Match Sheet", heading: "Vivaha Milan" },
-  { id: "kutumba_summary", label: "Kutumba 2-Page", heading: "Kutumba 2-Page Summary" }, { id: "muhurta_slip", label: "Muhurta Slip", heading: "Muhurta Slip" },
+  { id: "single_kundali", label: "Clinic Kundali", heading: "Single Kundali" },
+  { id: "vivaha_milan", label: "Match Sheet", heading: "Vivaha Milan" },
+  { id: "muhurta_slip", label: "Muhurta Slip", heading: "Muhurta Slip" },
 ] as const;
 export interface MatchSummaryRow { readonly factor: string; readonly score: string; readonly status: string; }
-export interface KutumbaMemberCard { readonly relation: ImmediateRelation; readonly name: string; readonly ascLabel: string; readonly keyGraha: string; readonly birthDateIso?: string; }
 export interface KutumbaDashaSpan { readonly memberName: string; readonly periodLabel: string; readonly startYear: number; readonly endYear: number; }
 export interface MuhurtaSlot { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
 export interface PrintReportSheetProps {
@@ -24,17 +24,17 @@ export interface PrintReportSheetProps {
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean;
   readonly primaryProfileId?: string; readonly storage?: StorageLike | null;
   readonly fitToContainer?: boolean; readonly previewScale?: number;
-  readonly onToggleLetterhead?: (next: boolean) => void; readonly onNavigateSection?: (target: "milan" | "kutumba" | "panchang") => void;
+  readonly onToggleLetterhead?: (next: boolean) => void; readonly onNavigateSection?: (target: "milan" | "panchang") => void;
   readonly verificationUrl: string; readonly ayanamsha?: Ayanamsha; readonly chart?: ChartOutput;
   readonly chartLayout?: "south" | "north"; readonly matchRows?: readonly MatchSummaryRow[];
-  readonly kutumbaMembers?: readonly KutumbaMemberCard[]; readonly dashaRows?: readonly KutumbaDashaSpan[];
-  readonly sharedRemedies?: readonly string[]; readonly muhurtaSlots?: readonly MuhurtaSlot[]; readonly ganttStartYear?: number;
+  readonly dashaRows?: readonly KutumbaDashaSpan[];
+  readonly muhurtaSlots?: readonly MuhurtaSlot[]; readonly ganttStartYear?: number;
   readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string;
   readonly customRemedyNote?: string | null;
 }
 
 const noop = (): void => undefined;
-const PRESET_TERMS: Record<PrintPresetId, readonly ShastricTermKey[]> = { single_kundali: ["lagna", "nakshatra", "mahadashaAntardasha"], vivaha_milan: ["rajju", "kujaDosha"], kutumba_summary: ["sadeSati", "mahadashaAntardasha"], muhurta_slip: ["nakshatra", "gochara"] };
+const PRESET_TERMS: Record<PrintPresetId, readonly ShastricTermKey[]> = { single_kundali: ["lagna", "nakshatra", "mahadashaAntardasha"], vivaha_milan: ["rajju", "kujaDosha"], muhurta_slip: ["nakshatra", "gochara"] };
 const BOX_STYLE = { display: "grid", gap: "var(--space-1)", padding: "var(--space-2) var(--space-3)", border: "1px solid var(--palette-light-border-standard)", borderRadius: "var(--radius-sm)", background: "var(--palette-light-base)", color: "var(--palette-light-ink)", fontSize: "var(--text-body-sm)" } as const;
 /** Clamps fixed-width A4 preview canvas proportionally to fit any container width. */
 export const computeA4PreviewScale = (containerWidthPx: number, pageWidthPx: number = A4_LAYOUT_SPEC.pageWidthPx): number => Math.min(1, Math.max(0.25, Number.isFinite(containerWidthPx) && containerWidthPx > 0 ? containerWidthPx / pageWidthPx : 1));
@@ -44,7 +44,7 @@ export function buildQrMatrix(payload: string, size = 21): readonly (readonly bo
   return Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => { const f = isFinder(r, c, size); if (f !== null) return f; if (r === 6 || c === 6) return (r + c) % 2 === 0; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return ((seed >>> 24) & 1) === 1; }));
 }
 const LetterheadBlock = (p: { readonly letterhead: ClinicLetterheadPrefs }) => { const lh = p.letterhead; return <header className="ty-print-letterhead ty-print-avoid-break" aria-label="Clinic letterhead"><div className="ty-print-brand"><img src={resolveEmblemSrc(lh)} alt="Tara Yantra" width={36} height={36} className="ty-print-logo" /><div><p className="ty-print-clinic">{lh.clinicName || "Tara Yantra"}</p>{lh.titleQualifications ? <p className="ty-print-meta">{lh.titleQualifications}</p> : null}<p className="ty-print-meta ty-numeric">{[lh.phoneWhatsapp, lh.addressCity].filter(Boolean).join(" · ")}</p></div></div></header>; };
-const EmptyCta = (p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "kutumba" | "panchang"; readonly onNavigate?: (t: "milan" | "kutumba" | "panchang") => void }) => <div className="ty-print-cta ty-print-avoid-break" role="status"><p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p><button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button></div>;
+const EmptyCta = (p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "panchang"; readonly onNavigate?: (t: "milan" | "panchang") => void }) => <div className="ty-print-cta ty-print-avoid-break" role="status"><p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p><button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button></div>;
 const AiAndGuideSections = (p: { readonly doc: UnifiedA4Document; readonly providerLabel?: string; readonly modelId?: string }) => {
   const { doc } = p; const badge = [p.providerLabel, p.modelId].filter(Boolean).join(" · ") || translate("print.aiSummaryHeading", doc.language);
   return (<>{doc.customRemedyNote ? <section className="ty-print-section ty-print-avoid-break" data-section="pdf-custom-remedy"><h3 className="ty-print-section-title">{translate("print.customRemedyHeading", doc.language)}</h3><div style={BOX_STYLE}>{doc.customRemedyNote}</div></section> : null}{doc.aiSummary ? <section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>{translate("print.aiSummaryHeading", doc.language)}</h3><span className="ty-print-badge">{badge}</span></div><div style={BOX_STYLE}>{doc.aiSummary}</div></section> : null}<section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">{translate("ai.whatEachSectionMeans", doc.language)}</h3><div style={BOX_STYLE}>{doc.sectionGuide.map((line) => <p key={line} className="ty-print-meta">{formatIsoDatesInText(line)}</p>)}{PRESET_TERMS[doc.preset].map((term) => <ShastricTermHint key={term} term={term} language={doc.language} mode="inline" />)}</div></section></>);
@@ -98,14 +98,6 @@ function PresetContent(props: PrintReportSheetProps & { readonly doc: UnifiedA4D
     if (slots.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyMuhurta" ctaKey="print.goToMuhurta" target="panchang" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
     return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break"><strong className="ty-numeric">{formatDDMMYYYY(s.dateIso)} · {s.window}</strong><span>{s.taraLabel}</span><span>{s.quality}</span></div>)}</section>;
   }
-  if (props.preset === "kutumba_summary") {
-    const live = props.kutumbaMembers === undefined ? loadPersistedKutumbaMembers(props.storage, props.profileId) : [];
-    const members: readonly KutumbaMemberCard[] = props.kutumbaMembers ?? live.map((m) => ({ relation: m.role, name: m.name, ascLabel: m.fallbackRashi, keyGraha: m.fallbackNakshatra, birthDateIso: m.birthDateIso }));
-    const dashas = props.dashaRows ?? live.map((m) => ({ memberName: m.name, periodLabel: m.role, startYear, endYear: startYear + 4 }));
-    const remedies = props.sharedRemedies ?? (members.length > 0 ? [translate("ui.pdfDefaultRemedy", lang)] : []);
-    if (members.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyKutumba" ctaKey="print.goToKutumba" target="kutumba" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return (<><section className="ty-print-section" data-section="kutumba-mini-charts" aria-label={translate("print.familyMiniCharts", lang)}><h3 className="ty-print-section-title">{translate("print.familyMiniCharts", lang)}</h3><div className="ty-kutumba-grid">{members.slice(0, 8).map((m) => <div key={`${m.relation}-${m.name}`} className="ty-print-chart-box ty-print-avoid-break"><strong>{getRelationLabel(m.relation, lang)}: {m.name}</strong><span className="ty-numeric">{getAscendantGlyph(lang)} {m.ascLabel} · {m.keyGraha}{m.birthDateIso ? ` · ${formatDDMMYYYY(m.birthDateIso)}` : ""}</span></div>)}</div></section><DashaGanttRows rows={dashas} startYear={startYear} heading={translate("print.dashaGantt", lang)} /><div className="ty-print-page ty-print-page-break" data-section="kutumba-shared-remedies"><h3 className="ty-print-section-title">{translate("print.sharedRemedies", lang)}</h3>{remedies.map((note) => <div key={note} className="ty-print-remedy-card ty-print-avoid-break">{formatIsoDatesInText(note)}</div>)}</div></>);
-  }
   return <SingleKundaliBody doc={props.doc} dashaRows={props.dashaRows ?? []} startYear={startYear} ganttHeading={translate("print.dashaGantt", lang)} />;
 }
 function ScaledA4Frame(p: { readonly fit: boolean; readonly explicitScale?: number; readonly children: ReactNode }) {
@@ -122,7 +114,7 @@ function ScaledA4Frame(p: { readonly fit: boolean; readonly explicitScale?: numb
 export function PrintReportSheet(props: PrintReportSheetProps) {
   const lang = props.language; const profileId = props.primaryProfileId ?? loadActiveProfileId(props.storage);
   const customRemedy = props.customRemedyNote !== undefined ? props.customRemedyNote : loadPersistedCustomRemedy(props.storage, profileId);
-  const presetLbl = translate(props.preset === "single_kundali" ? "ui.pdfPresetClinic" : props.preset === "vivaha_milan" ? "ui.pdfPresetMatch" : props.preset === "kutumba_summary" ? "ui.pdfPresetKutumba" : "ui.pdfPresetMuhurta", lang);
+  const presetLbl = translate(props.preset === "single_kundali" ? "ui.pdfPresetClinic" : props.preset === "vivaha_milan" ? "ui.pdfPresetMatch" : "ui.pdfPresetMuhurta", lang);
   const safeAiConf = props.aiConfigured ?? false;
   syncActiveClinicSnapshot({ title: props.title, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: safeAiConf ? (props.aiSummary ?? null) : null, customRemedyNote: customRemedy || null });
   const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", aiSummary: resolveMilanAi(props, profileId), aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(props.chart ? { chart: props.chart } : {}) });

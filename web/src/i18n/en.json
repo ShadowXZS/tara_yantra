@@ -11,7 +11,7 @@
     "consultation": "Chart",
     "library": "Saved Charts",
     "settings": "Settings",
-    "print": "Print A4"
+    "print": "Export PDF"
   },
   "badges": {
     "drikGanita": "Drik Ganita • Swiss Ephemeris • {{ayanamsha}}",
@@ -23,6 +23,9 @@
   },
   "panchangam": {
     "title": "Panchangam",
+    "dailyHeading": "Daily Panchang",
+    "tarabalaHeading": "Personal Tarabala & Chandrabala (7-Day)",
+    "muhurtaHeading": "60-Day & Kutumba Muhurta Scan",
     "tithi": "Tithi",
     "vara": "Vara",
     "nakshatra": "Nakshatra",
@@ -33,7 +36,59 @@
     "gulikaKalam": "Gulika Kalam",
     "abhijitMuhurta": "Abhijit Muhurta",
     "sunrise": "Sunrise",
-    "sunset": "Sunset"
+    "sunset": "Sunset",
+    "date": "Date",
+    "tarabala": "Tarabala",
+    "chandrabala": "Chandrabala",
+    "ashtamaChandra": "Ashtama Chandra",
+    "rikta": "Rikta",
+    "riktaFiltered": "Rikta Filtered",
+    "riktaAllowed": "Rikta Allowed",
+    "riktaTooltip": "Chaturthi, Navami, and Chaturdashi (4/9/14) lunar days excluded by classical Muhurta rules.",
+    "vishti": "Vishti",
+    "vishtiTooltip": "Bhadra / Vishti Karana avoided for auspicious beginnings.",
+    "panchaka": "Panchaka",
+    "panchakaTooltip": "Five-nakshatra Moon stretch (Dhanishta half to Revati) requiring event-specific checks.",
+    "sankranti": "Sankranti",
+    "sankrantiTooltip": "Solar ingress into a new sidereal Rashi; transition hours are avoided for rituals.",
+    "abhijit": "Abhijit",
+    "benefic": "Benefic",
+    "exportSlip": "Select & Export Muhurta Slip",
+    "slotExported": "Muhurta Slip exported & saved to Vault preview.",
+    "daysScanned": "{{days}} days · {{ms}} ms"
+  },
+  "print": {
+    "clinicKundali": "Clinic Kundali",
+    "matchSheet": "Match Sheet",
+    "kutumba2Page": "Kutumba 2-Page",
+    "muhurtaSlip": "Muhurta Slip",
+    "hideLetterhead": "Hide Clinic Letterhead",
+    "showLetterhead": "Show Clinic Letterhead",
+    "familyMiniCharts": "Family Mini-Charts (Top)",
+    "dashaGantt": "10-year Dasha Gantt",
+    "sharedRemedies": "Shared Remedies (Page 2)",
+    "planetaryTable": "Planetary Table",
+    "housesBhavadhipati": "Houses 1–12 & Bhavadhipati",
+    "activeDasha": "Active Vimshottari Dasha",
+    "birthBalance": "Birth Balance",
+    "savBindus": "SAV Bindus",
+    "yogasDoshas": "Key Yogas / Doshas & Bhanga",
+    "numerologySummary": "Numerology Summary",
+    "plainNotes": "Plain-Language Notes",
+    "remedyGuardrail": "Remedy Guardrail",
+    "goToMilan": "Go to Marriage Match →",
+    "goToKutumba": "Go to Family Reading →",
+    "goToMuhurta": "Go to Panchang & Muhurta →",
+    "emptyMilan": "No compatibility match selected yet.",
+    "emptyKutumba": "No family members added to Kutumba yet.",
+    "emptyMuhurta": "No ranked Muhurta slot selected yet.",
+    "downloadPdf": "Download PDF",
+    "shareWhatsapp": "Share on WhatsApp",
+    "copyMagicLink": "Copy Magic Setup Link",
+    "pdfDownloaded": "PDF report downloaded.",
+    "linkCopied": "Magic setup link copied.",
+    "actionFailed": "Could not complete action automatically.",
+    "shareGroup": "Share and PDF export actions"
   },
   "chart": {
     "ascendantGlyph": "Asc",
@@ -87,14 +142,16 @@
       "Mother": "Mother",
       "Son": "Son",
       "Daughter": "Daughter",
-      "Wife": "Wife"
+      "Wife": "Wife",
+      "Sister": "Sister"
     },
     "relationCompact": {
       "Father": "F",
       "Mother": "M",
       "Son": "So",
       "Daughter": "Da",
-      "Wife": "W"
+      "Wife": "W",
+      "Sister": "Si"
     }
   },
   "timeTravel": {

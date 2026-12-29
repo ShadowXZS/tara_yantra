@@ -1,12 +1,25 @@
-/* Tara Yantra A4 White-Label Print Stylesheet (reuses tokens.css; zero raw hex) */
+/* Tara Yantra A4 White-Label Light Print Stylesheet (reuses tokens.css; zero raw hex) */
 @page { size: A4 portrait; margin: 12mm 14mm; }
 
 .ty-print-sheet {
+  color-scheme: light;
+  --color-surface-base: var(--palette-light-base);
+  --color-surface-muted: var(--palette-light-muted);
+  --color-surface-elevated: var(--palette-light-elevated);
+  --color-text-primary: var(--palette-light-ink);
+  --color-text-muted: var(--palette-light-ink-muted);
+  --color-text-accent: var(--color-brand-primary);
+  --color-border-subtle: var(--palette-light-border-subtle);
+  --color-border-standard: var(--palette-light-border-standard);
+  --color-border-accent: var(--color-brand-primary);
+  --color-success-text: var(--color-success-light-text);
+  --color-warning-text: var(--color-warning-light-text);
+  --color-error-text: var(--color-error);
   --ty-print-font-en: 'Inter', var(--font-sans);
   --ty-print-font-kn: 'Noto Sans Kannada', var(--font-kn);
   --ty-print-font-hi: 'Noto Sans Devanagari', var(--font-hi);
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
   max-width: 210mm;
   margin-inline: auto;
@@ -32,7 +45,7 @@
   letter-spacing: 0;
 }
 
-.ty-print-page { display: grid; gap: var(--space-4); }
+.ty-print-page { display: grid; gap: var(--space-3); }
 .ty-print-page-break { border-top: 1px dashed var(--palette-light-border-standard); padding-top: var(--space-4); }
 
 .ty-print-letterhead {
@@ -49,10 +62,10 @@
 
 .ty-print-brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .ty-print-logo { width: var(--size-logo-print); height: var(--size-logo-print); object-fit: contain; flex-shrink: 0; }
-.ty-print-clinic { margin: 0; font-size: var(--text-h2); font-weight: 700; overflow-wrap: anywhere; }
+.ty-print-clinic { margin: 0; font-size: var(--text-h2); font-weight: 700; color: var(--palette-light-ink); overflow-wrap: anywhere; }
 .ty-print-meta { margin: 0; font-size: var(--text-caption); color: var(--palette-light-ink-muted); overflow-wrap: anywhere; }
 .ty-print-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.ty-print-title { margin: 0; font-size: var(--text-h1); font-weight: 700; }
+.ty-print-title { margin: 0; font-size: var(--text-h1); font-weight: 700; color: var(--palette-light-ink); }
 .ty-print-badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 .ty-print-badge {
@@ -73,11 +86,38 @@
   margin: 0;
   font-size: var(--text-h3);
   font-weight: 600;
+  color: var(--palette-light-ink);
   border-bottom: 1px solid var(--palette-light-border-subtle);
   padding-bottom: var(--space-1);
 }
 
-.ty-kutumba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.ty-print-grid2, .ty-kutumba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.ty-print-sav { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: var(--space-1); }
+
+.ty-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-caption);
+  color: var(--palette-light-ink);
+}
+.ty-print-table th, .ty-print-table td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--palette-light-border-subtle);
+  text-align: start;
+}
+.ty-print-table th { background: var(--palette-light-muted); font-weight: 600; }
+
+.ty-print-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--palette-light-border-standard);
+  border-radius: var(--radius-sm);
+  background: var(--palette-light-base);
+}
 
 .ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
 .ty-print-slot-row, .ty-print-match-row, .ty-print-qr {
@@ -92,6 +132,7 @@
   border: 1px solid var(--palette-light-border-standard);
   border-radius: var(--radius-sm);
   background: var(--palette-light-base);
+  color: var(--palette-light-ink);
 }
 
 .ty-print-dasha-row {
@@ -124,6 +165,7 @@
   border: 1px solid var(--palette-light-border-standard);
   border-radius: var(--radius-sm);
   background: var(--palette-light-elevated);
+  color: var(--palette-light-ink);
   font-size: var(--text-body-sm);
 }
 
@@ -176,7 +218,6 @@
 .ty-print-toggle[aria-pressed="true"] { border-color: var(--color-border-accent); font-weight: 600; }
 .ty-print-toggle:focus-visible, .ty-share-btn:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-accent); outline-offset: var(--focus-ring-offset); }
 .ty-print-toggle:disabled, .ty-share-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
 .ty-share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ty-share-status { margin: 0; font-size: var(--text-caption); color: var(--color-text-muted); }
 
@@ -186,29 +227,21 @@
     transition: none !important;
     box-shadow: none !important;
   }
-
   .no-print { display: none !important; }
-
   .ty-print-sheet {
     max-width: none;
     margin: 0;
     padding: 0;
     border: none;
     border-radius: 0;
+    background: var(--palette-light-elevated);
+    color: var(--palette-light-ink);
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-
-  .ty-print-page-break {
-    border-top: none;
-    padding-top: 0;
-    break-before: page;
-    page-break-before: always;
-  }
-
-  .ty-print-avoid-break, .ty-print-chart-box, .ty-print-dasha-row,
-  .ty-print-remedy-card, .ty-print-slot-row, .ty-print-match-row,
-  .ty-print-letterhead, .ty-print-qr {
+  .ty-print-page-break { border-top: none; padding-top: 0; break-before: page; page-break-before: always; }
+  .ty-print-avoid-break, .ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
+  .ty-print-slot-row, .ty-print-match-row, .ty-print-letterhead, .ty-print-qr {
     break-inside: avoid;
     page-break-inside: avoid;
   }

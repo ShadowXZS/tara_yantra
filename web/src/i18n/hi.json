@@ -11,7 +11,7 @@
     "consultation": "कुंडली",
     "library": "सहेजी गई कुंडलियां",
     "settings": "सेटिंग्स",
-    "print": "A4 प्रिंट"
+    "print": "PDF निर्यात"
   },
   "badges": {
     "drikGanita": "दृक गणित • स्विस एफेमेरिस • {{ayanamsha}}",
@@ -23,6 +23,9 @@
   },
   "panchangam": {
     "title": "पंचांग",
+    "dailyHeading": "दैनिक पंचांग",
+    "tarabalaHeading": "व्यक्तिगत ताराबल एवं चंद्रबल (7 दिन)",
+    "muhurtaHeading": "60-दिवसीय कुटुंब मुहूर्त खोज",
     "tithi": "तिथि",
     "vara": "वार",
     "nakshatra": "नक्षत्र",
@@ -33,7 +36,59 @@
     "gulikaKalam": "गुलिक काल",
     "abhijitMuhurta": "अभिजित मुहूर्त",
     "sunrise": "सूर्योदय",
-    "sunset": "सूर्यास्त"
+    "sunset": "सूर्यास्त",
+    "date": "तिथि दिनांक",
+    "tarabala": "ताराबल",
+    "chandrabala": "चंद्रबल",
+    "ashtamaChandra": "अष्टम चंद्र",
+    "rikta": "रिक्ता",
+    "riktaFiltered": "रिक्ता तिथि वर्जित",
+    "riktaAllowed": "रिक्ता तिथि अनुमत",
+    "riktaTooltip": "चतुर्थी, नवमी और चतुर्दशी (4/9/14) तिथियां शास्त्रीय मुहूर्त नियमों के अनुसार हटाई जाती हैं।",
+    "vishti": "विष्टि",
+    "vishtiTooltip": "शुभ कार्यों के आरंभ में भद्रा या विष्टि करण को त्याज्य माना जाता है।",
+    "panchaka": "पंचक",
+    "panchakaTooltip": "धनिष्ठा मध्य से रेवती अंत तक के पांच नक्षत्रों में कार्य-विशेष का विचार आवश्यक है।",
+    "sankranti": "संक्रांति",
+    "sankrantiTooltip": "सूर्य का नई राशि में प्रवेश पुण्यकाल है; संक्रमण के घंटे शुभ कार्यों हेतु वर्जित रहते हैं।",
+    "abhijit": "अभिजित",
+    "benefic": "शुभ",
+    "exportSlip": "मुहूर्त पर्ची चुनें व निर्यात करें",
+    "slotExported": "मुहूर्त पर्ची निर्यात कर वॉल्ट में सहेजी गई।",
+    "daysScanned": "{{days}} दिन · {{ms}} मि.से."
+  },
+  "print": {
+    "clinicKundali": "क्लिनिक कुंडली",
+    "matchSheet": "विवाह मिलान पत्र",
+    "kutumba2Page": "कुटुंब 2-पृष्ठ सारांश",
+    "muhurtaSlip": "मुहूर्त पर्ची",
+    "hideLetterhead": "क्लिनिक लेटरहेड छुपाएं",
+    "showLetterhead": "क्लिनिक लेटरहेड दिखाएं",
+    "familyMiniCharts": "परिवार लघु-कुंडलियां (शीर्ष)",
+    "dashaGantt": "10-वर्षीय दशा गैंट",
+    "sharedRemedies": "साझा उपाय (पृष्ठ 2)",
+    "planetaryTable": "ग्रह स्थिति तालिका",
+    "housesBhavadhipati": "भाव 1–12 एवं भावाधिपति",
+    "activeDasha": "सक्रिय विंशोत्तरी दशा",
+    "birthBalance": "जन्म दशा शेष",
+    "savBindus": "सर्वाष्टकवर्ग बिंदु",
+    "yogasDoshas": "प्रमुख योग / दोष एवं भंग",
+    "numerologySummary": "अंक ज्योतिष सारांश",
+    "plainNotes": "सरल निष्कर्ष",
+    "remedyGuardrail": "उपाय सुरक्षा निर्देश",
+    "goToMilan": "विवाह मिलान पर जाएं →",
+    "goToKutumba": "परिवार अध्ययन पर जाएं →",
+    "goToMuhurta": "पंचांग एवं मुहूर्त पर जाएं →",
+    "emptyMilan": "अभी कोई विवाह मिलान चयनित नहीं है।",
+    "emptyKutumba": "कुटुंब में अभी कोई सदस्य नहीं जोड़ा गया है।",
+    "emptyMuhurta": "अभी कोई मुहूर्त समय चयनित नहीं है।",
+    "downloadPdf": "PDF डाउनलोड करें",
+    "shareWhatsapp": "WhatsApp पर साझा करें",
+    "copyMagicLink": "मैजिक सेटअप लिंक कॉपी करें",
+    "pdfDownloaded": "PDF रिपोर्ट डाउनलोड हो गई।",
+    "linkCopied": "मैजिक सेटअप लिंक कॉपी हो गया।",
+    "actionFailed": "क्रिया स्वतः पूर्ण नहीं हो सकी।",
+    "shareGroup": "साझा और PDF विकल्प"
   },
   "chart": {
     "ascendantGlyph": "ल",
@@ -69,11 +124,11 @@
       "Ketu": "के"
     },
     "compactSamples": {
-      "fatherJupiter": "F:Ju",
-      "motherSun": "M:Su",
-      "wifeVenus": "W:Ve",
-      "sonMars": "So:Ma",
-      "daughterMoon": "Da:Mo"
+      "fatherJupiter": "पि:गु",
+      "motherSun": "मा:सू",
+      "wifeVenus": "प:शु",
+      "sonMars": "पु:मं",
+      "daughterMoon": "पुत्री:चं"
     }
   },
   "family": {
@@ -87,14 +142,16 @@
       "Mother": "माता",
       "Son": "पुत्र",
       "Daughter": "पुत्री",
-      "Wife": "पत्नी"
+      "Wife": "पत्नी",
+      "Sister": "बहन"
     },
     "relationCompact": {
       "Father": "पि",
       "Mother": "मा",
       "Son": "पु",
       "Daughter": "पुत्री",
-      "Wife": "प"
+      "Wife": "प",
+      "Sister": "ब"
     }
   },
   "timeTravel": {

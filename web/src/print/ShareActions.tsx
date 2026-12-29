@@ -18,12 +18,6 @@ export interface ShareActionsProps {
 type ActionStatus = "idle" | "copied" | "pdf_done" | "failed";
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 
-const LABELS: Record<Language, { readonly wa: string; readonly copy: string; readonly pdf: string; readonly copied: string; readonly pdfDone: string; readonly failed: string; readonly group: string }> = {
-  en: { wa: "Share on WhatsApp", copy: "Copy Magic Setup Link", pdf: "Download PDF", copied: "Magic setup link copied.", pdfDone: "PDF report downloaded.", failed: "Could not complete action automatically.", group: "Share and PDF export actions" },
-  kn: { wa: "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ", copy: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಿ", pdf: "PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ", copied: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ.", pdfDone: "PDF ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.", failed: "ಕ್ರಿಯೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", group: "ಹಂಚಿಕೆ ಮತ್ತು PDF ಆಯ್ಕೆಗಳು" },
-  hi: { wa: "WhatsApp पर साझा करें", copy: "मैजिक सेटअप लिंक कॉपी करें", pdf: "PDF डाउनलोड करें", copied: "मैजिक सेटअप लिंक कॉपी हो गया।", pdfDone: "PDF रिपोर्ट डाउनलोड हो गई।", failed: "क्रिया स्वतः पूर्ण नहीं हो सकी।", group: "साझा और PDF विकल्प" },
-};
-
 const sanitizeLine = (value: string, maxLen = 200): string =>
   value.replace(CONTROL_CHAR_RE, "").trim().slice(0, maxLen);
 
@@ -62,9 +56,9 @@ async function writeClipboard(url: string, handler?: (url: string) => void | Pro
 
 export function ShareActions(props: ShareActionsProps) {
   const [status, setStatus] = useState<ActionStatus>("idle");
-  const copy = LABELS[props.language];
+  const lang = props.language;
   const layout = props.chartLayout ?? "south";
-  const magicUrl = buildShareMagicLink(props.baseUrl, toMagicParams(props.letterhead, props.language));
+  const magicUrl = buildShareMagicLink(props.baseUrl, toMagicParams(props.letterhead, lang));
   const waUrl = buildWhatsAppShareUrl({
     ...(props.recipientPhone ? { phone: props.recipientPhone } : {}),
     title: props.title, presetLabel: props.presetLabel, summary: props.summary, shareUrl: magicUrl,
@@ -75,20 +69,29 @@ export function ShareActions(props: ShareActionsProps) {
   const handleDownloadPdf = (): void => {
     if (props.onDownloadPdf) { props.onDownloadPdf(); setStatus("pdf_done"); return; }
     const ok = downloadReportPdf({
-      title: props.title, subtitle: props.presetLabel, language: props.language,
+      title: props.title, subtitle: props.presetLabel, language: lang,
       clinicLine: props.letterhead.clinicName || "Tara Yantra",
       lines: chartToPdfLines(props.chart, props.summary),
-      ...(props.chart ? { chart: props.chart, chartLayout: layout, chartSvg: buildChartSvgMarkup(props.chart, props.language, layout) } : {}),
+      ...(props.chart ? { chart: props.chart, chartLayout: layout, chartSvg: buildChartSvgMarkup(props.chart, lang, layout) } : {}),
     });
     setStatus(ok ? "pdf_done" : "failed");
   };
-  const statusMsg = status === "copied" ? copy.copied : status === "pdf_done" ? copy.pdfDone : copy.failed;
+  const statusMsg = status === "copied"
+    ? translate("print.linkCopied", lang)
+    : status === "pdf_done"
+      ? translate("print.pdfDownloaded", lang)
+      : translate("print.actionFailed", lang);
   return (
-    <div className="ty-share-bar no-print" role="group" aria-label={copy.group} lang={props.language}>
-      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={handleDownloadPdf}>{copy.pdf}</button>
-      <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">{copy.wa}</a>
-      <button type="button" className="ty-touch-target ty-share-btn" onClick={() => { void handleCopy(); }}>{copy.copy}</button>
-      {props.onPrint ? <button type="button" className="ty-touch-target ty-share-btn" onClick={props.onPrint}>{translate("nav.print", props.language)}</button> : null}
+    <div className="ty-share-bar no-print" role="group" aria-label={translate("print.shareGroup", lang)} lang={lang}>
+      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={handleDownloadPdf}>
+        {translate("print.downloadPdf", lang)}
+      </button>
+      <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">
+        {translate("print.shareWhatsapp", lang)}
+      </a>
+      <button type="button" className="ty-touch-target ty-share-btn" onClick={() => { void handleCopy(); }}>
+        {translate("print.copyMagicLink", lang)}
+      </button>
       {status !== "idle" ? <p className="ty-share-status" role="status" aria-live="polite">{statusMsg}</p> : null}
     </div>
   );

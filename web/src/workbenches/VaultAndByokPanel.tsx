@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from "react";
+import { hydrateJyotishPrompt, type JyotishClientJsonInput } from "../prompts/masterJyotishPrompt";
+import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
 import { maskApiKey } from "../storage/localPrefs";
 import { findDuplicateClients, type DuplicateMatch, type VaultClientRecord } from "../storage/vaultDb";
-import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
 import type { ByokRequestState } from "../types/state";
 
 export type ByokProvider = "Gemini" | "OpenAI";
@@ -11,6 +12,7 @@ export interface VaultAndByokPanelProps {
   readonly candidateClient?: VaultClientRecord | null; readonly snapshots?: readonly SnapshotItem[];
   readonly fsSupport?: FileSystemSupport; readonly offlineSummary: string;
   readonly byokProvider: ByokProvider; readonly byokMaskedKey: string; readonly byokState: ByokRequestState;
+  readonly clientJson?: JyotishClientJsonInput | null; readonly activeDate?: string;
   readonly onSearchChange: (q: string) => void; readonly onSaveClient: () => void;
   readonly onResolveDuplicate: (mode: "update_existing" | "save_as_new", targetClientId?: string) => void;
   readonly onSaveSnapshot: () => void; readonly onRestoreSnapshot: (snapshotId: string) => void;
@@ -38,14 +40,13 @@ const VP_CSS = `
 .ty-vp-btn{display:inline-flex;align-items:center;justify-content:center;padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}
 .ty-vp-btn:hover{border-color:var(--color-border-accent)}
 .ty-vp-input{padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);min-width:200px;flex:1 1 200px}
+.ty-vp-pre{margin:0;padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-base);font-size:var(--text-caption);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
 .ty-vp-list{margin:0;padding-inline-start:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}
 .ty-vp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}
 .ty-vp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 `;
 
-function formatClientCount(count: number): string {
-  return count === 1 ? "1 client in local vault." : `${count} clients in local vault.`;
-}
+const formatClientCount = (count: number): string => (count === 1 ? "1 client in local vault." : `${count} clients in local vault.`);
 
 function DuplicatePrompt(props: { readonly matches: readonly DuplicateMatch[]; readonly onResolve: VaultAndByokPanelProps["onResolveDuplicate"] }) {
   const first = props.matches[0];
@@ -95,19 +96,35 @@ function VaultSection(props: VaultAndByokPanelProps) {
   );
 }
 
+function buildPromptPayload(props: VaultAndByokPanelProps): string {
+  const source: JyotishClientJsonInput = props.clientJson ?? { client: props.candidateClient ?? props.clients[0] ?? null };
+  return hydrateJyotishPrompt(source, props.activeDate);
+}
+
 function ByokSection(props: VaultAndByokPanelProps) {
   const [draftKey, setDraftKey] = useState("");
   const [provider, setProvider] = useState<ByokProvider>(props.byokProvider);
+  const [promptCopied, setPromptCopied] = useState(false);
   const masked = maskApiKey(props.byokMaskedKey);
+  const hydratedPrompt = buildPromptPayload(props);
   const onProvider = (e: ChangeEvent<HTMLSelectElement>): void => setProvider(e.target.value === "OpenAI" ? "OpenAI" : "Gemini");
+  const handleCopyPrompt = (): void => {
+    props.onCopyPrompt();
+    void navigator?.clipboard?.writeText(hydratedPrompt);
+    setPromptCopied(true);
+  };
   return (
     <section className="ty-vp-card" aria-label="Interpretation and Optional AI Key">
       <h2 className="ty-vp-title">Interpretation &amp; Optional AI Key</h2>
       {props.offlineSummary ? <p className="ty-vp-pill ty-vp-ok">Local Rule Summary: {props.offlineSummary}</p> : null}
       <div className="ty-vp-row">
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onCopyPrompt}>Copy JSON + Prompt</button>
-        <span className="ty-vp-muted">Excludes API keys and backups.</span>
+        <button type="button" className="ty-touch-target ty-vp-btn" onClick={handleCopyPrompt}>Copy JSON + Prompt</button>
+        <span className="ty-vp-muted">{promptCopied ? "Master prompt hydrated & copied." : "Excludes API keys and backups."}</span>
       </div>
+      <details>
+        <summary className="ty-vp-muted" style={{ cursor: "pointer" }}>Master Analytical Jyotish &amp; Numerology Engine</summary>
+        <pre className="ty-vp-pre">{hydratedPrompt}</pre>
+      </details>
       <ol className="ty-vp-list" aria-label="Google AI Studio setup guide">{AI_STUDIO_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       <p className="ty-vp-pill ty-vp-warn">Set a monthly billing cap in your provider console before using an API key.</p>
       <div className="ty-vp-row">

@@ -11,7 +11,7 @@
     "consultation": "ಜಾತಕ",
     "library": "ಉಳಿಸಿದ ಜಾತಕಗಳು",
     "settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
-    "print": "A4 ಮುದ್ರಣ"
+    "print": "PDF ರಫ್ತು"
   },
   "badges": {
     "drikGanita": "ಗಣಿತ ಪದ್ಧತಿ: ದೃಕ್ ಗಣಿತ • ಸ್ವಿಸ್ ಎಫೆಮೆರಿಸ್ • {{ayanamsha}}",
@@ -23,6 +23,9 @@
   },
   "panchangam": {
     "title": "ಪಂಚಾಂಗ",
+    "dailyHeading": "ದೈನಂದಿನ ಪಂಚಾಂಗ",
+    "tarabalaHeading": "ವೈಯಕ್ತಿಕ ತಾರಾಬಲ ಮತ್ತು ಚಂದ್ರಬಲ (7 ದಿನ)",
+    "muhurtaHeading": "60 ದಿನಗಳ ಕುಟುಂಬ ಮುಹೂರ್ತ ಶೋಧನೆ",
     "tithi": "ತಿಥಿ",
     "vara": "ವಾರ",
     "nakshatra": "ನಕ್ಷತ್ರ",
@@ -33,7 +36,59 @@
     "gulikaKalam": "ಗುಳಿಕ ಕಾಲ",
     "abhijitMuhurta": "ಅಭಿಜಿತ್ ಮುಹೂರ್ತ",
     "sunrise": "ಸೂರ್ಯೋದಯ",
-    "sunset": "ಸೂರ್ಯಾಸ್ತ"
+    "sunset": "ಸೂರ್ಯಾಸ್ತ",
+    "date": "ದಿನಾಂಕ",
+    "tarabala": "ತಾರಾಬಲ",
+    "chandrabala": "ಚಂದ್ರಬಲ",
+    "ashtamaChandra": "ಅಷ್ಟಮ ಚಂದ್ರ",
+    "rikta": "ರಿಕ್ತಾ",
+    "riktaFiltered": "ರಿಕ್ತಾ ತಿಥಿ ಹೊರತುಪಡಿಸಲಾಗಿದೆ",
+    "riktaAllowed": "ರಿಕ್ತಾ ತಿಥಿ ಅನುಮತಿಸಲಾಗಿದೆ",
+    "riktaTooltip": "ಚತುರ್ಥಿ, ನವಮಿ ಮತ್ತು ಚತುರ್ದಶಿ (4/9/14) ತಿಥಿಗಳನ್ನು ಶಾಸ್ತ್ರೀಯ ಮುಹೂರ್ತ ನಿಯಮದಂತೆ ಹೊರತುಪಡಿಸಲಾಗಿದೆ.",
+    "vishti": "ವಿಷ್ಟಿ",
+    "vishtiTooltip": "ಶುಭ ಕಾರ್ಯಗಳ ಆರಂಭಕ್ಕೆ ಭದ್ರಾ ಅಥವಾ ವಿಷ್ಟಿ ಕರಣವನ್ನು ತ್ಯಜಿಸಲಾಗುತ್ತದೆ.",
+    "panchaka": "ಪಂಚಕ",
+    "panchakaTooltip": "ಧನಿಷ್ಠಾ ಮಧ್ಯದಿಂದ ರೇವತಿ ಅಂತ್ಯದವರೆಗಿನ ಐದು ನಕ್ಷತ್ರಗಳ ಚಂದ್ರ ಸಂಚಾರವನ್ನು ವಿಶೇಷವಾಗಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.",
+    "sankranti": "ಸಂಕ್ರಾಂತಿ",
+    "sankrantiTooltip": "ಸೂರ್ಯನು ಹೊಸ ರಾಶಿಗೆ ಪ್ರವೇಶಿಸುವ ಪುಣ್ಯಕಾಲ; ಸಂಕ್ರಮಣ ಸಮಯವನ್ನು ಶುಭ ಕಾರ್ಯಗಳಿಗೆ ತಪ್ಪಿಸಲಾಗುತ್ತದೆ.",
+    "abhijit": "ಅಭಿಜಿತ್",
+    "benefic": "ಶುಭ",
+    "exportSlip": "ಮುಹೂರ್ತ ಚೀಟಿ ಆಯ್ಕೆ & ರಫ್ತು",
+    "slotExported": "ಮುಹೂರ್ತ ಚೀಟಿಯನ್ನು ರಫ್ತು ಮಾಡಿ ವಾಲ್ಟ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ.",
+    "daysScanned": "{{days}} ದಿನಗಳು · {{ms}} ಮಿ.ಸೆ."
+  },
+  "print": {
+    "clinicKundali": "ಕ್ಲಿನಿಕ್ ಕುಂಡಲಿ",
+    "matchSheet": "ವಿವಾಹ ಹೊಂದಾಣಿಕೆ ಪತ್ರ",
+    "kutumba2Page": "ಕುಟುಂಬ 2-ಪುಟ ಸಾರಾಂಶ",
+    "muhurtaSlip": "ಮುಹೂರ್ತ ಚೀಟಿ",
+    "hideLetterhead": "ಕ್ಲಿನಿಕ್ ಶೀರ್ಷಿಕೆ ಮರೆಮಾಡಿ",
+    "showLetterhead": "ಕ್ಲಿನಿಕ್ ಶೀರ್ಷಿಕೆ ತೋರಿಸಿ",
+    "familyMiniCharts": "ಕುಟುಂಬದ ಕಿರು-ಜಾತಕಗಳು (ಮೇಲ್ಭಾಗ)",
+    "dashaGantt": "10 ವರ್ಷಗಳ ದಶಾ ಗ್ಯಾಂಟ್",
+    "sharedRemedies": "ಹಂಚಿದ ಪರಿಹಾರಗಳು (ಪುಟ 2)",
+    "planetaryTable": "ಗ್ರಹ ಸ್ಥಿತಿ ಪಟ್ಟಿ",
+    "housesBhavadhipati": "ಭಾವಗಳು 1–12 ಮತ್ತು ಭಾವಾಧಿಪತಿ",
+    "activeDasha": "ಸಕ್ರಿಯ ವಿಂಶೋತ್ತರಿ ದಶಾ",
+    "birthBalance": "ಜನನ ದಶಾ ಶೇಷ",
+    "savBindus": "ಸರ್ವಾಷ್ಟಕವರ್ಗ ಬಿಂದುಗಳು",
+    "yogasDoshas": "ಪ್ರಮುಖ ಯೋಗ / ದೋಷ ಮತ್ತು ಭಂಗ",
+    "numerologySummary": "ಸಂಖ್ಯಾಶಾಸ್ತ್ರ ಸಾರಾಂಶ",
+    "plainNotes": "ಸರಳ ವಿವರಣೆ",
+    "remedyGuardrail": "ಪರಿಹಾರ ಸುರಕ್ಷತಾ ಮಾರ್ಗಸೂಚಿ",
+    "goToMilan": "ವಿವಾಹ ಹೊಂದಾಣಿಕೆಗೆ ಹೋಗಿ →",
+    "goToKutumba": "ಕುಟುಂಬ ವಿಭಾಗಕ್ಕೆ ಹೋಗಿ →",
+    "goToMuhurta": "ಪಂಚಾಂಗ ಮತ್ತು ಮುಹೂರ್ತಕ್ಕೆ ಹೋಗಿ →",
+    "emptyMilan": "ಇನ್ನೂ ಯಾವುದೇ ವಿವಾಹ ಹೊಂದಾಣಿಕೆ ಆಯ್ಕೆಯಾಗಿಲ್ಲ.",
+    "emptyKutumba": "ಕುಟುಂಬದಲ್ಲಿ ಇನ್ನೂ ಸದಸ್ಯರನ್ನು ಸೇರಿಸಲಾಗಿಲ್ಲ.",
+    "emptyMuhurta": "ಇನ್ನೂ ಯಾವುದೇ ಮುಹೂರ್ತ ಸಮಯವನ್ನು ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ.",
+    "downloadPdf": "PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+    "shareWhatsapp": "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ",
+    "copyMagicLink": "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಿ",
+    "pdfDownloaded": "PDF ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.",
+    "linkCopied": "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ.",
+    "actionFailed": "ಕ್ರಿಯೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "shareGroup": "ಹಂಚಿಕೆ ಮತ್ತು PDF ಆಯ್ಕೆಗಳು"
   },
   "chart": {
     "ascendantGlyph": "ಲ",
@@ -69,11 +124,11 @@
       "Ketu": "ಕೇ"
     },
     "compactSamples": {
-      "fatherJupiter": "F:Ju",
-      "motherSun": "M:Su",
-      "wifeVenus": "W:Ve",
-      "sonMars": "So:Ma",
-      "daughterMoon": "Da:Mo"
+      "fatherJupiter": "ತಂ:ಗು",
+      "motherSun": "ತಾ:ರ",
+      "wifeVenus": "ಪ:ಶು",
+      "sonMars": "ಮ:ಕು",
+      "daughterMoon": "ಮಗಳ:ಚಂ"
     }
   },
   "family": {
@@ -87,14 +142,16 @@
       "Mother": "ತಾಯಿ",
       "Son": "ಮಗ",
       "Daughter": "ಮಗಳು",
-      "Wife": "ಪತ್ನಿ"
+      "Wife": "ಪತ್ನಿ",
+      "Sister": "ಸಹೋದರಿ"
     },
     "relationCompact": {
       "Father": "ತಂ",
       "Mother": "ತಾ",
       "Son": "ಮ",
       "Daughter": "ಮಗಳ",
-      "Wife": "ಪ"
+      "Wife": "ಪ",
+      "Sister": "ಸ"
     }
   },
   "timeTravel": {

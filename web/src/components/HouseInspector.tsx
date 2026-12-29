@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
+import { useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { translate } from "../i18n/i18n";
 import type { InspectorTab, SheetDetent } from "../state/consultationStore";
 import { clampDateIso, isValidIsoDate } from "../state/timeTravel";
@@ -26,7 +26,6 @@ export interface HouseInspectorProps {
   readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string;
   readonly aiState?: InspectorAiProps["state"]; readonly aiCachedEntry?: InspectorAiProps["cachedEntry"];
   readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
-  readonly onToggleAiSummary?: (open: boolean) => void;
 }
 
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
@@ -46,8 +45,6 @@ const HOUSE_CSS = `
 .ty-insp-body{padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}
 .ty-insp-card{border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;gap:var(--space-1)}
 .ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
-.ty-insp-pill{border:1px solid var(--color-border-accent);border-radius:var(--radius-xl);background:var(--color-surface-elevated);color:var(--color-text-accent);font-size:var(--text-label);font-weight:600;padding:0 var(--space-3);cursor:pointer}
-.ty-insp-pill[aria-expanded="true"]{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}
 .ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}
 .ty-insp-list{margin:0;padding-left:var(--space-4);display:grid;gap:var(--space-1)}
 @media (min-width:768px){.ty-insp{width:var(--size-inspector-rail);min-width:var(--size-inspector-rail);position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}}
@@ -111,11 +108,9 @@ function buildTabProps(props: HouseInspectorProps, house: number, cursorIso: str
 
 export function HouseInspector(props: HouseInspectorProps) {
   const touchY = useRef<number | null>(null);
-  const [aiOpen, setAiOpen] = useState(false);
   const house = Math.min(12, Math.max(1, props.selectedHouseNumber));
   const cursorIso = resolveCursor(props.chart, props.cursorDateIso);
   const isMobFull = props.viewportMode === "mobile" && props.sheetDetent === "full";
-  const toggleAi = (): void => { const next = !aiOpen; setAiOpen(next); props.onToggleAiSummary?.(next); if (next && props.activeTab !== "summary") props.onTabChange("summary"); };
   const onEsc = (e: KeyboardEvent<HTMLElement>): void => { if (e.key === "Escape" && props.sheetDetent !== "peek") props.onDetentChange("peek"); };
   const onTouchEnd = (e: TouchEvent<HTMLElement>): void => {
     const s = touchY.current; touchY.current = null; const end = e.changedTouches[0]?.clientY ?? null;
@@ -125,7 +120,6 @@ export function HouseInspector(props: HouseInspectorProps) {
     <>
       <div className="ty-insp-head">
         <h2 className="ty-insp-title ty-numeric">{translate("chart.houseLabel", props.language, { house })}</h2>
-        <button type="button" data-pill="house-ai-summary" className="ty-touch-target ty-insp-pill no-print" aria-expanded={aiOpen} aria-label={translate(aiOpen ? "chartView.aiSummaryHideAria" : "chartView.aiSummaryShowAria", props.language)} onClick={toggleAi}>{translate("chartView.aiSummaryPill", props.language)}</button>
       </div>
       <HouseControls house={house} lang={props.language} onSelectHouse={props.onSelectHouse} />
       <InspectorTabs activeTab={props.activeTab} lang={props.language} onTabChange={props.onTabChange} />
@@ -139,8 +133,8 @@ export function HouseInspector(props: HouseInspectorProps) {
   return (
     <><style>{HOUSE_CSS}</style>
       {props.viewportMode === "mobile"
-        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} data-ai-inline={aiOpen ? "visible" : "hidden"} role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
-        : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} data-ai-inline={aiOpen ? "visible" : "hidden"} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
+        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
+        : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );
 }

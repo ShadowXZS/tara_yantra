@@ -141,7 +141,7 @@ describe("Phase 3: Dedicated AI Summary pill & uncluttered HouseInspector", () =
     expect(openHtml).toContain("Update AI Summary");
   });
 
-  it("keeps HouseInspector tabs and house buttons uncluttered with hidden inline AI card and a header AI Summary pill", () => {
+  it("keeps HouseInspector tabs and house buttons uncluttered with hidden inline AI card and no duplicate header AI Summary pill", () => {
     const inspHtml = renderToStaticMarkup(
       createElement(HouseInspector, {
         chart: LIVE_CHART,
@@ -158,7 +158,7 @@ describe("Phase 3: Dedicated AI Summary pill & uncluttered HouseInspector", () =
       }),
     );
     expect(inspHtml).toContain('data-ai-inline="hidden"');
-    expect(inspHtml).toContain('data-pill="house-ai-summary"');
+    expect(inspHtml).not.toContain('data-pill="house-ai-summary"');
     expect(inspHtml).toContain("display:none");
     expect(inspHtml).toContain("Summary");
     expect(inspHtml).toContain("Planets");

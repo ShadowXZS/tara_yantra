@@ -16,7 +16,7 @@ export interface HouseInspectorProps {
   readonly activeTab: InspectorTab; readonly sheetDetent: SheetDetent; readonly onSelectHouse: (houseNumber: number) => void;
   readonly onSelectGraha: (graha: GrahaId | null) => void; readonly onTabChange: (tab: InspectorTab) => void; readonly onDetentChange: (detent: SheetDetent) => void;
   readonly savBindus?: Readonly<Partial<Record<number, number>>>; readonly drishtiNotes?: readonly string[]; readonly transitFlags?: readonly TransitCueFlag[];
-  readonly activeDashaLabel?: string; readonly cursorDateIso?: string; readonly familyMarkers?: readonly FamilyChartMarker[]; readonly viewportMode?: "desktop" | "mobile";
+  readonly activeDashaLabel?: string; readonly cursorDateIso?: string; readonly familyMarkers?: readonly FamilyChartMarker[]; readonly viewportMode?: "desktop" | "tablet-portrait" | "mobile";
   readonly activeDashaSystem?: MultiDashaSystemId; readonly onDashaSystemChange?: (next: MultiDashaSystemId) => void;
   readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string; readonly aiState?: InspectorAiProps["state"];
   readonly aiCachedEntry?: InspectorAiProps["cachedEntry"]; readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
@@ -24,18 +24,22 @@ export interface HouseInspectorProps {
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
 const TAB_HINT: Record<InspectorTab, ShastricTermKey> = { summary: "lagna", planets: "nakshatra", dasha: "mahadashaAntardasha", transits: "gochara" };
 const HOUSE_CSS = `
-.ty-insp{box-sizing:border-box;max-width:100%;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:hidden}
+.ty-insp{box-sizing:border-box;width:100%;max-width:100%;min-width:0;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:hidden}
 .shrink-0{flex-shrink:0}.flex-1{flex:1 1 0%}.min-h-0{min-height:0}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.ty-insp-head,.ty-insp-nav{flex-shrink:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle)}
-.ty-insp-head{justify-content:space-between}.ty-insp-head-mob{cursor:pointer}.ty-insp-title{margin:0;font-size:var(--text-h2);font-weight:600}
-.ty-insp-sub{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-snug)}
-.ty-insp-btn,.ty-insp-sel,.ty-insp-tab{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);padding:0 var(--space-2);cursor:pointer}.ty-insp-btn:hover,.ty-insp-sel:hover,.ty-insp-tab:hover{border-color:var(--color-border-accent)}
-.ty-insp-sel{flex:1;min-width:0}.ty-insp-tab{flex:1;min-width:68px;flex-shrink:0}.ty-insp-tab[aria-selected="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}
-.ty-insp-tabs{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;gap:var(--space-1);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);overflow-x:auto}
-.ty-insp-body{flex:1 1 0%;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}
-.ty-insp-card{border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;gap:var(--space-1)}.ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
-.ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}.ty-insp-list{margin:0;padding-left:var(--space-4);display:grid;gap:var(--space-1)}.ty-insp-backdrop{position:fixed;inset:0;z-index:calc(var(--z-sheet) - 1);background:var(--color-surface-scrim)}
-@media (min-width:768px){.ty-insp{width:var(--size-inspector-rail);min-width:var(--size-inspector-rail);position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}}
+.ty-insp-head,.ty-insp-nav{flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle);min-width:0}
+.ty-insp-head{justify-content:space-between}.ty-insp-head-mob{cursor:pointer}.ty-insp-title{margin:0;font-size:var(--text-h2);font-weight:600;min-width:0;overflow-wrap:break-word}
+.ty-insp-sub{margin:0;min-width:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-normal);white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.ty-insp-btn,.ty-insp-sel,.ty-insp-tab{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);padding:0 var(--space-2);cursor:pointer;min-width:0}.ty-insp-btn:hover,.ty-insp-sel:hover,.ty-insp-tab:hover{border-color:var(--color-border-accent)}
+.ty-insp-planet{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:start;padding:var(--space-2) var(--space-3);display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:var(--leading-normal)}.ty-insp-planet-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1) var(--space-2);min-width:0;max-width:100%}
+.ty-insp-sel{flex:1;min-width:0}.ty-insp-tab{flex:1 1 0%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ty-insp-tab[aria-selected="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}
+.ty-insp-tabs{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;gap:var(--space-1);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);overflow-x:auto;min-width:0}
+.ty-insp-body{flex:1 1 0%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}
+.ty-insp-card{min-width:0;max-width:100%;box-sizing:border-box;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1);overflow-wrap:anywhere;word-break:break-word;line-height:var(--leading-normal)}.ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
+.ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}.ty-insp-list{margin:0;min-width:0;padding-inline-start:var(--space-4);display:grid;gap:var(--space-1);overflow-wrap:anywhere;word-break:break-word}.ty-insp-backdrop{position:fixed;inset:0;z-index:calc(var(--z-sheet) - 1);background:var(--color-surface-scrim)}
+.ty-insp[data-layout="tablet-portrait-stack"]{position:static;width:100%;min-width:0;max-width:100%;max-height:none;border-radius:var(--radius-lg)}
+@media (min-width:768px) and (max-width:1023px),(min-width:768px) and (max-width:1199px) and (orientation:portrait){.ty-insp{position:static;width:100%;min-width:0;max-height:none;border-radius:var(--radius-lg)}}
+@media (min-width:1024px) and (max-width:1199px) and (orientation:landscape){.ty-insp{width:100%;min-width:0;max-width:340px;position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}}
+@media (min-width:1200px){.ty-insp{width:var(--size-inspector-rail);min-width:var(--size-inspector-rail);position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}}
 @media (max-width:767px){.ty-insp{position:fixed;left:0;right:0;bottom:0;z-index:var(--z-sheet);height:92dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;transition:transform var(--duration-sheet) var(--ease-standard)}.ty-insp[data-detent="peek"]{transform:translateY(calc(100% - 76px))}.ty-insp[data-detent="half"]{transform:translateY(48%)}.ty-insp[data-detent="full"]{transform:translateY(0)}}
 `;
 let bodyLockCount = 0; let savedOverflow = ""; let savedOverscroll = "";
@@ -105,7 +109,7 @@ export function HouseInspector(props: HouseInspectorProps) {
   const house = Math.min(12, Math.max(1, props.selectedHouseNumber)); const cursorIso = resolveCursor(props.chart, props.cursorDateIso);
   const dashaSys = props.activeDashaSystem ?? localSys;
   const setDashaSys = (next: MultiDashaSystemId): void => { if (props.activeDashaSystem === undefined) setLocalSys(next); props.onDashaSystemChange?.(next); };
-  const isMob = props.viewportMode === "mobile"; const isMobFull = isMob && props.sheetDetent === "full";
+  const isMob = props.viewportMode === "mobile"; const isTabPortrait = props.viewportMode === "tablet-portrait"; const isMobFull = isMob && props.sheetDetent === "full";
   useEffect(() => (isMobFull ? acquireBodyScrollLock() : undefined), [isMobFull]);
   const toggleFocus = (): void => props.onDetentChange(isMobFull ? "peek" : "full");
   const onEsc = (e: KeyboardEvent<HTMLElement>): void => { if (e.key === "Escape" && props.sheetDetent !== "peek") props.onDetentChange("peek"); };
@@ -133,7 +137,7 @@ export function HouseInspector(props: HouseInspectorProps) {
   return (
     <><style>{HOUSE_CSS}</style>
       {isMobFull ? <div className="ty-insp-backdrop no-print" data-focus-backdrop="true" aria-hidden="true" onClick={() => props.onDetentChange("peek")} /> : null}
-      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-overflow-safe="true" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout="desktop-rail" data-overflow-safe="true" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
+      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-overflow-safe="true" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout={isTabPortrait ? "tablet-portrait-stack" : "desktop-rail"} data-orientation={isTabPortrait ? "portrait" : undefined} data-overflow-safe="true" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );
 }

@@ -106,3 +106,40 @@ export interface HouseMeshPair {
   readonly clientSaturnPhase?: string; readonly memberSaturnPhase?: string;
   readonly causeEffects: readonly CauseEffectEntry[];
 }
+export type DashaCategory = "Nakshatra" | "RashiJaimini" | "KalachakraSpecial";
+export type MultiDashaSystemId =
+  | "Vimshottari" | "Ashtottari" | "Yogini" | "Shodashottari" | "Dwadashottari" | "Panchottari"
+  | "Shatabdi" | "ChaturashitiSama" | "DwisaptatiSama" | "Chara" | "Narayana" | "Sthira"
+  | "Mandooka" | "Shoola" | "NirayanaShoola" | "Drig" | "Trikona" | "Kalachakra" | "SudarshanaChakra";
+export type UnifiedDashaLevel = "Mahadasha" | "Antardasha" | "Pratyantardasha" | "Sookshma" | "Prana";
+export interface DashaSystemMeta {
+  readonly system: MultiDashaSystemId; readonly category: DashaCategory;
+  readonly cycleYears: number; readonly maxDepth: number;
+}
+export interface DashaMeta {
+  readonly system: MultiDashaSystemId; readonly category: DashaCategory;
+  readonly cycleYears: number; readonly maxDepth: number;
+  readonly kalaMode?: string; readonly dehaSignIndex?: number; readonly jeevaSignIndex?: number;
+  readonly startingIdentifier: string; readonly balanceYears?: number;
+}
+export interface UnifiedDashaPeriod {
+  readonly system: MultiDashaSystemId; readonly category: DashaCategory; readonly level: UnifiedDashaLevel;
+  readonly label: string; readonly identifier: string; readonly lord?: GrahaId; readonly signIndex?: number;
+  readonly startJd: number; readonly endJd: number; readonly durationDays: number;
+  readonly startIso: string; readonly endIso: string; readonly startDisplay: string; readonly endDisplay: string;
+  readonly subPeriods: readonly UnifiedDashaPeriod[];
+}
+export interface ActiveDashaLookup {
+  readonly targetIso: string; readonly targetDisplay: string; readonly targetJd: number;
+  readonly mahadasha: UnifiedDashaPeriod; readonly antardasha?: UnifiedDashaPeriod;
+  readonly pratyantardasha?: UnifiedDashaPeriod; readonly sookshma?: UnifiedDashaPeriod;
+  readonly prana?: UnifiedDashaPeriod;
+}
+export interface MultiDashaRequest {
+  readonly system: MultiDashaSystemId; readonly chart: ChartOutput;
+  readonly targetIsoDate?: string; readonly depth?: number;
+}
+export interface MultiDashaResult {
+  readonly meta: DashaMeta; readonly mahadashas: readonly UnifiedDashaPeriod[];
+  readonly active?: ActiveDashaLookup;
+}

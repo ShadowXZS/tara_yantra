@@ -1027,5 +1027,64 @@
     "ceDrishtiPair": "{{from}} ಗ್ರಹವು {{to}} ಮೇಲೆ {{house}}ನೇ ಭಾವ ದೃಷ್ಟಿ ಬೀರಿ ಮಾರ್ಗದರ್ಶನ ಮತ್ತು ಸಮನ್ವಯ ನೀಡುತ್ತದೆ.",
     "ceSatClear": "ಈ ದಿನಾಂಕದಲ್ಲಿ ಸಾಡೆ ಸಾತಿ ಮತ್ತು ಅಷ್ಟಮ ಶನಿ ಅವಧಿಯಿಂದ ಹೊರಗಿದೆ.",
     "noCauses": "ಈ ದಿನಾಂಕದಲ್ಲಿ ತೀವ್ರ ಪರಸ್ಪರ ಸಂಕೇತಗಳಿಲ್ಲ."
+  },
+  "dasha": {
+    "selectorLabel": "ದಶಾ ಪದ್ಧತಿ",
+    "selectorAria": "ದಶಾ ಪದ್ಧತಿ ಆಯ್ಕೆಮಾಡಿ",
+    "activePeriod": "ಸಕ್ರಿಯ ಅವಧಿ",
+    "onDemandHint": "ಆಯ್ಕೆಮಾಡಿದ ಪದ್ಧತಿಗೆ ತಕ್ಷಣ ಗಣನೆ ಮಾಡಲಾಗುತ್ತದೆ.",
+    "rangeSeparator": "ರಿಂದ",
+    "cycleYears": "{{years}} ವರ್ಷ ಚಕ್ರ",
+    "kalaMode": "ಕಾಲ ಕ್ರಮ",
+    "savya": "ಸವ್ಯ (ನೇರ)",
+    "apasavya": "ಅಪಸವ್ಯ (ವಿಲೋಮ)",
+    "deha": "ದೇಹ",
+    "jeeva": "ಜೀವ",
+    "loading": "ದಶಾ ಅವಧಿಗಳನ್ನು ಗಣಿಸಲಾಗುತ್ತಿದೆ…",
+    "unavailable": "ಈ ದಿನಾಂಕಕ್ಕೆ ದಶಾ ವಿವರ ಲಭ್ಯವಿಲ್ಲ.",
+    "noSubPeriods": "ಉಪ-ಅವಧಿಗಳು ಲೋಡ್ ಆಗಿಲ್ಲ.",
+    "categories": {
+      "Nakshatra": "ನಕ್ಷತ್ರ ಆಧಾರಿತ",
+      "RashiJaimini": "ರಾಶಿ / ಜೈಮಿನಿ",
+      "KalachakraSpecial": "ಕಾಲಚಕ್ರ / ವಿಶೇಷ"
+    },
+    "levels": {
+      "Mahadasha": "ಮಹಾದಶಾ",
+      "Antardasha": "ಅಂತರ್ದಶಾ",
+      "Pratyantardasha": "ಪ್ರತ್ಯಂತರ್ದಶಾ",
+      "Sookshma": "ಸೂಕ್ಷ್ಮ ದಶಾ",
+      "Prana": "ಪ್ರಾಣ ದಶಾ"
+    },
+    "systems": {
+      "Vimshottari": "ವಿಂಶೋತ್ತರಿ",
+      "Ashtottari": "ಅಷ್ಟೋತ್ತರಿ",
+      "Yogini": "ಯೋಗಿನಿ",
+      "Shodashottari": "ಷೋಡಶೋತ್ತರಿ",
+      "Dwadashottari": "ದ್ವಾದಶೋತ್ತರಿ",
+      "Panchottari": "ಪಂಚೋತ್ತರಿ",
+      "Shatabdi": "ಶತಾಬ್ದಿ",
+      "ChaturashitiSama": "ಚತುರಾಶೀತಿ ಸಮ",
+      "DwisaptatiSama": "ದ್ವಿಸಪ್ತತಿ ಸಮ",
+      "Chara": "ಚರ",
+      "Narayana": "ನಾರಾಯಣ",
+      "Sthira": "ಸ್ಥಿರ",
+      "Mandooka": "ಮಂಡೂಕ",
+      "Shoola": "ಶೂಲ",
+      "NirayanaShoola": "ನಿರಯನ ಶೂಲ",
+      "Drig": "ದೃಕ್",
+      "Trikona": "ತ್ರಿಕೋಣ",
+      "Kalachakra": "ಕಾಲಚಕ್ರ",
+      "SudarshanaChakra": "ಸುದರ್ಶನ ಚಕ್ರ"
+    },
+    "yoginis": {
+      "Mangala": "ಮಂಗಳಾ",
+      "Pingala": "ಪಿಂಗಳಾ",
+      "Dhanya": "ಧಾನ್ಯಾ",
+      "Bhramari": "ಭ್ರಾಮರೀ",
+      "Bhadrika": "ಭದ್ರಿಕಾ",
+      "Ulka": "ಉಲ್ಕಾ",
+      "Siddha": "ಸಿದ್ಧಾ",
+      "Sankata": "ಸಂಕಟಾ"
+    }
   }
 }

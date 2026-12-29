@@ -1027,5 +1027,64 @@
     "ceDrishtiPair": "{{from}} ग्रह {{to}} पर {{house}}वें भाव दृष्टि डालकर मार्गदर्शन और समन्वय देता है।",
     "ceSatClear": "इस तिथि पर साढ़ेसाती और अष्टम शनि अवधि से बाहर है।",
     "noCauses": "इस तिथि पर कोई तीव्र पारस्परिक संकेत नहीं है।"
+  },
+  "dasha": {
+    "selectorLabel": "दशा पद्धति",
+    "selectorAria": "दशा पद्धति चुनें",
+    "activePeriod": "सक्रिय अवधि",
+    "onDemandHint": "चुनी गई पद्धति के लिए आवश्यकता पर गणना की जाती है।",
+    "rangeSeparator": "से",
+    "cycleYears": "{{years}} वर्ष चक्र",
+    "kalaMode": "काल क्रम",
+    "savya": "सव्य (सीधा)",
+    "apasavya": "अपसव्य (विपरीत)",
+    "deha": "देह",
+    "jeeva": "जीव",
+    "loading": "दशा अवधियों की गणना हो रही है…",
+    "unavailable": "इस तिथि के लिए दशा डेटा उपलब्ध नहीं है।",
+    "noSubPeriods": "उप-अवधियां लोड नहीं हुईं।",
+    "categories": {
+      "Nakshatra": "नक्षत्र आधारित",
+      "RashiJaimini": "राशि / जैमिनी",
+      "KalachakraSpecial": "कालचक्र / विशेष"
+    },
+    "levels": {
+      "Mahadasha": "महादशा",
+      "Antardasha": "अंतर्दशा",
+      "Pratyantardasha": "प्रत्यंतरदशा",
+      "Sookshma": "सूक्ष्म दशा",
+      "Prana": "प्राण दशा"
+    },
+    "systems": {
+      "Vimshottari": "विंशोत्तरी",
+      "Ashtottari": "अष्टोत्तरी",
+      "Yogini": "योगिनी",
+      "Shodashottari": "षोडशोत्तरी",
+      "Dwadashottari": "द्वादशोत्तरी",
+      "Panchottari": "पंचोत्तरी",
+      "Shatabdi": "शताब्दी",
+      "ChaturashitiSama": "चतुराशीति सम",
+      "DwisaptatiSama": "द्विसप्तति सम",
+      "Chara": "चर",
+      "Narayana": "नारायण",
+      "Sthira": "स्थिर",
+      "Mandooka": "मंडूक",
+      "Shoola": "शूल",
+      "NirayanaShoola": "निरयन शूल",
+      "Drig": "दृग्",
+      "Trikona": "त्रिकोण",
+      "Kalachakra": "कालचक्र",
+      "SudarshanaChakra": "सुदर्शन चक्र"
+    },
+    "yoginis": {
+      "Mangala": "मंगला",
+      "Pingala": "पिंगला",
+      "Dhanya": "धान्या",
+      "Bhramari": "भ्रामरी",
+      "Bhadrika": "भद्रिका",
+      "Ulka": "उल्का",
+      "Siddha": "सिद्धा",
+      "Sankata": "संकटा"
+    }
   }
 }

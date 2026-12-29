@@ -1027,5 +1027,64 @@
     "ceDrishtiPair": "{{from}} casts a Parashari {{house}}th-house aspect onto {{to}}, sustaining guidance and coordination.",
     "ceSatClear": "Outside Sade Sati and Ashtama Shani on this date.",
     "noCauses": "No acute cross-chart triggers at this evaluation date."
+  },
+  "dasha": {
+    "selectorLabel": "Dasha System",
+    "selectorAria": "Select Dasha system",
+    "activePeriod": "Active Period",
+    "onDemandHint": "Computed on demand for the selected system.",
+    "rangeSeparator": "to",
+    "cycleYears": "{{years}} yr cycle",
+    "kalaMode": "Kala Mode",
+    "savya": "Savya (Direct)",
+    "apasavya": "Apasavya (Reverse)",
+    "deha": "Deha",
+    "jeeva": "Jeeva",
+    "loading": "Calculating Dasha periods…",
+    "unavailable": "Dasha data unavailable for this date.",
+    "noSubPeriods": "No sub-periods loaded.",
+    "categories": {
+      "Nakshatra": "Nakshatra-Based",
+      "RashiJaimini": "Rashi / Jaimini",
+      "KalachakraSpecial": "Kalachakra / Special"
+    },
+    "levels": {
+      "Mahadasha": "Mahadasha",
+      "Antardasha": "Antardasha",
+      "Pratyantardasha": "Pratyantardasha",
+      "Sookshma": "Sookshma",
+      "Prana": "Prana"
+    },
+    "systems": {
+      "Vimshottari": "Vimshottari",
+      "Ashtottari": "Ashtottari",
+      "Yogini": "Yogini",
+      "Shodashottari": "Shodashottari",
+      "Dwadashottari": "Dwadashottari",
+      "Panchottari": "Panchottari",
+      "Shatabdi": "Shatabdi",
+      "ChaturashitiSama": "Chaturashiti Sama",
+      "DwisaptatiSama": "Dwisaptati Sama",
+      "Chara": "Chara",
+      "Narayana": "Narayana",
+      "Sthira": "Sthira",
+      "Mandooka": "Mandooka",
+      "Shoola": "Shoola",
+      "NirayanaShoola": "Nirayana Shoola",
+      "Drig": "Drig",
+      "Trikona": "Trikona",
+      "Kalachakra": "Kalachakra",
+      "SudarshanaChakra": "Sudarshana Chakra"
+    },
+    "yoginis": {
+      "Mangala": "Mangala",
+      "Pingala": "Pingala",
+      "Dhanya": "Dhanya",
+      "Bhramari": "Bhramari",
+      "Bhadrika": "Bhadrika",
+      "Ulka": "Ulka",
+      "Siddha": "Siddha",
+      "Sankata": "Sankata"
+    }
   }
 }

@@ -6,28 +6,22 @@ use serde::{Deserialize, Serialize};
 /// Strict 7-value immediate family cap. Step/alternate flags use `alternate_note`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ImmediateRelation { Father, Mother, Son, Daughter, Wife, Husband, Sister }
-
 /// Supported sidereal ayanamsha systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Ayanamsha { Lahiri, Kp, Raman }
-
 /// Lunar node calculation mode (mean vs. true osculating node).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum NodeMode { MeanNode, TrueNode }
-
 /// Supported Bhava / house cusp division systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HouseSystem { WholeSign, Sripati, Placidus }
-
 /// Ephemeris backend (`Moshier` default; `Se1Memory` uses in-memory `.se1` buffers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum EphemerisBackend { Moshier, Se1Memory }
-
 /// Supported consultation languages (`"en" | "kn" | "hi"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language { En, Kn, Hi }
-
 /// Canonical Shodashavarga divisional chart identifiers (`D1`..`D60`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum VargaId {
@@ -213,3 +207,43 @@ pub struct HouseMeshPair {
     #[serde(skip_serializing_if = "Option::is_none")] pub member_saturn_phase: Option<String>,
     pub cause_effects: Vec<CauseEffectEntry>,
 }
+/// Unified multi-system Dasha category and system identifiers (19 systems).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DashaCategory { Nakshatra, RashiJaimini, KalachakraSpecial }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MultiDashaSystemId {
+    Vimshottari, Ashtottari, Yogini, Shodashottari, Dwadashottari, Panchottari, Shatabdi, ChaturashitiSama, DwisaptatiSama,
+    Chara, Narayana, Sthira, Mandooka, Shoola, NirayanaShoola, Drig, Trikona, Kalachakra, SudarshanaChakra,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UnifiedDashaLevel { Mahadasha, Antardasha, Pratyantardasha, Sookshma, Prana }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct DashaSystemMeta { pub system: MultiDashaSystemId, pub category: DashaCategory, pub cycle_years: f64, pub max_depth: u8 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct DashaMeta {
+    pub system: MultiDashaSystemId, pub category: DashaCategory, pub cycle_years: f64, pub max_depth: u8,
+    #[serde(skip_serializing_if = "Option::is_none")] pub kala_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub deha_sign_index: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub jeeva_sign_index: Option<u8>,
+    pub starting_identifier: String, #[serde(skip_serializing_if = "Option::is_none")] pub balance_years: Option<f64>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct UnifiedDashaPeriod {
+    pub system: MultiDashaSystemId, pub category: DashaCategory, pub level: UnifiedDashaLevel,
+    pub label: String, pub identifier: String, #[serde(skip_serializing_if = "Option::is_none")] pub lord: Option<GrahaId>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub sign_index: Option<u8>, pub start_jd: f64, pub end_jd: f64, pub duration_days: f64,
+    pub start_iso: String, pub end_iso: String, pub start_display: String, pub end_display: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] pub sub_periods: Vec<UnifiedDashaPeriod>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct ActiveDashaLookup {
+    pub target_iso: String, pub target_display: String, pub target_jd: f64, pub mahadasha: UnifiedDashaPeriod,
+    #[serde(skip_serializing_if = "Option::is_none")] pub antardasha: Option<UnifiedDashaPeriod>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub pratyantardasha: Option<UnifiedDashaPeriod>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub sookshma: Option<UnifiedDashaPeriod>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub prana: Option<UnifiedDashaPeriod>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct MultiDashaRequest { pub system: MultiDashaSystemId, pub chart: ChartOutput, #[serde(skip_serializing_if = "Option::is_none")] pub target_iso_date: Option<String>, #[serde(skip_serializing_if = "Option::is_none")] pub depth: Option<u8> }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct MultiDashaResult { pub meta: DashaMeta, pub mahadashas: Vec<UnifiedDashaPeriod>, #[serde(skip_serializing_if = "Option::is_none")] pub active: Option<ActiveDashaLookup> }

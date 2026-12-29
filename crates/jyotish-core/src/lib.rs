@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-pub mod contracts; pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini;
+pub mod contracts; pub mod dasha_engine; pub mod dasha_jaimini; pub mod dasha_nakshatra; pub mod dasha_special;
+pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini;
 pub mod kp; pub mod kutumba; pub mod matching; pub mod muhurta; pub mod numerology;
 pub mod panchang; pub mod prashna; pub mod rectify; pub mod remedies; pub mod strengths;
 pub mod vargas; pub mod varshaphal; pub mod yogas;
@@ -231,15 +232,13 @@ pub fn scan_rectification(request: JsValue) -> Result<JsValue, JsValue> {
     to_js(&rectify::scan_rectification(&parsed).map_err(domain_result_err)?)
 }
 
-fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(value).map_err(|e| domain_err_js(contracts::DomainErrorCode::SerializationError, e.to_string()))
-}
-fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
-    serde_wasm_bindgen::to_value(value).map_err(|e| domain_err_js(contracts::DomainErrorCode::SerializationError, e.to_string()))
-}
-fn domain_result_err(err: contracts::DomainError) -> JsValue {
-    serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string()))
-}
-fn domain_err_js(code: contracts::DomainErrorCode, message: String) -> JsValue {
-    domain_result_err(contracts::DomainError { code, message, field: None })
-}
+/// Lists static metadata for all 19 unified Dasha systems without computing charts.
+#[wasm_bindgen] pub fn list_dasha_systems() -> Result<JsValue, JsValue> { to_js(&dasha_engine::list_dasha_system_metas()) }
+/// Computes the requested multi-system Dasha hierarchy and active lookup on demand.
+#[wasm_bindgen] pub fn compute_multi_dasha(request: JsValue) -> Result<JsValue, JsValue> { let p: contracts::MultiDashaRequest = from_js(request)?; to_js(&dasha_engine::compute_multi_dasha(&p).map_err(domain_result_err)?) }
+/// Looks up the active multi-system Dasha stack at `target_iso_date`.
+#[wasm_bindgen] pub fn lookup_multi_dasha_at(system: JsValue, chart: JsValue, target_iso_date: &str) -> Result<JsValue, JsValue> { let (s, c): (contracts::MultiDashaSystemId, contracts::ChartOutput) = (from_js(system)?, from_js(chart)?); to_js(&dasha_engine::lookup_multi_dasha_at(s, &c, target_iso_date).map_err(domain_result_err)?) }
+fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> { serde_wasm_bindgen::from_value(value).map_err(|e| domain_err_js(contracts::DomainErrorCode::SerializationError, e.to_string())) }
+fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> { serde_wasm_bindgen::to_value(value).map_err(|e| domain_err_js(contracts::DomainErrorCode::SerializationError, e.to_string())) }
+fn domain_result_err(err: contracts::DomainError) -> JsValue { serde_wasm_bindgen::to_value(&err).unwrap_or_else(|e| JsValue::from_str(&e.to_string())) }
+fn domain_err_js(code: contracts::DomainErrorCode, message: String) -> JsValue { domain_result_err(contracts::DomainError { code, message, field: None }) }

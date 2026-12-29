@@ -381,6 +381,16 @@
       "kutumba": "Family Reading (Kutumba)",
       "numerology": "Numerology",
       "panchang": "Panchang & Muhurta"
+    },
+    "customPrefix": {
+      "title": "Custom Prefix",
+      "personalPrompt": "Personal Prompt",
+      "placeholder": "Paste your personal prompt instructions for this summary type…",
+      "save": "Save",
+      "reset": "Reset / Clear",
+      "active": "Custom",
+      "savedNotice": "Custom prefix saved.",
+      "clearedNotice": "Custom prefix cleared. Default prompt restored."
     }
   },
   "numerology": {

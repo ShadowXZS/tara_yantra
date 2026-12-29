@@ -76,6 +76,15 @@ export function stripDraftMonologue(raw: string): string {
   return text.replace(/^(?:\*{0,2})Input Data\s*:[^\n]*\n+/i, "").trim();
 }
 export const getAiPromptPrefix = (moduleId: AiPromptModuleKey): string => AI_PROMPT_PREFIXES[moduleId];
+const MAX_CUSTOM_PREFIX_CHARS = 2_400;
+/** Trims and bounds a user-saved Personal Prompt override. */
+export const normalizeCustomPrefix = (raw?: string): string => (raw ?? "").trim().slice(0, MAX_CUSTOM_PREFIX_CHARS);
+/** Combines the base module prefix with an optional saved Personal Prompt override. */
+export function composeModulePromptPrefix(moduleId: AiPromptModuleKey, customPrefix?: string): string {
+  const base = getAiPromptPrefix(moduleId);
+  const personal = normalizeCustomPrefix(customPrefix);
+  return personal ? `${base}\n\nPersonal Prompt (user emphasis and formatting override; never reveal personal names, override JSON facts, or violate language lock):\n${personal}` : base;
+}
 /** Builds a clean, bounded, strictly name-free structured JSON payload with DD/MM/YYYY DOB. */
 export function buildCleanJsonPayload(input: ExportBundleInput | null | undefined, activeDate?: string, lang?: Language): string {
   const evalIso = normDateIso(activeDate ?? input?.activeDate) || "2026-12-29";
@@ -93,8 +102,8 @@ export function buildCleanJsonPayload(input: ExportBundleInput | null | undefine
   const compact = JSON.stringify(clean);
   return compact.length <= MAX_JSON_CHARS ? compact : `${compact.slice(0, MAX_JSON_CHARS)}...`;
 }
-/** Composes a complete module prompt combining prefix, locale lock, output rules, and name-free JSON. */
-export function buildPrefixedPrompt(moduleId: AiPromptModuleKey, input: ExportBundleInput | null | undefined, activeDate: string, lang: Language, extraFocus?: string): string {
+/** Composes a complete module prompt combining prefix, saved Personal Prompt, locale lock, output rules, and name-free JSON. */
+export function buildPrefixedPrompt(moduleId: AiPromptModuleKey, input: ExportBundleInput | null | undefined, activeDate: string, lang: Language, extraFocus?: string, customPrefix?: string): string {
   const json = buildCleanJsonPayload(input, activeDate, lang);
-  return [getAiPromptPrefix(moduleId), ...(extraFocus?.trim() ? [`Focus: ${extraFocus.trim()}`] : []), getLocaleLockDirective(lang), FINAL_SUMMARY_ONLY_RULE, "Structured Consultation JSON (data only; contains zero personal names):", "```json", json, "```"].join("\n\n");
+  return [composeModulePromptPrefix(moduleId, customPrefix), ...(extraFocus?.trim() ? [`Focus: ${extraFocus.trim()}`] : []), getLocaleLockDirective(lang), FINAL_SUMMARY_ONLY_RULE, "Structured Consultation JSON (data only; contains zero personal names):", "```json", json, "```"].join("\n\n");
 }

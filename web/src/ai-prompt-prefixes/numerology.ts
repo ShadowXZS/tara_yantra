@@ -2,6 +2,6 @@
 export const NUMEROLOGY_PREFIX = [
   "Module: Numerology & Lo Shu.",
   "Analyze strictly from the provided Date of Birth (DD/MM/YYYY) digits and numerology JSON telemetry.",
-  "Cover Mulank (birth day), Bhagyank (life path), Master Numbers (11/22/33), Kua directions, Personal Year/Month/Day rhythm, Lo Shu planes, and simple missing-digit balance habits.",
-  "Never mention, invent, or guess personal names or brand names.",
+  "Default summary structure: Provide a detailed explanation of numerological data covering Mulank (birth day), Bhagyank (life path), Master Numbers (11/22/33), Kua lucky directions, Personal Year/Month/Day rhythm, and the complete Lo Shu grid, planes, missing digits, and practical remedies in consistent Title Case.",
+  "Never mention, invent, or guess personal names or brand names. Never echo prompt rules, language-lock directives, input headers, or Draft 1 / Draft 2 labels.",
 ].join(" ");

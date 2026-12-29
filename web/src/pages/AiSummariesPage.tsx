@@ -1,11 +1,11 @@
-/** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards synced to canonical BYOK state. */
+/** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards with Custom Prefix overrides & cache-hash sync. */
 import { useState, useSyncExternalStore } from "react";
 import { buildPrefixedPrompt, type AiPromptModuleKey } from "../ai-prompt-prefixes";
 import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
 import { translate } from "../i18n/i18n";
-import { getAiSummaryCacheRevision, notifyAiSummaryCacheUpdated, subscribeAiSummaryCache, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
+import { getAiSummaryCacheRevision, getCustomPrefixRevision, loadCustomPromptPrefixes, notifyAiSummaryCacheUpdated, subscribeAiSummaryCache, subscribeCustomPrefixes, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -23,7 +23,7 @@ export const AI_SUMMARY_MODULES: readonly AiSummaryModuleMeta[] = [
 export interface AiModuleContext {
   readonly primaryId: string; readonly clientName: string; readonly birthDateIso: string;
   readonly placeLabel: string; readonly kutumbaCount: number; readonly cursorDateIso: string;
-  readonly provider: string; readonly model: string;
+  readonly customPrefix?: string; readonly provider: string; readonly model: string;
 }
 export interface AiSummariesPageProps {
   readonly activeClient: ActiveClientProfile; readonly chart?: ChartOutput | null;
@@ -53,24 +53,27 @@ const HUB_CSS = `
 `;
 
 const IDLE: ByokRequestState = { status: "IDLE" };
+const PREFIX_KEY_MAP: Readonly<Record<AiSummaryModuleId, AiPromptModuleKey>> = { kundali: "kundali-chart", milan: "marriage-match", kutumba: "family-reading", numerology: "numerology", panchang: "panchang-muhurta" };
 export function buildModuleCacheKeyInput(mod: AiSummaryModuleId, ctx: AiModuleContext): AiSummaryCacheKeyInput {
   const sec: Record<AiSummaryModuleId, string> = { kundali: ctx.placeLabel || "natal", milan: "match", kutumba: `members-${ctx.kutumbaCount}`, numerology: ctx.birthDateIso || "dob", panchang: ctx.placeLabel || "daily" };
-  return { module: mod, primaryId: ctx.primaryId || ctx.clientName || "primary", secondaryId: sec[mod], scoreOrDate: ctx.cursorDateIso, provider: ctx.provider, model: ctx.model };
+  const cp = ctx.customPrefix?.trim();
+  return { module: mod, primaryId: ctx.primaryId || ctx.clientName || "primary", secondaryId: sec[mod], scoreOrDate: ctx.cursorDateIso, ...(cp ? { customPrefix: cp } : {}), provider: ctx.provider, model: ctx.model };
 }
 const buildContext = (p: AiSummariesPageProps, provider: LlmProviderId, model: string): AiModuleContext => ({
   primaryId: p.chart?.chartId || p.activeClient.fullName || "primary", clientName: p.activeClient.fullName || "Client",
   birthDateIso: p.activeClient.birthDateIso || "", placeLabel: p.activeClient.placeLabel || "",
   kutumbaCount: p.kutumbaMembers.length, cursorDateIso: p.cursorDateIso, provider, model,
 });
-const PREFIX_KEY_MAP: Readonly<Record<AiSummaryModuleId, AiPromptModuleKey>> = { kundali: "kundali-chart", milan: "marriage-match", kutumba: "family-reading", numerology: "numerology", panchang: "panchang-muhurta" };
 const buildModulePrompt = (mod: AiSummaryModuleMeta, p: AiSummariesPageProps): string => {
+  const key = PREFIX_KEY_MAP[mod.id];
+  const saved = loadCustomPromptPrefixes(p.storage)[key];
   const ctx = { chart: p.chart ?? null, client: p.activeClient, kutumbaMembers: p.kutumbaMembers, language: p.language, activeDate: p.cursorDateIso };
-  return buildPrefixedPrompt(PREFIX_KEY_MAP[mod.id], ctx, p.cursorDateIso, p.language, `${mod.title} — ${mod.scopeNote}`);
+  return buildPrefixedPrompt(key, ctx, p.cursorDateIso, p.language, `${mod.title} — ${mod.scopeNote}`, saved);
 };
 function ModuleBlock(p: {
   readonly mod: AiSummaryModuleMeta; readonly lang: Language; readonly spanFull: boolean; readonly configured: boolean;
-  readonly providerLabel: string; readonly modelId: string; readonly state: ByokRequestState;
-  readonly cached: AiSummaryCacheEntry | null; readonly onGenerate: () => void; readonly onOpenSettings: () => void;
+  readonly storage?: StorageLike | null | undefined; readonly providerLabel: string; readonly modelId: string;
+  readonly state: ByokRequestState; readonly cached: AiSummaryCacheEntry | null; readonly onGenerate: () => void; readonly onOpenSettings: () => void;
 }) {
   const title = translate(`ai.modules.${p.mod.id}`, p.lang);
   return (
@@ -79,7 +82,7 @@ function ModuleBlock(p: {
         {p.lang === "en" ? <p className="ty-ais-note">{p.mod.scopeNote}</p> : <span />}
         {!p.configured && !p.cached ? <span className="ty-ais-badge">{translate("ui.aiNotConfiguredShort", p.lang)}</span> : null}
       </div>
-      <AiInsightCard title={title} language={p.lang} configured={p.configured} providerLabel={p.providerLabel} modelId={p.modelId} state={p.state} cachedEntry={p.cached} onGenerate={p.onGenerate} onRefresh={p.onGenerate} onOpenSettings={p.onOpenSettings} />
+      <AiInsightCard moduleId={PREFIX_KEY_MAP[p.mod.id]} title={title} language={p.lang} {...(p.storage !== undefined ? { storage: p.storage } : {})} configured={p.configured} providerLabel={p.providerLabel} modelId={p.modelId} state={p.state} cachedEntry={p.cached} onGenerate={p.onGenerate} onRefresh={p.onGenerate} onOpenSettings={p.onOpenSettings} />
     </div>
   );
 }
@@ -106,35 +109,34 @@ const buildChartSig = (p: AiSummariesPageProps): ChartBirthSignature => ({
   timezoneOffsetMinutes: p.activeClient.timezoneOffsetMinutes ?? p.chart?.input.timezoneOffsetMinutes ?? 330, ayanamsha: p.chart?.badge.ayanamsha ?? p.chart?.input.ayanamsha ?? "Lahiri",
   tobUnknown: p.activeClient.birthTimeApproximate || Boolean(p.chart?.input.birthTimeApproximate),
 });
-const readModuleCache = (modId: AiSummaryModuleId, ctx: AiModuleContext, props: AiSummariesPageProps): AiSummaryCacheEntry | null => {
-  const base = buildModuleCacheKeyInput(modId, ctx);
+const readModuleCache = (modId: AiSummaryModuleId, ctx: AiModuleContext, props: AiSummariesPageProps, customPrefix?: string): AiSummaryCacheEntry | null => {
+  const base = buildModuleCacheKeyInput(modId, { ...ctx, ...(customPrefix ? { customPrefix } : {}) });
   return readCachedAiSummary(base, props.sessionStorage) ?? readCachedAiSummary({ ...base, chartSignature: buildChartSig(props), language: props.language }, props.sessionStorage);
 };
 export function AiSummariesPage(props: AiSummariesPageProps) {
   useSyncExternalStore(subscribeByokConfig, getByokRevision, getByokRevision);
   const sharedCacheRev = useSyncExternalStore(subscribeAiSummaryCache, getAiSummaryCacheRevision, getAiSummaryCacheRevision);
-  const byok = getActiveByokConfig(props.storage);
-  const provider: LlmProviderId = props.aiProvider ?? byok.provider ?? "gemini";
-  const meta = LLM_PROVIDERS[provider];
+  const prefixRev = useSyncExternalStore(subscribeCustomPrefixes, getCustomPrefixRevision, getCustomPrefixRevision);
+  const byok = getActiveByokConfig(props.storage), customPrefixes = loadCustomPromptPrefixes(props.storage);
+  const provider: LlmProviderId = props.aiProvider ?? byok.provider ?? "gemini", meta = LLM_PROVIDERS[provider];
   const modelId = props.aiModelId ?? byok.discoveredModel ?? byok.modelId ?? meta.defaultModel;
   const endpointUrl = props.endpointUrl ?? byok.endpoint ?? byok.endpointUrl ?? meta.defaultEndpoint;
-  const configured = props.aiConfigured ?? isByokConfigured(byok);
-  const ctx = buildContext(props, provider, modelId);
+  const configured = props.aiConfigured ?? isByokConfigured(byok), ctx = buildContext(props, provider, modelId);
   const [states, setStates] = useState<Partial<Record<AiSummaryModuleId, ByokRequestState>>>({});
   const [cacheRev, setCacheRev] = useState(0); const [notice, setNotice] = useState("");
   const runModule = async (mod: AiSummaryModuleMeta): Promise<void> => {
     setStates((prev) => ({ ...prev, [mod.id]: { status: "PROCESSING", progress: "Generating…", startedAtMs: Date.now() } }));
     const res = await executeModuleGeneration(mod, props, provider, modelId, endpointUrl);
-    if (res.status === "SUCCESS") { writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), res.data.content, props.sessionStorage); notifyAiSummaryCacheUpdated(); setCacheRev((v) => v + 1); }
+    if (res.status === "SUCCESS") { const cp = customPrefixes[PREFIX_KEY_MAP[mod.id]]; writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, { ...ctx, ...(cp ? { customPrefix: cp } : {}) }), res.data.content, props.sessionStorage); notifyAiSummaryCacheUpdated(); setCacheRev((v) => v + 1); }
     setStates((prev) => ({ ...prev, [mod.id]: res }));
   };
   const clearCache = (): void => { setStates({}); notifyAiSummaryCacheUpdated(); setCacheRev((v) => v + 1); setNotice(translate("ui.cacheCleared", props.language, { count: clearAiSummaryCache(props.sessionStorage) })); };
   return (
-    <section className="ty-ais-wrap" lang={props.language} aria-label={translate("ai.title", props.language)} data-cache-rev={cacheRev + sharedCacheRev}>
+    <section className="ty-ais-wrap" lang={props.language} aria-label={translate("ai.title", props.language)} data-cache-rev={cacheRev + sharedCacheRev + prefixRev}>
       <style>{HUB_CSS}</style>
       <header className="ty-ais-head"><div><h2 className="ty-ais-title">{translate("ai.title", props.language)}</h2><p className="ty-ais-sub">{translate("ui.aiHubDesc", props.language)}</p></div><div className="ty-ais-actions"><span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label}${modelId ? ` · ${modelId}` : ""}` : translate("ui.aiNotConfiguredShort", props.language)}</span><button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>{translate("ai.clearCache", props.language)}</button><button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>{translate("ai.byokSettings", props.language)}</button></div></header>
       {notice ? <p className="ty-ais-note" role="status">{notice}</p> : null}
-      <div className="ty-ais-grid">{AI_SUMMARY_MODULES.map((mod, idx) => <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={configured ? (states[mod.id] ?? IDLE) : IDLE} cached={readModuleCache(mod.id, ctx, props)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />)}</div>
+      <div className="ty-ais-grid">{AI_SUMMARY_MODULES.map((mod, idx) => <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} storage={props.storage} providerLabel={meta.label} modelId={modelId} state={configured ? (states[mod.id] ?? IDLE) : IDLE} cached={readModuleCache(mod.id, ctx, props, customPrefixes[PREFIX_KEY_MAP[mod.id]])} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />)}</div>
     </section>
   );
 }

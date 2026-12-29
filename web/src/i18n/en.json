@@ -48,7 +48,7 @@
     "vishti": "Vishti",
     "vishtiTooltip": "Bhadra / Vishti Karana avoided for auspicious beginnings.",
     "panchaka": "Panchaka",
-    "panchakaTooltip": "Five-nakshatra Moon stretch (Dhanishta half to Revati) requiring event-specific checks.",
+    "panchakaTooltip": "Five-Nakshatra Moon stretch (Dhanishta half to Revati) requiring event-specific checks.",
     "sankranti": "Sankranti",
     "sankrantiTooltip": "Solar ingress into a new sidereal Rashi; transition hours are avoided for rituals.",
     "abhijit": "Abhijit",
@@ -144,7 +144,8 @@
       "wifeVenus": "W:Ve",
       "husbandJupiter": "H:Ju",
       "sonMars": "So:Ma",
-      "daughterMoon": "Da:Mo"
+      "daughterMoon": "Da:Mo",
+      "brotherMars": "Br:Ma"
     }
   },
   "family": {
@@ -160,7 +161,8 @@
       "Daughter": "Daughter",
       "Wife": "Wife",
       "Husband": "Husband",
-      "Sister": "Sister"
+      "Sister": "Sister",
+      "Brother": "Brother"
     },
     "relationCompact": {
       "Father": "F",
@@ -169,7 +171,8 @@
       "Daughter": "Da",
       "Wife": "W",
       "Husband": "H",
-      "Sister": "Si"
+      "Sister": "Si",
+      "Brother": "Br"
     }
   },
   "timeTravel": {
@@ -244,7 +247,7 @@
       "errorRange": "Could not calculate the chart because the date is outside the supported range (1900–2100). Check the birth year and try again."
     },
     "inspector": {
-      "idle": "Select a house or planet on the chart to inspect degrees, nakshatra, aspects, and timing.",
+      "idle": "Select a House or Planet on the chart to inspect degrees, Nakshatra, aspects, and timing.",
       "loading": "Loading timing details.",
       "warningIncomplete": "Strength scores are unavailable for this incomplete birth time. Planetary signs and degrees remain accurate.",
       "errorLoad": "Could not load this detail view. Your chart is still safe. Select retry to try again."
@@ -351,7 +354,7 @@
   "ai": {
     "title": "AI Summaries",
     "apiKeyNotConfigured": "API Key Not Configured",
-    "missingKeyNotice": "API key not configured. Open settings to add a key or connect a local model endpoint.",
+    "missingKeyNotice": "API key not configured. Open Settings to add a key or connect a local model endpoint.",
     "openByokSettings": "Open API Key Settings",
     "byokSettings": "API Key Settings",
     "generateInsight": "Generate AI Insight",
@@ -451,7 +454,7 @@
     "mobilityFallback": "Smooth Mobility",
     "familyLoShuTitle": "Live Family Lo Shu Balancing Card",
     "manageKutumba": "Manage Kutumba",
-    "familyLoShuGuide": "Pools birth-date digits live across Father, Mother, Wife, Husband, Son, Daughter, and Sister — any member holding a missing digit balances it for the home.",
+    "familyLoShuGuide": "Pools birth-date digits live across Father, Mother, Wife, Husband, Son, Daughter, Sister, and Brother — any member holding a missing digit balances it for the home.",
     "familyLoShuEmpty": "Open Kutumba to save family members and activate live household digit balancing, reciprocal edges, and 9th/4th house checks.",
     "houseCheckFormat": "{{house}}th House ({{lineage}} / {{karaka}}): {{name}}",
     "meaning": {
@@ -786,7 +789,7 @@
     "inspectorAria": "Inspector sections",
     "chartDetailsAria": "Chart details",
     "kutumbaHeading": "Family Reading (Kutumba)",
-    "kutumbaDesc": "Scoped to the active client profile. Max 1 each for Father, Mother, Wife, and Husband; multiple Son, Daughter, and Sister entries are supported. Changes sync directly to Numerology.",
+    "kutumbaDesc": "Scoped to the active client profile. Max 1 each for Father, Mother, Wife, and Husband; multiple Son, Daughter, Sister, and Brother entries are supported. Changes sync directly to Numerology.",
     "addFamilyMember": "Add Family Member",
     "saveFamilyMember": "Save Family Member",
     "scanFamilyMuhurta": "Scan Family Muhurta",
@@ -864,6 +867,7 @@
     "horarySubLordLabel": "Star / Sub-Lord",
     "kpRulingTitle": "KP Ruling Planets",
     "significatorLegend": "Significator Legend",
+    "legendAbcd": "ABCD = Significators",
     "rectifyTitle": "Rectification & Remedy Guardrail",
     "runBacktest": "Run Back-Tester",
     "allowed": "Allowed",
@@ -921,20 +925,20 @@
     "pdfPresetMuhurta": "Muhurta Slip",
     "pdfDefaultRemedy": "Weekly household lamp lighting and shared gratitude practice.",
     "pdfGuideSingle1": "Natal Chart & Lagna: Rising sign (life lens) and birth planet placements.",
-    "pdfGuideSingle2": "Planetary Table & Houses 1-12: Exact sign, degree, Nakshatra, and house rulers.",
-    "pdfGuideSingle3": "Active Dasha & SAV Bindus: Current chapter and house support (28+ = strong).",
-    "pdfGuideSingle4": "Yogas, Numerology & Remedies: Key patterns, Bhanga, core numbers, safe practices.",
+    "pdfGuideSingle2": "Planetary Table & Houses 1–12: Exact Sign, degree, Nakshatra, and House Lords.",
+    "pdfGuideSingle3": "Active Dasha & SAV Bindus: Current chapter and House support (28+ = strong).",
+    "pdfGuideSingle4": "Yogas, Numerology & Remedies: Key patterns, Bhanga, core numbers, and safe practices.",
     "pdfGuideMilan1": "Ashtakoota (36 pts): Emotional harmony, mental pace, family values, and health.",
     "pdfGuideMilan2": "Dashakoota (10 pts): Rajju (bond stability) and Vedha (mutual friction checks).",
     "pdfGuideMilan3": "Kuja Dosha & Papa Samya: Mars energy balance and overall chart intensity.",
     "pdfGuideMilan4": "Dasha Sandhi: Flags overlapping major life-chapter transitions between partners.",
     "pdfGuideKutumba1": "Family Mini-Charts: Side-by-side snapshot of rising sign and guiding Moon star.",
     "pdfGuideKutumba2": "10-Year Dasha Gantt: Overlapping household chapters across the coming decade.",
-    "pdfGuideKutumba3": "House Cross-Checks: 9th house (Father/ancestors) and 4th house (Mother/home).",
+    "pdfGuideKutumba3": "House Cross-Checks: 9th House (Father/Ancestors), 4th House (Mother/Home), 7th House (Husband/Partnership), and 3rd/11th Houses (Siblings).",
     "pdfGuideKutumba4": "Shared Remedies (Page 2): Simple joint routines for household steadiness.",
     "pdfGuideMuhurta1": "Auspicious Window: Local date and time block favoring the chosen event.",
     "pdfGuideMuhurta2": "Tarabala & Chandrabala: Checks day star and Moon alignment with your birth Moon.",
-    "pdfGuideMuhurta3": "Quality & Filters: Highlights Abhijit hours; excludes Rikta/Vishti/Panchaka/Sankranti.",
+    "pdfGuideMuhurta3": "Quality & Filters: Highlights Abhijit hours; excludes Rikta, Vishti, Panchaka, and Sankranti.",
     "pdfLineDob": "Date of Birth",
     "pdfLineBalance": "Dasha Balance",
     "pdfLineActive": "Active",
@@ -943,7 +947,7 @@
     "pdfLineRemedy": "Remedy Guardrail",
     "pdfSavNoteStrong": "Strongest SAV support sits in House {{maxH}} ({{maxB}} bindus); pace commitments in House {{minH}} ({{minB}} bindus).",
     "pdfTimingNote": "Active timing centers on {{dasha}}; align major decisions with favorable Tarabala and Chandrabala.",
-    "pdfRemedyDefault": "Prefer non-invasive charity, mantra, and discipline practices; avoid strengthening gemstones for Maraka, Badhaka, or Dusthana lords.",
+    "pdfRemedyDefault": "Prefer non-invasive charity, mantra, and discipline practices; avoid strengthening gemstones for Maraka, Badhaka, or Dusthana Lords.",
     "pdfGajaKesari": "Gaja Kesari Yoga — Moon & Jupiter in mutual Kendra support wisdom and resilience.",
     "pdfBudhaditya": "Budhaditya Yoga — Sun & Mercury conjoined in {{rashi}}.",
     "pdfKujaActive": "Kuja Dosha (House {{house}}) — Cancellation: {{status}}",
@@ -1018,13 +1022,17 @@
     "evalDateLabel": "Evaluated",
     "dashaSyncClear": "MD/AD Timing",
     "sisterCheckTitle": "3rd/11th Sister (Mars / Mercury)",
+    "brotherCheckTitle": "3rd/11th Brother · Bhratru Bhava (Mars / Mercury)",
+    "bhratruBadge": "3rd/11th House · Bhratru Bhava",
+    "causeBhratru": "3rd/11th House (Bhratru Bhava) · {{mars}} (Mangala) / {{mercury}} (Budha) → {{relation}}",
+    "ceBhratru": "3rd/11th House (Bhratru Bhava) with {{mars}} (Mangala) and {{mercury}} (Budha) guides sibling courage, communication, and mutual gains with {{relation}}.",
     "husbandCheckTitle": "7th House Kalatra Bhava (Jupiter / 7th Lord)",
     "kalatraBadge": "7th House · Kalatra Bhava",
-    "causeKalatra": "7th house (Kalatra Bhava) · {{karaka}} (Guru) · 7th lord {{lord}} → {{relation}}",
-    "causeKalatraFallback": "7th house (Kalatra Bhava) · {{karaka}} (Guru) · Rashi / Nakshatra Only (TOB Unknown)",
-    "ceKalatra": "7th house (Kalatra Bhava) with {{karaka}} (Guru) and 7th lord {{lord}} shapes partnership, commitment, and shared dharma with {{relation}}.",
-    "ceKalatraFallback": "{{karaka}} (Guru) guides partnership balance for {{relation}} while Lagna and 7th lord stay paused for unknown birth time.",
-    "ceDrishtiPair": "{{from}} casts a Parashari {{house}}th-house aspect onto {{to}}, sustaining guidance and coordination.",
+    "causeKalatra": "7th House (Kalatra Bhava) · {{karaka}} (Guru) · 7th Lord {{lord}} → {{relation}}",
+    "causeKalatraFallback": "7th House (Kalatra Bhava) · {{karaka}} (Guru) · Rashi / Nakshatra Only (TOB Unknown)",
+    "ceKalatra": "7th House (Kalatra Bhava) with {{karaka}} (Guru) and 7th Lord {{lord}} shapes partnership, commitment, and shared dharma with {{relation}}.",
+    "ceKalatraFallback": "{{karaka}} (Guru) guides partnership balance for {{relation}} while Lagna and 7th Lord stay paused for unknown birth time.",
+    "ceDrishtiPair": "{{from}} casts a Parashari {{house}}th-House aspect onto {{to}}, sustaining guidance and coordination.",
     "ceSatClear": "Outside Sade Sati and Ashtama Shani on this date.",
     "noCauses": "No acute cross-chart triggers at this evaluation date."
   },

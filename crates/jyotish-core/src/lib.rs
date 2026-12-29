@@ -189,7 +189,7 @@ pub fn evaluate_plate_compatibility(plate: &str, mulank: u8, bhagyank: u8, prese
     to_js(&numerology::evaluate_plate_compatibility(plate, mulank, bhagyank, preserve_master).map_err(domain_result_err)?)
 }
 
-/// Strictly parses an immediate-family role (`Father | Mother | Son | Daughter | Wife | Husband | Sister`).
+/// Strictly parses an immediate-family role (`Father | Mother | Son | Daughter | Wife | Husband | Sister | Brother`).
 #[wasm_bindgen]
 pub fn parse_immediate_relation(raw: &str) -> Result<JsValue, JsValue> {
     to_js(&kutumba::parse_immediate_relation(raw).map_err(domain_result_err)?)

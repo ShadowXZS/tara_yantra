@@ -60,7 +60,7 @@ fn mk_edge(id: &str, from: &str, to: &str, rel: ImmediateRelation, alt: Option<&
 }
 
 #[test]
-fn immediate_relation_parser_enforces_strict_seven_roles() {
+fn immediate_relation_parser_enforces_strict_eight_roles() {
     let valid = [
         ("Father", ImmediateRelation::Father, "F"),
         ("Mother", ImmediateRelation::Mother, "M"),
@@ -69,6 +69,7 @@ fn immediate_relation_parser_enforces_strict_seven_roles() {
         ("Wife", ImmediateRelation::Wife, "W"),
         ("Husband", ImmediateRelation::Husband, "H"),
         ("Sister", ImmediateRelation::Sister, "Si"),
+        ("Brother", ImmediateRelation::Brother, "Br"),
     ];
     for (raw, expected, initial) in valid {
         let parsed = parse_immediate_relation(raw).expect(raw);
@@ -76,9 +77,10 @@ fn immediate_relation_parser_enforces_strict_seven_roles() {
         assert_eq!(relation_initial(parsed), initial);
     }
     assert_eq!(format_compact_relation_graha(ImmediateRelation::Sister, GrahaId::Jupiter), "Si:Ju");
+    assert_eq!(format_compact_relation_graha(ImmediateRelation::Brother, GrahaId::Mars), "Br:Ma");
     assert_eq!(format_compact_relation_graha(ImmediateRelation::Father, GrahaId::Sun), "F:Su");
     assert_eq!(format_compact_relation_graha(ImmediateRelation::Husband, GrahaId::Jupiter), "H:Ju");
-    for invalid in ["Brother", "Friend", "Uncle", ""] {
+    for invalid in ["Friend", "Uncle", "Cousin", ""] {
         let err = parse_immediate_relation(invalid).expect_err(invalid);
         assert_eq!(err.code, DomainErrorCode::InvalidFamilyEdge);
     }
@@ -709,4 +711,61 @@ fn husband_role_maps_to_7th_house_jupiter_and_preserves_tob_unknown_and_legacy_c
     let unk_kb = unk_pair.cause_effects.iter().find(|c| c.cause_kind == "kalatraBhava").expect("unk kalatraBhava");
     assert_eq!(unk_kb.target_house, None);
     assert!(unk_kb.astrological_cause.contains("Jupiter"));
+}
+
+#[test]
+fn brother_role_maps_to_3rd_11th_bhratru_bhava_with_multi_brother_and_legacy_compat() {
+    use serde::de::value::{BorrowedStrDeserializer, Error as DeError};
+    use serde::Deserialize;
+
+    let br_de = ImmediateRelation::deserialize(BorrowedStrDeserializer::<DeError>::new("Brother"))
+        .expect("deserialize Brother");
+    assert_eq!(br_de, ImmediateRelation::Brother);
+    let sis_de = ImmediateRelation::deserialize(BorrowedStrDeserializer::<DeError>::new("Sister"))
+        .expect("deserialize legacy Sister");
+    assert_eq!(sis_de, ImmediateRelation::Sister);
+
+    let mut client = compute_chart(&mk_input("client", "1992-07-14", "07:20:00")).expect("client");
+    let mut bro1 = compute_chart(&mk_input("bro1", "1994-03-11", "09:15:00")).expect("bro1");
+    let mut bro2_in = mk_input("bro2", "1997-08-22", "12:00:00");
+    bro2_in.birth_time_approximate = true;
+    let bro2 = compute_chart(&bro2_in).expect("bro2");
+
+    // Aries Lagna => 3rd house Gemini (Mercury), 11th house Aquarius (Saturn).
+    client.ascendant_deg = 10.0;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Mars).expect("c mars").sign_index = 2;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Mercury).expect("c merc").sign_index = 1;
+    bro1.grahas.iter_mut().find(|g| g.graha == GrahaId::Mars).expect("b1 mars").sign_index = 2;
+    bro1.grahas.iter_mut().find(|g| g.graha == GrahaId::Mercury).expect("b1 merc").sign_index = 1;
+
+    let req = KutumbaRequest {
+        primary_id: "client".into(),
+        members: vec![client, bro1, bro2],
+        edges: vec![
+            mk_edge("eb1", "bro1", "client", ImmediateRelation::Brother, None),
+            mk_edge("eb2", "bro2", "client", ImmediateRelation::Brother, None),
+        ],
+        target_jd_ut: 2461403.0,
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("brother kutumba report");
+    assert!(report.role_warnings.is_empty(), "multiple brothers must not trigger sole-role warnings");
+    assert_eq!(report.brother_cross_checks.len(), 2);
+
+    let bc1 = report.brother_cross_checks.iter().find(|c| c.brother_id == "bro1").expect("bro1 check");
+    assert_eq!(bc1.house_3_lord, Some(GrahaId::Mercury));
+    assert_eq!(bc1.house_11_lord, Some(GrahaId::Saturn));
+    assert!(bc1.mars_sign_match);
+    assert!(bc1.mercury_sign_match);
+    assert!(!bc1.tob_unknown_fallback);
+
+    let bc2 = report.brother_cross_checks.iter().find(|c| c.brother_id == "bro2").expect("bro2 check");
+    assert!(bc2.tob_unknown_fallback);
+
+    let pair = report.house_mesh.iter().find(|p| p.member_id == "bro1").expect("bro1 mesh pair");
+    assert_eq!(pair.relation, ImmediateRelation::Brother);
+    let bb = pair.cause_effects.iter().find(|c| c.cause_kind == "bhratruBhava").expect("bhratruBhava");
+    assert_eq!(bb.target_house, Some(3));
+    assert!(bb.astrological_cause.contains("Bhratru Bhava"));
+    assert!(bb.astrological_cause.contains("Mars"));
 }

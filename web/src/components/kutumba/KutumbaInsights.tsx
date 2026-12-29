@@ -4,7 +4,7 @@ import { getGrahaName, getRashiName, getRelationLabel, translate } from "../../i
 import type { ChartOutput, Language } from "../../types/contracts";
 import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
-import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
+import { deriveBidirectionalImpacts, deriveBrotherCrossChecks, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
 import { getTransitStateAt } from "../../state/timeTravel";
 import { getMaskedByokConfig } from "../../storage/localPrefs";
 import type { ByokRequestState } from "../../types/state";
@@ -29,7 +29,7 @@ type WindowKind = "Golden" | "Balanced" | "Mixed" | "Pressure";
 const LO_SHU_ORDER: readonly number[] = [4, 9, 2, 3, 5, 7, 8, 1, 6];
 const PHASE_META: Record<SaturnPhaseName, string> = {
   SadeSatiRising: "12th from Moon: watch sleep, relocation costs, and quiet preparation (~2.5 yrs).",
-  SadeSatiPeak: "Over natal Moon: restructuring of mind, health, and responsibility (~2.5 yrs).",
+  SadeSatiPeak: "Over Natal Moon: restructuring of mind, health, and responsibility (~2.5 yrs).",
   SadeSatiSetting: "2nd from Moon: recalibrates finances, speech, and asset security (~2.5 yrs).",
   AshtamaShani: "8th from Moon: patience, health checks, and avoiding sudden leverage.",
   None: "Outside Sade Sati and Ashtama Shani pressure windows.",
@@ -103,7 +103,7 @@ function SaturnPanel(p: { readonly lang: Language; readonly kundalis: readonly M
 }
 
 function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly kundalis: readonly MemberKundaliRecord[]; readonly cursorDateIso: string; readonly primaryChart?: ChartOutput | undefined; readonly primaryTobUnknown?: boolean | undefined }) {
-  const checks = deriveHouseCrossChecks(p.members, p.kundalis); const sisChecks = deriveSisterCrossChecks(p.members, p.kundalis); const husChecks = deriveHusbandCrossChecks(p.members, p.kundalis, p.primaryChart, p.primaryTobUnknown);
+  const checks = deriveHouseCrossChecks(p.members, p.kundalis); const sisChecks = deriveSisterCrossChecks(p.members, p.kundalis); const broChecks = deriveBrotherCrossChecks(p.members, p.kundalis); const husChecks = deriveHusbandCrossChecks(p.members, p.kundalis, p.primaryChart, p.primaryTobUnknown);
   const years = buildWindows(p.kundalis, p.cursorDateIso);
   const gCnt = years.filter((y) => y.window === "Golden").length; const pCnt = years.filter((y) => y.window === "Pressure" || y.window === "Mixed").length; const bCnt = years.filter((y) => y.window === "Balanced").length;
   return (
@@ -112,8 +112,8 @@ function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members:
         <strong>{translate("ui.parentalTitle", p.lang)}</strong>
         {checks.length > 0 ? checks.map((c) => <p key={c.relation} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${c.house} · ${getRelationLabel(c.relation, p.lang)} (${c.name})`}</span>{p.lang === "en" ? ` ${c.explanation}` : ""}</p>) : <p className="ty-ki-muted">{translate("ui.parentalEmpty", p.lang)}</p>}
         {husChecks.map((h) => <p key={h.memberId} className="ty-ki-prose"><span className={h.lagnaAware ? "ty-ki-pill ty-ki-ok" : "ty-ki-pill ty-ki-warn"}>{`${translate("mesh.husbandCheckTitle", p.lang)} · ${h.name}${h.house7Lord ? ` (${getGrahaName(h.house7Lord, p.lang)})` : ""}`}</span>{p.lang === "en" ? ` ${h.explanation}` : ""}</p>)}
-        {sisChecks.map((s) => <p key={s.memberId} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${translate("mesh.sisterCheckTitle", p.lang)} · ${s.name}`}</span>{p.lang === "en" ? ` ${s.explanation}` : ""}</p>)}
-        {p.lang === "en" ? <PlainNote lang={p.lang} text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security; Husband's 7th house (Kalatra Bhava) with Jupiter (Guru) and 7th lord reflects partnership and shared dharma; Sister's 3rd/11th line reflects courage and mutual gains." /> : null}
+        {sisChecks.map((s) => <p key={s.memberId} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${translate("mesh.sisterCheckTitle", p.lang)} · ${s.name}`}</span>{p.lang === "en" ? ` ${s.explanation}` : ""}</p>)}{broChecks.map((b) => <p key={b.memberId} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${translate("mesh.brotherCheckTitle", p.lang)} · ${b.name}`}</span>{p.lang === "en" ? ` ${b.explanation}` : ""}</p>)}
+        {p.lang === "en" ? <PlainNote lang={p.lang} text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security; Husband's 7th House (Kalatra Bhava) with Jupiter (Guru) and 7th Lord reflects partnership and shared dharma; Sister's and Brother's 3rd/11th House (Bhratru Bhava) line reflects courage, communication, and mutual gains." /> : null}
       </div>
       <div className="ty-ki-sub" aria-label={translate("ui.windowsTitle", p.lang)}>
         <strong>{translate("ui.windowsTitle", p.lang)}</strong>

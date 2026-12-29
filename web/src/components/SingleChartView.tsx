@@ -1,65 +1,54 @@
+import { useState } from "react";
 import { getGrahaName, getNakshatraName, getRashiName, translate } from "../i18n/i18n";
+import { projectChartForMode, type ChartDisplayMode } from "../state/consultationStore";
+import { formatDDMMYYYY } from "../utils/dateFormat";
 import { GocharaDashaTimeline, type GocharaDashaTimelineProps } from "./GocharaDashaTimeline";
 import { NorthIndianChart } from "./NorthIndianChart";
 import { SouthIndianChart, type FamilyChartMarker } from "./SouthIndianChart";
-import {
-  GRAHA_MEANING, HOUSE_INFO, LORDS, describePlanetInHouse, getDrishtiHouses,
-  getPlanetBadges, houseSignIndex, normDeg, resolveKpSubLord,
-} from "./inspector/HouseTabContent";
+import { GRAHA_MEANING, HOUSE_INFO, LORDS, describePlanetInHouse, getDrishtiHouses, getPlanetBadges, houseSignIndex, normDeg, resolveKpSubLord } from "./inspector/HouseTabContent";
 import type { ChartOutput, DecadeTimelineSpan, GrahaId, Language } from "../types/contracts";
 
 export type ChartLayoutStyle = "south" | "north";
 export interface SingleChartViewProps {
   readonly chart: ChartOutput; readonly language: Language; readonly layout: ChartLayoutStyle;
   readonly selectedHouseNumber: number | null; readonly selectedGraha?: GrahaId | null;
+  readonly chartMode?: ChartDisplayMode; readonly transitDateIso?: string;
   readonly detailsExpanded?: boolean; readonly familyMarkers?: readonly FamilyChartMarker[];
   readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>;
   readonly timeline?: GocharaDashaTimelineProps; readonly decadeTimeline?: DecadeTimelineSpan;
   readonly timelineShiftHouses?: readonly number[]; readonly clientName?: string; readonly motionReduced?: boolean;
   readonly onLayoutChange: (next: ChartLayoutStyle) => void;
+  readonly onChartModeChange?: (next: ChartDisplayMode) => void;
   readonly onSelectHouse: (houseNumber: number) => void; readonly onSelectGraha?: (graha: GrahaId) => void;
   readonly onToggleDetails?: (expanded: boolean) => void;
 }
 
-const VIEW_CSS = `
-.ty-scv{box-sizing:border-box;width:100%;min-width:0;background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2);align-items:stretch;justify-items:stretch}
+const VIEW_CSS = `.ty-scv{box-sizing:border-box;width:100%;min-width:0;background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2);align-items:stretch;justify-items:stretch}
 .ty-scv-bar{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
-.ty-scv-seg{display:inline-flex;padding:var(--space-1);border-radius:var(--radius-md);border:1px solid var(--color-border-subtle);background:var(--color-surface-muted);gap:var(--space-1)}
+.ty-scv-seg{display:inline-flex;flex-wrap:wrap;padding:var(--space-1);border-radius:var(--radius-md);border:1px solid var(--color-border-subtle);background:var(--color-surface-muted);gap:var(--space-1)}
 .ty-scv-opt,.ty-scv-btn{padding:0 var(--space-4);border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-muted);font-size:var(--text-label);font-weight:600;cursor:pointer}
-.ty-scv-opt:hover,.ty-scv-btn:hover{border-color:var(--color-border-accent)}
-.ty-scv-opt[aria-pressed="true"]{background:var(--color-surface-elevated);border-color:var(--color-border-accent);color:var(--color-text-accent)}
-.ty-scv-btn{border-color:var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary)}
-.ty-scv-btn[aria-expanded="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}
+.ty-scv-opt:hover,.ty-scv-btn:hover{border-color:var(--color-border-accent)}.ty-scv-opt[aria-pressed="true"]{background:var(--color-surface-elevated);border-color:var(--color-border-accent);color:var(--color-text-accent)}
+.ty-scv-btn{border-color:var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary)}.ty-scv-btn[aria-expanded="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}
+.ty-scv-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-accent);background:var(--color-surface-base);color:var(--color-text-accent);font-size:var(--text-caption);font-weight:600}
 .ty-scv-canvas,.ty-scv-summary{box-sizing:border-box;width:100%;background:var(--color-surface-base);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3)}
-.ty-scv-canvas{display:grid;justify-items:center;align-items:center}
-.ty-scv-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2)}
-.ty-scv-stat{display:grid;gap:var(--space-1);min-width:0}
-.ty-scv-k{font-size:var(--text-caption);color:var(--color-text-muted);font-weight:600}
-.ty-scv-v{font-size:var(--text-body-sm);color:var(--color-text-primary);font-weight:600}
-.ty-scv-wrap{box-sizing:border-box;width:100%;overflow-x:auto}
-.ty-scv-table{width:100%;border-collapse:collapse;font-size:var(--text-caption)}
+.ty-scv-canvas{display:grid;justify-items:center;align-items:center}.ty-scv-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2)}
+.ty-scv-stat{display:grid;gap:var(--space-1);min-width:0}.ty-scv-k{font-size:var(--text-caption);color:var(--color-text-muted);font-weight:600}.ty-scv-v{font-size:var(--text-body-sm);color:var(--color-text-primary);font-weight:600}
+.ty-scv-wrap{box-sizing:border-box;width:100%;overflow-x:auto}.ty-scv-table{width:100%;border-collapse:collapse;font-size:var(--text-caption)}
 .ty-scv-table th,.ty-scv-table td{padding:var(--space-2);border-bottom:1px solid var(--color-border-subtle);text-align:left;vertical-align:top;line-height:var(--leading-snug)}
-.ty-scv-table tr[data-selected="true"]{background:var(--color-surface-muted)}
-.ty-scv-sub{display:block;color:var(--color-text-muted);margin-top:2px}
-.ty-scv-tl{width:100%;min-width:0}
-`;
+.ty-scv-table tr[data-selected="true"]{background:var(--color-surface-muted)}.ty-scv-sub{display:block;color:var(--color-text-muted);margin-top:2px}.ty-scv-tl{width:100%;min-width:0}`;
 
-function deriveTimelineShiftHouses(props: SingleChartViewProps): readonly number[] {
+function deriveTimelineShiftHouses(props: SingleChartViewProps, chart: ChartOutput): readonly number[] {
   if (props.timelineShiftHouses && props.timelineShiftHouses.length > 0) return props.timelineShiftHouses;
   const cursor = props.timeline?.cursorDateIso;
   if (!cursor || !props.decadeTimeline) return [];
   const active = props.decadeTimeline.events.filter((e) => e.isoDate === cursor);
   if (active.length === 0) return [];
   const houses = new Set<number>();
-  for (const ev of active) {
-    for (const g of props.chart.grahas) {
-      if (ev.label.toLowerCase().includes(g.graha.toLowerCase())) houses.add(g.houseNumber);
-    }
-  }
+  for (const ev of active) for (const g of chart.grahas) if (ev.label.toLowerCase().includes(g.graha.toLowerCase())) houses.add(g.houseNumber);
   return [...houses];
 }
 
-function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly clientName?: string | undefined }) {
+function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly lang: Language; readonly mode: ChartDisplayMode; readonly transitDateIso: string; readonly selectedHouse: number | null; readonly clientName?: string | undefined }) {
   const ascIdx = Math.floor(normDeg(p.chart.ascendantDeg) / 30);
   const lagnaDeg = normDeg(p.chart.ascendantDeg % 30).toFixed(1);
   const moon = p.chart.grahas.find((g) => g.graha === "Moon");
@@ -67,9 +56,11 @@ function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly lang: Lang
   const hLord = LORDS[houseSignIndex(p.chart, house)] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === hLord);
   const nakText = moon ? `${getNakshatraName(moon.nakshatraIndex, p.lang)} P${moon.pada}` : translate("chartView.pending", p.lang);
+  const chartLabel = p.mode === "gochara" ? translate("chartView.gocharaChart", p.lang) : (p.clientName?.trim() || translate("chartView.natalChart", p.lang));
   return (
     <div className="ty-scv-summary ty-numeric" aria-label={translate("chartView.summaryAria", p.lang)}>
-      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.chart", p.lang)}</span><span className="ty-scv-v">{p.clientName?.trim() || translate("chartView.natalChart", p.lang)}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.chart", p.lang)}</span><span className="ty-scv-v">{chartLabel}</span></div>
+      {p.mode === "gochara" ? <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.transitDate", p.lang)}</span><span className="ty-scv-v">{formatDDMMYYYY(p.transitDateIso)}</span></div> : null}
       <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.lagna", p.lang)}</span><span className="ty-scv-v">{`${getRashiName(ascIdx, p.lang)} ${lagnaDeg}°`}</span></div>
       <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.moonSign", p.lang)}</span><span className="ty-scv-v">{moon ? getRashiName(moon.signIndex, p.lang) : translate("chartView.pending", p.lang)}</span></div>
       <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.nakshatra", p.lang)}</span><span className="ty-scv-v">{nakText}</span></div>
@@ -93,8 +84,7 @@ function DecadeSummaryStrip(p: { readonly span: DecadeTimelineSpan; readonly lan
 function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutput; readonly lang: Language; readonly selected: boolean; readonly onSelectHouse: (n: number) => void }) {
   const sIdx = houseSignIndex(p.chart, p.house); const lord = LORDS[sIdx] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === lord); const info = HOUSE_INFO[p.house] ?? HOUSE_INFO[1]!;
-  const occ = p.chart.grahas.filter((g) => g.houseNumber === p.house);
-  const gName = (id: GrahaId): string => getGrahaName(id, p.lang);
+  const occ = p.chart.grahas.filter((g) => g.houseNumber === p.house); const gName = (id: GrahaId): string => getGrahaName(id, p.lang);
   return (
     <tr data-selected={p.selected ? "true" : "false"} onClick={() => p.onSelectHouse(p.house)} style={{ cursor: "pointer" }}>
       <td><strong>{translate("chart.houseLabel", p.lang, { house: p.house })}</strong><span className="ty-scv-sub">{getRashiName(sIdx, p.lang)}</span>{p.lang === "en" ? <span className="ty-scv-sub">{info.theme}</span> : null}<span className="ty-scv-sub">{`${translate("chartView.lordLabel", p.lang)}: ${gName(lord)}${lPos ? ` (${lPos.houseNumber})` : ""} · ${translate("chartView.karakaLabel", p.lang)}: ${gName(info.karaka)}`}</span></td>
@@ -117,32 +107,37 @@ function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Lang
 }
 
 export function SingleChartView(props: SingleChartViewProps) {
-  const shiftHouses = deriveTimelineShiftHouses(props);
+  const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
+  const mode: ChartDisplayMode = props.chartMode ?? localMode;
+  const setMode = (next: ChartDisplayMode): void => { if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
+  const activeDate = props.transitDateIso ?? props.timeline?.cursorDateIso ?? "2026-12-29";
+  const displayChart = mode === "gochara" ? projectChartForMode(props.chart, "gochara", activeDate, props.chart.input.birthTimeApproximate) : props.chart;
+  const shiftHouses = deriveTimelineShiftHouses(props, displayChart);
   const shared = {
-    chart: props.chart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: props.onSelectHouse,
-    ...(shiftHouses.length > 0 ? { timelineShiftHouses: shiftHouses } : {}),
-    ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}),
-    ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}),
-    ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}),
-    ...(props.motionReduced !== undefined ? { motionReduced: props.motionReduced } : {}),
-    ...(props.clientName !== undefined ? { clientName: props.clientName } : {}),
+    chart: displayChart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: props.onSelectHouse,
+    ...(shiftHouses.length > 0 ? { timelineShiftHouses: shiftHouses } : {}), ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}),
+    ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}), ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}),
+    ...(props.motionReduced !== undefined ? { motionReduced: props.motionReduced } : {}), ...(props.clientName !== undefined ? { clientName: props.clientName } : {}),
     ...(props.onSelectGraha !== undefined ? { onSelectGraha: props.onSelectGraha } : {}),
   };
   return (
     <><style>{VIEW_CSS}</style>
-      <div className="ty-scv" data-active-layout={props.layout}>
+      <div className="ty-scv" data-active-layout={props.layout} data-chart-mode={mode}>
         <div className="ty-scv-bar no-print">
           <div role="group" aria-label={translate("chartView.layoutAria", props.language)} className="ty-scv-seg">
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>{translate("chart.northIndian", props.language)}</button>
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>{translate("chart.southIndian", props.language)}</button>
           </div>
+          <div role="group" aria-label={translate("chartView.modeAria", props.language)} className="ty-scv-seg">
+            <button type="button" data-mode-btn="natal" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={mode === "natal"} title={translate("chartView.modeNatalTooltip", props.language)} onClick={() => setMode("natal")}>{translate("chartView.modeNatal", props.language)}</button>
+            <button type="button" data-mode-btn="gochara" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={mode === "gochara"} title={translate("chartView.modeGocharaTooltip", props.language)} onClick={() => setMode("gochara")}>{translate("chartView.modeGochara", props.language)}</button>
+          </div>
+          {mode === "gochara" ? <span className="ty-scv-pill ty-numeric">{`${translate("chartView.transitDate", props.language)}: ${formatDDMMYYYY(activeDate)}`}</span> : null}
         </div>
-        <div key={props.layout} className="ty-scv-canvas">
-          {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
-        </div>
-        <ChartSummaryStrip chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
+        <div key={props.layout} className="ty-scv-canvas">{props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}</div>
+        <ChartSummaryStrip chart={displayChart} lang={props.language} mode={mode} transitDateIso={activeDate} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
         {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} lang={props.language} /> : null}
-        {props.detailsExpanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
+        {props.detailsExpanded ? <HouseDetailsTable chart={displayChart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
         {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} language={props.timeline.language ?? props.language} /></div> : null}
       </div>
     </>

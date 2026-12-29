@@ -566,7 +566,14 @@
     "conjunctionCue": "Tight conjunction",
     "chalitShiftCue": "Chalit shift",
     "sandhiCue": "Sandhi",
-    "shiftCue": "Shift"
+    "shiftCue": "Shift",
+    "modeAria": "Chart display mode",
+    "modeNatal": "Natal (Janma)",
+    "modeGochara": "Current Transit (Gochara)",
+    "modeNatalTooltip": "Shows planetary positions from the birth moment.",
+    "modeGocharaTooltip": "Shows current transit planetary positions mapped to this chart.",
+    "gocharaChart": "Current Transit (Gochara)",
+    "transitDate": "Transit Date"
   },
   "onboarding": {
     "desc": "Enter birth details to begin a private, local-first consultation on this device.",

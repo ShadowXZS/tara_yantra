@@ -7,7 +7,7 @@ import { HouseMeshInspector } from "../components/kutumba/HouseMeshInspector";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { getNakshatraName, getRashiName, getRelationLabel, translate } from "../i18n/i18n";
-import { SOLE_KUTUMBA_ROLES, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
+import { SOLE_KUTUMBA_ROLES, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ChartDisplayMode, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
 import { IMMEDIATE_RELATIONS, type ChartOutput, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -17,6 +17,7 @@ import { to24HourTime, type Meridiem } from "../utils/timeFormat";
 export interface KutumbaPageProps {
   readonly store?: ConsultationStore; readonly members: readonly KutumbaMemberRecord[]; readonly edges: readonly FamilyImpactEdge[];
   readonly kutumbaError?: string | null; readonly cursorDateIso: string; readonly language?: Language;
+  readonly chartMode?: ChartDisplayMode; readonly onChartModeChange?: (next: ChartDisplayMode) => void;
   readonly playback: PlaybackStatus; readonly stepUnit: TimeStepUnit;
   readonly birthDateIso?: string; readonly moonLongitudeDeg?: number; readonly primaryId?: string;
   readonly primaryName?: string; readonly primaryChart?: ChartOutput; readonly memberChartsById?: Readonly<Record<string, ChartOutput>>;
@@ -103,14 +104,16 @@ function MemberForm(p: { readonly members: readonly KutumbaMemberRecord[]; reado
 }
 
 function useLiveKutumba(props: KutumbaPageProps) {
-  const [, bump] = useState(0);
+  const [, bump] = useState(0); const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
   useEffect(() => { if (!props.store) return; return props.store.subscribe(() => bump((n) => n + 1)); }, [props.store]);
   const st = props.store?.getState(); const members = st ? st.kutumbaMembers : props.members;
   const pChart = props.primaryChart ?? (st?.chart.status === "SUCCESS" ? st.chart.data : undefined);
   const pName = props.primaryName ?? st?.activeClient.fullName ?? "";
   const pDob = props.birthDateIso ?? st?.activeClient.birthDateIso ?? "";
   const pTobUnk = Boolean(st?.activeClient.birthTimeApproximate || pChart?.input.birthTimeApproximate);
-  return { members, error: st ? st.kutumbaError : props.kutumbaError, primaryDob: pDob, primaryId: props.primaryId ?? st?.primaryProfileId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: st?.activeClient.placeLabel ?? "", primaryTime: st?.activeClient.birthTimeLocal ?? "", primaryLat: st?.activeClient.latitudeDeg ?? 0, primaryLon: st?.activeClient.longitudeDeg ?? 0, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
+  const chartMode: ChartDisplayMode = props.chartMode ?? st?.chartMode ?? localMode;
+  const setChartMode = (next: ChartDisplayMode): void => { if (props.store) props.store.setChartMode(next); if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
+  return { members, error: st ? st.kutumbaError : props.kutumbaError, chartMode, setChartMode, primaryDob: pDob, primaryId: props.primaryId ?? st?.primaryProfileId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: st?.activeClient.placeLabel ?? "", primaryTime: st?.activeClient.birthTimeLocal ?? "", primaryLat: st?.activeClient.latitudeDeg ?? 0, primaryLon: st?.activeClient.longitudeDeg ?? 0, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
 }
 export function KutumbaPage(props: KutumbaPageProps) {
   const live = useLiveKutumba(props); const lang: Language = props.language ?? "en";
@@ -119,9 +122,9 @@ export function KutumbaPage(props: KutumbaPageProps) {
   const meshPairs = live.members.length > 0 ? deriveHouseMesh(primaryRec, live.members, props.cursorDateIso, live.primaryChart, props.memberChartsById) : [];
   const handleScan = (): void => { const seeds = props.store ? props.store.scanFamilyMuhurta() : deriveMuhurtaSeeds(live.members); props.onScanFamilyMuhurta?.(seeds); };
   return (
-    <><style>{KT_CSS}</style><div className="ty-kt" lang={lang}>
+    <><style>{KT_CSS}</style><div className="ty-kt" lang={lang} data-kutumba-chart-mode={live.chartMode}>
       <div className="ty-kt-card">
-        <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2><button type="button" className="ty-touch-target ty-kt-btn ty-kt-cta" disabled={live.members.length === 0} onClick={handleScan}>{translate("ui.scanFamilyMuhurta", lang)}</button></div>
+        <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2><div className="ty-kt-row no-print"><div role="group" aria-label={translate("chartView.modeAria", lang)} className="ty-kt-ampm"><button type="button" data-mode-btn="natal" className="ty-touch-target ty-kt-ap" aria-pressed={live.chartMode === "natal"} title={translate("chartView.modeNatalTooltip", lang)} onClick={() => live.setChartMode("natal")}>{translate("chartView.modeNatal", lang)}</button><button type="button" data-mode-btn="gochara" className="ty-touch-target ty-kt-ap" aria-pressed={live.chartMode === "gochara"} title={translate("chartView.modeGocharaTooltip", lang)} onClick={() => live.setChartMode("gochara")}>{translate("chartView.modeGochara", lang)}</button></div>{live.chartMode === "gochara" ? <span className="ty-kt-pill ty-numeric">{formatDDMMYYYY(props.cursorDateIso)}</span> : null}<button type="button" className="ty-touch-target ty-kt-btn ty-kt-cta" disabled={live.members.length === 0} onClick={handleScan}>{translate("ui.scanFamilyMuhurta", lang)}</button></div></div>
         <p className="ty-kt-muted">{translate("ui.kutumbaDesc", lang)}</p>
         {live.error ? <p className="ty-kt-err" role="alert">{live.error}</p> : null}
       </div>
@@ -135,7 +138,7 @@ export function KutumbaPage(props: KutumbaPageProps) {
           </div>
         ); })}
       </section>
-      <HouseholdKundaliStrip clientName={live.primaryName} clientBirthDateIso={live.primaryDob} clientChart={live.primaryChart} clientTobUnknown={live.primaryTobUnknown} memberKundalis={kundalis} chartsById={props.memberChartsById} language={lang} />
+      <HouseholdKundaliStrip clientName={live.primaryName} clientBirthDateIso={live.primaryDob} clientChart={live.primaryChart} clientTobUnknown={live.primaryTobUnknown} memberKundalis={kundalis} chartsById={props.memberChartsById} chartMode={live.chartMode} cursorDateIso={props.cursorDateIso} onChartModeChange={live.setChartMode} language={lang} />
       <HouseMeshInspector pairs={meshPairs} language={lang} />
       {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} language={lang} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
       <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} language={lang} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />

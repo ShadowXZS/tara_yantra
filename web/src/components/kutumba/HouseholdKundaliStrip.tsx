@@ -2,22 +2,22 @@ import { useState } from "react";
 import { NorthIndianChart } from "../NorthIndianChart";
 import { SouthIndianChart } from "../SouthIndianChart";
 import { getGrahaName, getNakshatraName, getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
-import type { MemberKundaliRecord } from "../../state/consultationStore";
+import { projectChartForMode, type ChartDisplayMode, type MemberKundaliRecord } from "../../state/consultationStore";
 import type { ChartOutput, GrahaId, Language } from "../../types/contracts";
 import { formatDDMMYYYY } from "../../utils/dateFormat";
 
 export interface HouseholdKundaliStripProps {
-  readonly clientName: string;
-  readonly clientBirthDateIso: string;
-  readonly clientChart?: ChartOutput | undefined;
-  readonly clientTobUnknown?: boolean | undefined;
+  readonly clientName: string; readonly clientBirthDateIso: string;
+  readonly clientChart?: ChartOutput | undefined; readonly clientTobUnknown?: boolean | undefined;
   readonly memberKundalis: readonly MemberKundaliRecord[];
   readonly chartsById?: Readonly<Record<string, ChartOutput>> | undefined;
   readonly defaultExpandedId?: string | null | undefined;
+  readonly chartMode?: ChartDisplayMode | undefined; readonly cursorDateIso?: string | undefined;
+  readonly onChartModeChange?: ((next: ChartDisplayMode) => void) | undefined;
   readonly language: Language;
 }
 
-const HKS_CSS = `.ty-hks{display:grid;gap:var(--space-4);background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-elevation-2);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-hks-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-hks-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-normal)}.ty-hks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-3)}.ty-hks-card{display:grid;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-hks-card[data-expanded="true"]{border-color:var(--color-border-accent)}.ty-hks-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-hks-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-hks-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-hks-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-hks-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer}.ty-hks-btn:hover{border-color:var(--color-border-accent)}.ty-hks-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-hks-exp{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);background:var(--color-surface-base)}.ty-hks-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-4);align-items:start}.ty-hks-tbl{width:100%;border-collapse:collapse;font-size:var(--text-caption)}.ty-hks-tbl th,.ty-hks-tbl td{padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--color-border-subtle);text-align:left}.ty-hks-tbl th{color:var(--color-text-muted);font-weight:600}`;
+const HKS_CSS = `.ty-hks{display:grid;gap:var(--space-4);background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-elevation-2);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-hks-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-hks-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-normal)}.ty-hks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-3)}.ty-hks-card{display:grid;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-hks-card[data-expanded="true"]{border-color:var(--color-border-accent)}.ty-hks-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-hks-seg{display:inline-flex;flex-wrap:wrap;padding:2px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted);gap:2px}.ty-hks-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-hks-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-hks-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-hks-acc{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-hks-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer}.ty-hks-btn:hover{border-color:var(--color-border-accent)}.ty-hks-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-hks-exp{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);background:var(--color-surface-base)}.ty-hks-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-4);align-items:start}.ty-hks-tbl{width:100%;border-collapse:collapse;font-size:var(--text-caption)}.ty-hks-tbl th,.ty-hks-tbl td{padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--color-border-subtle);text-align:left}.ty-hks-tbl th{color:var(--color-text-muted);font-weight:600}`;
 const NAK_LIST = ["ashwini","bharani","krittika","rohini","mrigashira","ardra","punarvasu","pushya","ashlesha","magha","purva phalguni","uttara phalguni","hasta","chitra","swati","vishakha","anuradha","jyeshtha","mula","purva ashadha","uttara ashadha","shravana","dhanishta","shatabhisha","purva bhadrapada","uttara bhadrapada","revati"] as const;
 const nakNameOf = (raw: string, lang: Language): string => {
   const idx = NAK_LIST.indexOf(raw.trim().toLowerCase() as (typeof NAK_LIST)[number]);
@@ -33,6 +33,15 @@ interface StripItem {
   readonly activeMd: GrahaId | null; readonly activeAd: GrahaId | null; readonly chart?: ChartOutput | undefined;
 }
 
+function ModeToggle(p: { readonly mode: ChartDisplayMode; readonly lang: Language; readonly onMode: (m: ChartDisplayMode) => void }) {
+  return (
+    <div role="group" aria-label={translate("chartView.modeAria", p.lang)} className="ty-hks-seg no-print">
+      <button type="button" data-mode-btn="natal" className="ty-touch-target ty-hks-btn" aria-pressed={p.mode === "natal"} title={translate("chartView.modeNatalTooltip", p.lang)} onClick={() => p.onMode("natal")}>{translate("chartView.modeNatal", p.lang)}</button>
+      <button type="button" data-mode-btn="gochara" className="ty-touch-target ty-hks-btn" aria-pressed={p.mode === "gochara"} title={translate("chartView.modeGocharaTooltip", p.lang)} onClick={() => p.onMode("gochara")}>{translate("chartView.modeGochara", p.lang)}</button>
+    </div>
+  );
+}
+
 function PlanetTable(p: { readonly chart: ChartOutput; readonly tobUnknown: boolean; readonly lang: Language }) {
   return (
     <table className="ty-hks-tbl ty-numeric">
@@ -43,10 +52,8 @@ function PlanetTable(p: { readonly chart: ChartOutput; readonly tobUnknown: bool
       </tr></thead>
       <tbody>{p.chart.grahas.map((g) => (
         <tr key={g.graha}>
-          <td>{getGrahaName(g.graha, p.lang)}</td>
-          <td>{getRashiName(g.signIndex, p.lang)}</td>
-          <td>{`${g.degreeInSign.toFixed(1)}°`}</td>
-          {!p.tobUnknown ? <td>{g.houseNumber}</td> : null}
+          <td>{getGrahaName(g.graha, p.lang)}</td><td>{getRashiName(g.signIndex, p.lang)}</td>
+          <td>{`${g.degreeInSign.toFixed(1)}°`}</td>{!p.tobUnknown ? <td>{g.houseNumber}</td> : null}
           <td>{`${getNakshatraName(g.nakshatraIndex, p.lang)} (${g.pada})`}</td>
           <td>{g.isRetrograde ? translate("mesh.retrograde", p.lang) : g.isCombust ? translate("mesh.combust", p.lang) : translate("mesh.direct", p.lang)}</td>
         </tr>
@@ -55,13 +62,17 @@ function PlanetTable(p: { readonly chart: ChartOutput; readonly tobUnknown: bool
   );
 }
 
-function ExpandedPanel(p: { readonly item: StripItem; readonly lang: Language; readonly layout: "south" | "north"; readonly onLayout: (l: "south" | "north") => void; readonly onClose: () => void }) {
+function ExpandedPanel(p: { readonly item: StripItem; readonly lang: Language; readonly mode: ChartDisplayMode; readonly cursorIso: string; readonly layout: "south" | "north"; readonly onMode: (m: ChartDisplayMode) => void; readonly onLayout: (l: "south" | "north") => void; readonly onClose: () => void }) {
   const [house, setHouse] = useState(1);
   return (
-    <div className="ty-hks-exp" role="region" aria-label={p.item.name}>
+    <div className="ty-hks-exp" role="region" aria-label={p.item.name} data-chart-mode={p.mode}>
       <div className="ty-hks-row">
-        <strong>{`${p.item.name} · ${p.item.badge}`}</strong>
         <div className="ty-hks-row">
+          <strong>{`${p.item.name} · ${p.item.badge}`}</strong>
+          {p.mode === "gochara" ? <span className="ty-hks-pill ty-hks-acc ty-numeric">{`${translate("chartView.modeGochara", p.lang)} · ${formatDDMMYYYY(p.cursorIso)}`}</span> : null}
+        </div>
+        <div className="ty-hks-row no-print">
+          <ModeToggle mode={p.mode} lang={p.lang} onMode={p.onMode} />
           {!p.item.tobUnknown && p.item.chart ? <>
             <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={p.layout === "south"} onClick={() => p.onLayout("south")}>{translate("mesh.southBtn", p.lang)}</button>
             <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={p.layout === "north"} onClick={() => p.onLayout("north")}>{translate("mesh.northBtn", p.lang)}</button>
@@ -82,56 +93,55 @@ function ExpandedPanel(p: { readonly item: StripItem; readonly lang: Language; r
   );
 }
 
+function projectItem(base: StripItem, mode: ChartDisplayMode, cursorIso: string, lang: Language): StripItem {
+  if (!base.chart || mode === "natal") return base;
+  const chart = projectChartForMode(base.chart, "gochara", cursorIso, base.tobUnknown);
+  const mo = chart.grahas.find((g) => g.graha === "Moon"); const su = chart.grahas.find((g) => g.graha === "Sun");
+  return { ...base, chart, moonSignIndex: mo?.signIndex ?? base.moonSignIndex, sunSignIndex: su?.signIndex ?? base.sunSignIndex, nakLabel: mo ? getNakshatraName(mo.nakshatraIndex, lang) : base.nakLabel, moonPada: mo?.pada ?? base.moonPada };
+}
+
 function clientToItem(p: HouseholdKundaliStripProps): StripItem {
   const c = p.clientChart; const tob = Boolean(p.clientTobUnknown || c?.input.birthTimeApproximate);
   const mo = c?.grahas.find((g) => g.graha === "Moon"); const su = c?.grahas.find((g) => g.graha === "Sun");
   const lagna = !tob && c ? Math.floor((((c.ascendantDeg % 360) + 360) % 360) / 30) : null;
-  return {
-    id: "__client__", name: p.clientName || translate("mesh.activeClient", p.language),
-    badge: translate("mesh.activeClient", p.language), dobIso: p.clientBirthDateIso,
-    tobUnknown: tob, lagnaSignIndex: lagna, moonSignIndex: mo?.signIndex ?? 0,
-    sunSignIndex: su?.signIndex ?? 0, nakLabel: mo ? getNakshatraName(mo.nakshatraIndex, p.language) : "—",
-    moonPada: mo?.pada ?? 1, activeMd: null, activeAd: null, chart: c,
-  };
+  return { id: "__client__", name: p.clientName || translate("mesh.activeClient", p.language), badge: translate("mesh.activeClient", p.language), dobIso: p.clientBirthDateIso, tobUnknown: tob, lagnaSignIndex: lagna, moonSignIndex: mo?.signIndex ?? 0, sunSignIndex: su?.signIndex ?? 0, nakLabel: mo ? getNakshatraName(mo.nakshatraIndex, p.language) : "—", moonPada: mo?.pada ?? 1, activeMd: null, activeAd: null, chart: c };
 }
 
 export function HouseholdKundaliStrip(props: HouseholdKundaliStripProps) {
   const { language: lang } = props;
   const [expandedId, setExpandedId] = useState<string | null>(props.defaultExpandedId ?? null);
   const [layout, setLayout] = useState<"south" | "north">("south");
-  const clientItem = clientToItem(props);
-  const items: readonly StripItem[] = [
-    clientItem,
-    ...props.memberKundalis.map((k): StripItem => ({
-      id: k.memberId, name: k.name, badge: getRelationLabel(k.role, lang), dobIso: k.birthDateIso,
-      tobUnknown: k.tobUnknown, lagnaSignIndex: k.tobUnknown ? null : k.lagnaSignIndex,
-      moonSignIndex: k.moonSignIndex, sunSignIndex: k.sunSignIndex,
-      nakLabel: nakNameOf(k.moonNakshatra, lang), moonPada: k.moonPada,
-      activeMd: k.activeMd, activeAd: k.activeAd, chart: k.chart ?? props.chartsById?.[k.memberId],
-    })),
+  const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
+  const mode: ChartDisplayMode = props.chartMode ?? localMode;
+  const cursorIso = props.cursorDateIso || "2026-12-29";
+  const setMode = (next: ChartDisplayMode): void => { if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
+  const rawItems: readonly StripItem[] = [
+    clientToItem(props),
+    ...props.memberKundalis.map((k): StripItem => ({ id: k.memberId, name: k.name, badge: getRelationLabel(k.role, lang), dobIso: k.birthDateIso, tobUnknown: k.tobUnknown, lagnaSignIndex: k.tobUnknown ? null : k.lagnaSignIndex, moonSignIndex: k.moonSignIndex, sunSignIndex: k.sunSignIndex, nakLabel: nakNameOf(k.moonNakshatra, lang), moonPada: k.moonPada, activeMd: k.activeMd, activeAd: k.activeAd, chart: k.chart ?? props.chartsById?.[k.memberId] })),
   ];
+  const items = rawItems.map((it) => projectItem(it, mode, cursorIso, lang));
   const expanded = items.find((it) => it.id === expandedId) ?? null;
   return (
-    <><style>{HKS_CSS}</style><section className="ty-hks" lang={lang} aria-label={translate("mesh.stripTitle", lang)}>
-      <div><h3 className="ty-hks-h3">{translate("mesh.stripTitle", lang)}</h3><p className="ty-hks-muted">{translate("mesh.stripDesc", lang)}</p></div>
+    <><style>{HKS_CSS}</style><section className="ty-hks" lang={lang} data-chart-mode={mode} aria-label={translate("mesh.stripTitle", lang)}>
+      <div className="ty-hks-row">
+        <div><h3 className="ty-hks-h3">{translate("mesh.stripTitle", lang)}</h3><p className="ty-hks-muted">{translate("mesh.stripDesc", lang)}</p></div>
+        <div className="ty-hks-row">
+          <ModeToggle mode={mode} lang={lang} onMode={setMode} />
+          {mode === "gochara" ? <span className="ty-hks-pill ty-hks-acc ty-numeric">{`${translate("chartView.transitDate", lang)}: ${formatDDMMYYYY(cursorIso)}`}</span> : null}
+        </div>
+      </div>
       <div className="ty-hks-grid">{items.map((it) => (
         <article key={it.id} className="ty-hks-card" data-expanded={expandedId === it.id ? "true" : "false"} data-member-id={it.id}>
           <div className="ty-hks-row"><strong>{it.name}</strong><span className="ty-hks-pill">{it.badge}</span></div>
           {it.dobIso ? <p className="ty-hks-muted ty-numeric">{formatDDMMYYYY(it.dobIso)}</p> : null}
-          {it.tobUnknown
-            ? <span className="ty-hks-pill ty-hks-warn">{translate("mesh.tobUnknownBadge", lang)}</span>
-            : it.lagnaSignIndex !== null
-              ? <span className="ty-hks-pill ty-hks-ok">{`${translate("mesh.lagnaLabel", lang)}: ${getRashiName(it.lagnaSignIndex, lang)}`}</span>
-              : null}
+          {it.tobUnknown ? <span className="ty-hks-pill ty-hks-warn">{translate("mesh.tobUnknownBadge", lang)}</span> : it.lagnaSignIndex !== null ? <span className="ty-hks-pill ty-hks-ok">{`${translate("mesh.lagnaLabel", lang)}: ${getRashiName(it.lagnaSignIndex, lang)}`}</span> : null}
           <p className="ty-hks-muted">{`${translate("mesh.rashiLabel", lang)}: ${getRashiName(it.moonSignIndex, lang)} · ${translate("mesh.sunLabel", lang)}: ${getRashiName(it.sunSignIndex, lang)}`}</p>
           <p className="ty-hks-muted ty-numeric">{`${translate("mesh.nakshatraLabel", lang)}: ${it.nakLabel} · ${translate("mesh.padaShort", lang, { pada: it.moonPada })}`}</p>
           {it.activeMd ? <p className="ty-hks-muted">{`${translate("mesh.dashaLabel", lang)}: ${fmtDasha(it.activeMd, it.activeAd, lang)}`}</p> : null}
-          <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={expandedId === it.id} onClick={() => setExpandedId(expandedId === it.id ? null : it.id)}>
-            {expandedId === it.id ? translate("mesh.hideKundali", lang) : translate("mesh.viewKundali", lang)}
-          </button>
+          <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={expandedId === it.id} onClick={() => setExpandedId(expandedId === it.id ? null : it.id)}>{expandedId === it.id ? translate("mesh.hideKundali", lang) : translate("mesh.viewKundali", lang)}</button>
         </article>
       ))}</div>
-      {expanded ? <ExpandedPanel item={expanded} lang={lang} layout={layout} onLayout={setLayout} onClose={() => setExpandedId(null)} /> : null}
+      {expanded ? <ExpandedPanel item={expanded} lang={lang} mode={mode} cursorIso={cursorIso} layout={layout} onMode={setMode} onLayout={setLayout} onClose={() => setExpandedId(null)} /> : null}
     </section></>
   );
 }

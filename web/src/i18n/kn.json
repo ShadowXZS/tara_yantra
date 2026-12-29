@@ -566,7 +566,14 @@
     "conjunctionCue": "ನಿಕಟ ಯುತಿ",
     "chalitShiftCue": "ಚಲಿತ ಬದಲಾವಣೆ",
     "sandhiCue": "ಸಂಧಿ",
-    "shiftCue": "ಬದಲಾವಣೆ"
+    "shiftCue": "ಬದಲಾವಣೆ",
+    "modeAria": "ಕುಂಡಲಿ ಪ್ರದರ್ಶನ ವಿಧಾನ",
+    "modeNatal": "ಜನ್ಮ",
+    "modeGochara": "ಪ್ರಸ್ತುತ ಗೋಚಾರ",
+    "modeNatalTooltip": "ಜನ್ಮ ಸಮಯದ ಗ್ರಹ ಸ್ಥಿತಿಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.",
+    "modeGocharaTooltip": "ಈ ಕುಂಡಲಿಗೆ ಹೋಲಿಸಿ ಪ್ರಸ್ತುತ ಗೋಚಾರ ಗ್ರಹ ಸ್ಥಿತಿಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.",
+    "gocharaChart": "ಪ್ರಸ್ತುತ ಗೋಚಾರ",
+    "transitDate": "ಗೋಚಾರ ದಿನಾಂಕ"
   },
   "onboarding": {
     "desc": "ಈ ಸಾಧನದಲ್ಲಿ ಖಾಸಗಿ ಸಮಾಲೋಚನೆ ಆರಂಭಿಸಲು ಜನ್ಮ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.",

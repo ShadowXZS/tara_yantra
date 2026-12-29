@@ -8,7 +8,7 @@ import { RASHI_NAMES, computeActiveDashaInfo, createInitialTimeTravelState, getT
 import { DEFAULT_MUHURTA_BASELINE_ISO, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
 
 export type InspectorTab = "summary" | "planets" | "dasha" | "transits"; export type WorkspaceView = "consultation" | "library" | "settings";
-export type SheetDetent = "peek" | "half" | "full"; export type ClientGender = "Male" | "Female" | "";
+export type SheetDetent = "peek" | "half" | "full"; export type ClientGender = "Male" | "Female" | ""; export type ChartDisplayMode = "natal" | "gochara";
 export type SaturnPhaseName = "SadeSatiRising" | "SadeSatiPeak" | "SadeSatiSetting" | "AshtamaShani" | "None";
 export const SOLE_KUTUMBA_ROLES: readonly ImmediateRelation[] = ["Father", "Mother", "Wife"] as const;
 export const ACTIVE_PROFILE_STORAGE_KEY = "taraYantra.v1.activeProfileId" as const; export const KUTUMBA_STORAGE_KEY = "taraYantra.v1.kutumbaMembers" as const;
@@ -34,7 +34,7 @@ export interface HydratedPreferences { readonly language: Language; readonly red
 export interface ConsultationState {
   readonly wasm: WasmInitState; readonly chart: ChartComputeState; readonly muhurta: MuhurtaScanState; readonly backtest: EventBacktestState; readonly filePicker: FilePickerState; readonly byok: ByokRequestState;
   readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly activeView: WorkspaceView; readonly activeInspectorTab: InspectorTab; readonly sheetDetent: SheetDetent;
-  readonly selectedHouseNumber: number | null; readonly selectedGraha: GrahaId | null; readonly chartDetailsExpanded: boolean; readonly onboardingComplete: boolean;
+  readonly selectedHouseNumber: number | null; readonly selectedGraha: GrahaId | null; readonly chartMode: ChartDisplayMode; readonly chartDetailsExpanded: boolean; readonly onboardingComplete: boolean;
   readonly primaryProfileId: string; readonly activeClient: ActiveClientProfile; readonly focusId: string | null; readonly overlayIds: readonly string[];
   readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null; readonly milanState: PersistedMilanState; readonly muhurtaHandoff: MuhurtaHandoffState; readonly muhurtaWindow: MuhurtaWindowState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
   readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[]; readonly activeAyanamsha: Ayanamsha; readonly activeNodeMode: NodeMode;
@@ -43,7 +43,7 @@ export interface ConsultationState {
 export type ConsultationAction =
   | { readonly type: "WASM_INIT_START"; readonly stage: string } | { readonly type: "WASM_INIT_SUCCESS"; readonly runtime: WasmRuntimeInfo; readonly completedAtMs: number } | { readonly type: "WASM_INIT_FAILURE"; readonly error: DomainError; readonly recoveryHint: string; readonly failedAtMs: number }
   | { readonly type: "CHART_START"; readonly progress: string; readonly startedAtMs: number } | { readonly type: "CHART_SUCCESS"; readonly data: ChartOutput; readonly warning?: LifecycleWarning; readonly completedAtMs: number } | { readonly type: "CHART_FAILURE"; readonly error: DomainError; readonly recoveryHint: string; readonly failedAtMs: number } | { readonly type: "CHART_RESET" }
-  | { readonly type: "SET_LANGUAGE"; readonly language: Language } | { readonly type: "SET_REDUCE_MOTION"; readonly reduceMotion: ReduceMotionPreference } | { readonly type: "SET_VIEW"; readonly activeView: WorkspaceView } | { readonly type: "SET_INSPECTOR_TAB"; readonly tab: InspectorTab } | { readonly type: "SET_SHEET_DETENT"; readonly detent: SheetDetent } | { readonly type: "SET_CHART_DETAILS_EXPANDED"; readonly expanded: boolean }
+  | { readonly type: "SET_LANGUAGE"; readonly language: Language } | { readonly type: "SET_REDUCE_MOTION"; readonly reduceMotion: ReduceMotionPreference } | { readonly type: "SET_VIEW"; readonly activeView: WorkspaceView } | { readonly type: "SET_INSPECTOR_TAB"; readonly tab: InspectorTab } | { readonly type: "SET_SHEET_DETENT"; readonly detent: SheetDetent } | { readonly type: "SET_CHART_MODE"; readonly chartMode: ChartDisplayMode } | { readonly type: "SET_CHART_DETAILS_EXPANDED"; readonly expanded: boolean }
   | { readonly type: "SET_ACTIVE_CLIENT"; readonly profile: ActiveClientProfile } | { readonly type: "COMPLETE_ONBOARDING"; readonly profile: ActiveClientProfile } | { readonly type: "RESET_ONBOARDING" }
   | { readonly type: "SELECT_HOUSE"; readonly houseNumber: number | null } | { readonly type: "SELECT_GRAHA"; readonly graha: GrahaId | null } | { readonly type: "SET_FOCUS"; readonly clientId: string | null } | { readonly type: "ADD_OVERLAY"; readonly clientId: string } | { readonly type: "REMOVE_OVERLAY"; readonly clientId: string } | { readonly type: "CLEAR_OVERLAYS" } | { readonly type: "SET_FAMILY_EDGES"; readonly edges: readonly FamilyImpactEdge[] }
   | { readonly type: "ADD_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "UPDATE_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_MEMBERS" } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
@@ -131,10 +131,41 @@ export function deriveSisterCrossChecks(members: readonly KutumbaMemberRecord[],
 export function deriveMuhurtaSeeds(members: readonly KutumbaMemberRecord[], kundalis?: readonly MemberKundaliRecord[]): readonly MuhurtaMemberSeed[] { return (kundalis ?? deriveMemberKundalis(members)).map((k) => { const idx = NAK_NAMES.indexOf(k.moonNakshatra.trim().toLowerCase() as (typeof NAK_NAMES)[number]); return { memberId: k.memberId, name: k.name, role: k.role, moonSignIndex: k.moonSignIndex, moonNakshatraIndex: idx >= 0 ? idx : 0, tobUnknown: k.tobUnknown }; }); }
 export function deriveSaturnOverlapWindows(members: readonly KutumbaMemberRecord[], startDateIso: string, years = 20, kundalis?: readonly MemberKundaliRecord[]): readonly SaturnOverlapWindow[] { const ks = kundalis ?? deriveMemberKundalis(members); const startYr = Number(startDateIso.slice(0, 4)) || 2026; const out: SaturnOverlapWindow[] = []; for (let i = 0; i < years; i += 1) { const year = startYr + i; const satIdx = (getTransitStateAt("Saturn", `${Math.min(2040, Math.max(2026, year))}-06-15`).signIndex + (year > 2040 ? Math.floor((year - 2040) / 2.5) : 0)) % 12; const affected = ks.flatMap((m) => { const phase = evaluateSaturnPhase(m.moonSignIndex, satIdx); return phase === "None" ? [] : [{ memberId: m.memberId, name: m.name, role: m.role, moonSignIndex: m.moonSignIndex, phase }]; }); if (affected.length >= 2) out.push({ year, startDateIso: `${year}-01-01`, endDateIso: `${year}-12-31`, saturnSignIndex: satIdx, saturnSignName: RASHI_NAMES[satIdx] ?? "Aries", affectedMembers: affected, isSimultaneousAlert: true }); } return out; }
 export const hydrateConsultationPreferences = (storage?: StorageLike | null, profileId?: string): HydratedPreferences => ({ language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage), clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage), kutumbaMembers: loadPersistedKutumbaMembers(storage, profileId), milanState: loadPersistedMilanState(storage, profileId), customRemedyNote: loadPersistedCustomRemedy(storage, profileId) });
+const COMBUST_ORBS: Readonly<Partial<Record<GrahaId, number>>> = { Moon: 12, Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
+const DEFAULT_GOCHARA_DATE = "2026-12-29";
+const isoUtcMs = (iso: string): number => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim()); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Date.UTC(2026, 11, 29); };
+/** Computes deterministic sidereal Gochara positions at `cursorDateIso` relative to `refSignIndex` (Lagna or Moon). */
+export function computeGocharaPositions(cursorDateIso: string, refSignIndex: number): readonly GrahaPosition[] {
+  const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(cursorDateIso.trim()) ? cursorDateIso.trim() : DEFAULT_GOCHARA_DATE;
+  const d = (isoUtcMs(dateIso) - Date.UTC(2000, 0, 1)) / 86_400_000;
+  const sunLon = norm360(256.4 + d * 0.98564); const rahuLon = norm360(819.7 - d * 0.05295);
+  const sat = getTransitStateAt("Saturn", dateIso); const jup = getTransitStateAt("Jupiter", dateIso);
+  const rows: ReadonlyArray<readonly [GrahaId, number, number, boolean]> = [
+    ["Sun", sunLon, 0.9856, false], ["Moon", norm360(203.0 + d * 13.176358), 13.1764, false],
+    ["Mars", norm360(331.6 + d * 0.52403), 0.524, false], ["Mercury", norm360(sunLon + 12 * Math.sin(d * 0.0542)), 1.0, false],
+    ["Jupiter", jup.signIndex * 30 + (Math.abs(d * 0.0831) % 29) + 0.5, jup.isRetrograde ? -0.08 : 0.08, jup.isRetrograde],
+    ["Venus", norm360(sunLon + 32 * Math.sin(d * 0.01075)), 1.2, false],
+    ["Saturn", sat.signIndex * 30 + (Math.abs(d * 0.0334) % 29) + 0.5, sat.isRetrograde ? -0.03 : 0.03, sat.isRetrograde],
+    ["Rahu", rahuLon, -0.053, true], ["Ketu", norm360(rahuLon + 180), -0.053, true],
+  ];
+  return rows.map(([graha, lon, speedDegPerDay, isRetrograde]) => {
+    const signIndex = Math.floor(lon / 30) % 12; const orb = COMBUST_ORBS[graha];
+    return { graha, longitudeDeg: lon, signIndex, degreeInSign: lon % 30, nakshatraIndex: Math.floor(lon / (360 / 27)) % 27, pada: (Math.floor(lon / (360 / 108)) % 4) + 1, houseNumber: relativeHouseOverlay(signIndex, refSignIndex), speedDegPerDay, isRetrograde, isCombust: orb !== undefined && circularOrbDeg(lon, sunLon) <= orb };
+  });
+}
+/** Projects a chart for `"natal"` (identity) or `"gochara"` (current transits mapped without fabricating TOB-unknown Lagna). */
+export function projectChartForMode(chart: ChartOutput, mode: ChartDisplayMode, cursorDateIso: string = DEFAULT_GOCHARA_DATE, tobUnknown?: boolean): ChartOutput {
+  if (mode === "natal") return chart;
+  const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(cursorDateIso.trim()) ? cursorDateIso.trim() : DEFAULT_GOCHARA_DATE;
+  const ascSign = Math.floor(norm360(chart.ascendantDeg) / 30);
+  const moonSign = chart.grahas.find((g) => g.graha === "Moon")?.signIndex ?? ascSign;
+  const isTobUnk = Boolean(tobUnknown || chart.input.birthTimeApproximate);
+  return { ...chart, chartId: `${chart.chartId}-gochara-${dateIso}`, grahas: computeGocharaPositions(dateIso, isTobUnk ? moonSign : ascSign), sandhiAlerts: [] };
+}
 export const createInitialConsultationState = (cursorDateIso?: string): ConsultationState => ({
   wasm: IDLE_STATE, chart: IDLE_STATE, muhurta: IDLE_STATE, backtest: IDLE_STATE, filePicker: IDLE_STATE, byok: IDLE_STATE,
   language: "en", reduceMotion: "system", activeView: "consultation", activeInspectorTab: "summary", sheetDetent: "peek",
-  selectedHouseNumber: null, selectedGraha: null, chartDetailsExpanded: false, onboardingComplete: false,
+  selectedHouseNumber: null, selectedGraha: null, chartMode: "natal", chartDetailsExpanded: false, onboardingComplete: false,
   primaryProfileId: "default", activeClient: createBlankClientProfile(), focusId: null, overlayIds: [],
   kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, muhurtaWindow: createMuhurtaWindow(cursorDateIso ?? DEFAULT_MUHURTA_BASELINE_ISO), customRemedyNote: "", familyEdges: [],
   timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [], activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
@@ -172,7 +203,7 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
 }
 function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationState {
   switch (a.type) {
-    case "SET_LANGUAGE": return { ...s, language: a.language }; case "SET_REDUCE_MOTION": return { ...s, reduceMotion: a.reduceMotion }; case "SET_VIEW": return { ...s, activeView: a.activeView }; case "SET_INSPECTOR_TAB": return { ...s, activeInspectorTab: a.tab }; case "SET_SHEET_DETENT": return { ...s, sheetDetent: a.detent }; case "SET_CHART_DETAILS_EXPANDED": return { ...s, chartDetailsExpanded: a.expanded };
+    case "SET_LANGUAGE": return { ...s, language: a.language }; case "SET_REDUCE_MOTION": return { ...s, reduceMotion: a.reduceMotion }; case "SET_VIEW": return { ...s, activeView: a.activeView }; case "SET_INSPECTOR_TAB": return { ...s, activeInspectorTab: a.tab }; case "SET_SHEET_DETENT": return { ...s, sheetDetent: a.detent }; case "SET_CHART_MODE": return a.chartMode === "natal" || a.chartMode === "gochara" ? { ...s, chartMode: a.chartMode } : s; case "SET_CHART_DETAILS_EXPANDED": return { ...s, chartDetailsExpanded: a.expanded };
     case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" } : {}) }; }
     case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" } : {}) }; }
     case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" };
@@ -187,6 +218,7 @@ function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationSt
 export const consultationReducer = (state: ConsultationState, action: ConsultationAction): ConsultationState => reduceCore(state, action) ?? reduceRest(state, action);
 export interface ConsultationStore {
   getState(): ConsultationState; dispatch(action: ConsultationAction): void; subscribe(listener: () => void): () => void;
+  readonly chartMode: ChartDisplayMode; setChartMode(mode: ChartDisplayMode): void;
   readonly familyMembers: readonly KutumbaMemberRecord[]; addMember(member: KutumbaMemberRecord): void; deleteMember(memberId: string): void; clearFamilyRecords(): void;
   readonly milanState: PersistedMilanState; setMilanState(state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }): void; readonly muhurtaHandoff: MuhurtaHandoffState; scanFamilyMuhurta(): readonly MuhurtaMemberSeed[]; setCustomRemedyNote(note: string): void; clearCustomRemedyNote(): void;
   readonly memberKundalis: readonly MemberKundaliRecord[]; readonly familyLoShuCoverage: FamilyLoShuCoverage; readonly bidirectionalImpacts: readonly BidirectionalImpactItem[];
@@ -202,6 +234,7 @@ export function createConsultationStore(initialState: ConsultationState = create
   };
   return {
     getState: () => current, dispatch, subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
+    get chartMode() { return current.chartMode; }, setChartMode: (chartMode) => dispatch({ type: "SET_CHART_MODE", chartMode }),
     get familyMembers() { return current.kutumbaMembers; }, addMember: (member) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member }), deleteMember: (memberId) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId }), clearFamilyRecords: () => dispatch({ type: "CLEAR_KUTUMBA_MEMBERS" }),
     get milanState() { return current.milanState; }, setMilanState: (milanState) => dispatch({ type: "SET_MILAN_STATE", milanState }), get muhurtaHandoff() { return current.muhurtaHandoff; }, scanFamilyMuhurta: () => { dispatch({ type: "HANDOFF_KUTUMBA_TO_MUHURTA" }); return current.muhurtaHandoff.members; }, setCustomRemedyNote: (note) => dispatch({ type: "SET_CUSTOM_REMEDY_NOTE", note }), clearCustomRemedyNote: () => dispatch({ type: "CLEAR_CUSTOM_REMEDY_NOTE" }),
     get memberKundalis() { return deriveMemberKundalis(current.kutumbaMembers); }, get familyLoShuCoverage() { return deriveFamilyLoShuCoverage(current.kutumbaMembers, current.activeClient.birthDateIso); },

@@ -1,6 +1,7 @@
 import { AiInsightCard } from "../ai/AiInsightCard";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
 import { translate } from "../../i18n/i18n";
+import { formatDDMMYYYY } from "../../utils/dateFormat";
 import type { KootaItem, MilanMatchBreakdown, PoruthamItem } from "../../pages/MilanPage";
 import type { Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
@@ -110,7 +111,7 @@ export function CompatibilityDossier(props: CompatibilityDossierProps) {
           <div style={{ minWidth: 0 }}>
             <p className="ty-cd-eyebrow">{translate("ui.dossierEyebrow", lang)}</p>
             <h3 className="ty-cd-title">{m.candidate.name}</h3>
-            <p className="ty-cd-sub ty-numeric">{`${m.candidate.placeLabel} · ${m.candidate.birthDateIso} · ${m.candidate.birthTimeLocal}`}</p>
+            <p className="ty-cd-sub ty-numeric">{`${m.candidate.placeLabel} · ${formatDDMMYYYY(m.candidate.birthDateIso)} · ${m.candidate.birthTimeLocal}`}</p>
           </div>
           <div className="ty-cd-row">
             <DossierRing score={m.ashtakootaScore} max={m.maxScore} />

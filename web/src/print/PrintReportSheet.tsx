@@ -3,12 +3,14 @@ import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
 import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
 import { getAscendantGlyph, translate } from "../i18n/i18n";
-import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedMilanState, resolveCalculationMetadata } from "../state/consultationStore";
+import { loadActiveProfileId, loadPersistedCustomRemedy, resolveCalculationMetadata } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
-import { A4_LAYOUT_SPEC, buildUnifiedA4Document, loadSelectedMuhurtaSlip, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
+import { A4_LAYOUT_SPEC, buildUnifiedA4Document, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
+import { resolveMatchSummaryRows, resolveMilanAiSummary, resolveMuhurtaSlots, type MatchSummaryRow, type MuhurtaSlot } from "./presetPdfLayout";
 
+export type { MatchSummaryRow, MuhurtaSlot };
 export type PrintPresetId = "single_kundali" | "vivaha_milan" | "muhurta_slip";
 export interface PrintPresetMeta { readonly id: PrintPresetId; readonly label: string; readonly heading: string; }
 export const PRINT_PRESETS: readonly PrintPresetMeta[] = [
@@ -16,9 +18,7 @@ export const PRINT_PRESETS: readonly PrintPresetMeta[] = [
   { id: "vivaha_milan", label: "Match Sheet", heading: "Vivaha Milan" },
   { id: "muhurta_slip", label: "Muhurta Slip", heading: "Muhurta Slip" },
 ] as const;
-export interface MatchSummaryRow { readonly factor: string; readonly score: string; readonly status: string; }
 export interface KutumbaDashaSpan { readonly memberName: string; readonly periodLabel: string; readonly startYear: number; readonly endYear: number; }
-export interface MuhurtaSlot { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
 export interface PrintReportSheetProps {
   readonly preset: PrintPresetId; readonly language: Language; readonly title: string;
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean;
@@ -79,26 +79,19 @@ function SingleKundaliBody(props: { readonly doc: UnifiedA4Document; readonly da
     {props.dashaRows.length > 0 ? <DashaGanttRows rows={props.dashaRows} startYear={props.startYear} heading={props.ganttHeading} /> : null}
   </>);
 }
-const resolveMilanAi = (props: PrintReportSheetProps, profileId: string): string | null => {
-  if (props.aiSummary && props.aiSummary.trim().length > 0) return props.aiSummary;
-  if (props.preset !== "vivaha_milan") return props.aiSummary ?? null;
-  const saved = loadPersistedMilanState(props.storage, profileId).rankedMatches.filter((m) => m.aiSummary && m.aiSummary.trim().length > 0);
-  return saved.length > 0 ? saved.map((m) => `${m.candidateName}: ${m.aiSummary}`).join(" | ") : (props.aiSummary ?? null);
-};
-function PresetContent(props: PrintReportSheetProps & { readonly doc: UnifiedA4Document; readonly profileId: string }) {
-  const startYear = props.ganttStartYear ?? 2026; const lang = props.language;
-  if (props.preset === "vivaha_milan") {
-    const persisted = props.matchRows === undefined ? loadPersistedMilanState(props.storage, props.profileId).rankedMatches : [];
-    const rows: readonly MatchSummaryRow[] = props.matchRows ?? persisted.map((m) => ({ factor: `#${m.rank} ${m.candidateName}${m.placeLabel ? ` (${m.placeLabel})` : ""}`, score: `${m.ashtakootaScore} / ${m.maxScore} · ${m.dashakootaPassed}/10`, status: `${translate("glossary.rajju.label", lang)}: ${m.rajjuSeverity} · ${translate("ui.kujaDosha", lang)}: ${translate(m.kujaCompatible ? "ui.balanced" : "ui.mismatch", lang)} · ${translate("ui.papaSamya", lang)}: ${translate(m.papaBalanced ? "ui.balanced" : "ui.review", lang)} · ${translate("ui.dashaSandhi", lang)}: ${translate(m.dashaSandhiOverlap ? "ui.overlap" : "ui.clear", lang)}` }));
+function PresetContent(props: { readonly doc: UnifiedA4Document; readonly dashaRows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly onNavigateSection?: (t: "milan" | "panchang") => void }) {
+  const { doc } = props; const lang = doc.language;
+  if (doc.preset === "vivaha_milan") {
+    const rows = doc.matchRows ?? [];
     if (rows.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyMilan" ctaKey="print.goToMilan" target="milan" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return <section className="ty-print-section" aria-label="Match summary">{rows.map((r) => <div key={r.factor} className="ty-print-match-row ty-print-avoid-break"><strong>{r.factor}</strong><span className="ty-numeric">{r.score}</span><span>{formatIsoDatesInText(r.status)}</span></div>)}</section>;
+    return <section className="ty-print-section" aria-label="Match summary">{rows.map((r) => <div key={r.factor} className="ty-print-match-row ty-print-avoid-break ty-numeric"><div className="ty-print-row-head"><strong>{r.factor}</strong><span>{r.score}</span></div><span className="ty-print-meta">{formatIsoDatesInText(r.status)}</span></div>)}</section>;
   }
-  if (props.preset === "muhurta_slip") {
-    const persisted = props.muhurtaSlots === undefined ? loadSelectedMuhurtaSlip() : null; const slots = props.muhurtaSlots ?? (persisted ? [persisted] : []);
+  if (doc.preset === "muhurta_slip") {
+    const slots = doc.muhurtaSlots ?? [];
     if (slots.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyMuhurta" ctaKey="print.goToMuhurta" target="panchang" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break"><strong className="ty-numeric">{formatDDMMYYYY(s.dateIso)} · {s.window}</strong><span>{s.taraLabel}</span><span>{s.quality}</span></div>)}</section>;
+    return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break ty-numeric"><div className="ty-print-row-head"><strong>{formatDDMMYYYY(s.dateIso)} · {s.window}</strong><span>{s.quality}</span></div><span className="ty-print-meta">{s.taraLabel}</span></div>)}</section>;
   }
-  return <SingleKundaliBody doc={props.doc} dashaRows={props.dashaRows ?? []} startYear={startYear} ganttHeading={translate("print.dashaGantt", lang)} />;
+  return <SingleKundaliBody doc={doc} dashaRows={props.dashaRows} startYear={props.startYear} ganttHeading={translate("print.dashaGantt", lang)} />;
 }
 function ScaledA4Frame(p: { readonly fit: boolean; readonly explicitScale?: number; readonly children: ReactNode }) {
   const hostRef = useRef<HTMLDivElement | null>(null); const [autoScale, setAutoScale] = useState(p.explicitScale ?? 1);
@@ -116,8 +109,11 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
   const customRemedy = props.customRemedyNote !== undefined ? props.customRemedyNote : loadPersistedCustomRemedy(props.storage, profileId);
   const presetLbl = translate(props.preset === "single_kundali" ? "ui.pdfPresetClinic" : props.preset === "vivaha_milan" ? "ui.pdfPresetMatch" : "ui.pdfPresetMuhurta", lang);
   const safeAiConf = props.aiConfigured ?? false;
-  syncActiveClinicSnapshot({ title: props.title, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: safeAiConf ? (props.aiSummary ?? null) : null, customRemedyNote: customRemedy || null });
-  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", aiSummary: resolveMilanAi(props, profileId), aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(props.chart ? { chart: props.chart } : {}) });
+  const resolvedAi = safeAiConf ? resolveMilanAiSummary(props.preset, props.aiSummary, props.storage, profileId) : null;
+  const matchRows = props.preset === "vivaha_milan" ? resolveMatchSummaryRows(lang, props.matchRows, props.storage, profileId) : undefined;
+  const muhurtaSlots = props.preset === "muhurta_slip" ? resolveMuhurtaSlots(props.muhurtaSlots) : undefined;
+  syncActiveClinicSnapshot({ title: props.title, subtitle: presetLbl, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: resolvedAi, customRemedyNote: customRemedy || null, ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}) });
+  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", aiSummary: resolvedAi, aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), ...(props.chart ? { chart: props.chart } : {}) });
   const sheetStyle = props.fitToContainer ? { width: `${A4_LAYOUT_SPEC.pageWidthPx}px`, maxWidth: "none", minHeight: `${A4_LAYOUT_SPEC.pageHeightPx}px`, padding: `${A4_LAYOUT_SPEC.marginPx}px`, fontSize: `${A4_LAYOUT_SPEC.bodySizePx}px` } : undefined;
   return (
     <ScaledA4Frame fit={Boolean(props.fitToContainer)} {...(props.previewScale !== undefined ? { explicitScale: props.previewScale } : {})}>
@@ -125,7 +121,7 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
         {props.onToggleLetterhead ? <button type="button" className="no-print ty-touch-target ty-print-toggle" aria-pressed={props.showLetterhead} onClick={() => props.onToggleLetterhead?.(!props.showLetterhead)}>{props.showLetterhead ? translate("print.hideLetterhead", lang) : translate("print.showLetterhead", lang)}</button> : null}
         {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} /> : null}
         <div className="ty-print-header"><div><h2 className="ty-print-title">{doc.title}</h2><p className="ty-print-meta">{doc.subtitle}</p></div></div>
-        <PresetContent {...props} doc={doc} profileId={profileId} />
+        <PresetContent doc={doc} dashaRows={props.dashaRows ?? []} startYear={props.ganttStartYear ?? 2026} {...(props.onNavigateSection ? { onNavigateSection: props.onNavigateSection } : {})} />
         <AiAndGuideSections doc={doc} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
       </article>
     </ScaledA4Frame>

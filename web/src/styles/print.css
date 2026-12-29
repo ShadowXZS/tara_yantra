@@ -80,12 +80,9 @@
 
 .ty-print-section { display: grid; gap: var(--space-2); }
 .ty-print-section-title {
-  margin: 0;
-  font-size: var(--text-h3);
-  font-weight: 600;
-  color: var(--palette-light-ink);
-  border-bottom: 1px solid var(--palette-light-border-subtle);
-  padding-bottom: var(--space-1);
+  margin: 0; font-size: var(--text-h3); font-weight: 600; color: var(--palette-light-ink);
+  border-bottom: 1px solid var(--palette-light-border-subtle); padding-bottom: var(--space-1);
+  break-after: avoid; page-break-after: avoid;
 }
 
 .ty-print-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
@@ -117,10 +114,13 @@
 }
 
 .ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
-.ty-print-slot-row, .ty-print-match-row, .ty-print-qr {
+.ty-print-slot-row, .ty-print-match-row, .ty-print-cta, .ty-print-qr {
   break-inside: avoid;
   page-break-inside: avoid;
+  min-width: 0;
 }
+.ty-print-table thead { display: table-header-group; }
+.ty-print-table tr, .ty-print-table thead { break-inside: avoid; page-break-inside: avoid; }
 
 .ty-print-chart-box {
   display: grid;
@@ -154,17 +154,18 @@
 .ty-gantt-bar { position: absolute; inset-block: 0; background: var(--color-brand-primary); border-radius: var(--radius-sm); }
 
 .ty-print-remedy-card, .ty-print-slot-row, .ty-print-match-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
+  display: grid; gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--palette-light-border-standard);
   border-radius: var(--radius-sm);
   background: var(--palette-light-elevated);
   color: var(--palette-light-ink);
   font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
 }
+.ty-print-row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.ty-print-row-head > strong, .ty-print-row-head > span { min-width: 0; overflow-wrap: anywhere; }
 
 .ty-print-qr {
   display: block;
@@ -218,27 +219,26 @@
 .ty-share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ty-share-status { margin: 0; font-size: var(--text-caption); color: var(--color-text-muted); }
 
+[data-exporting="true"], [data-exporting="true"] *, [data-exporting="true"] *::before, [data-exporting="true"] *::after {
+  animation: none !important; transition: none !important; box-shadow: none !important; filter: none !important;
+}
+
 @media print {
-  *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
-    box-shadow: none !important;
+  *, *::before, *::after { animation: none !important; transition: none !important; box-shadow: none !important; filter: none !important; backdrop-filter: none !important; }
+  html, body, .ty-app, .ty-main {
+    color-scheme: light; background: var(--palette-light-elevated) !important; color: var(--palette-light-ink) !important;
+    overflow: visible !important; height: auto !important; max-height: none !important;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .no-print { display: none !important; }
+  [data-a4-scale-host], [data-a4-scale-layer] { width: auto !important; height: auto !important; overflow: visible !important; transform: none !important; }
   .ty-print-sheet {
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: var(--palette-light-elevated);
-    color: var(--palette-light-ink);
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
+    max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; overflow: visible !important;
+    background: var(--palette-light-elevated); color: var(--palette-light-ink);
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .ty-print-avoid-break, .ty-print-chart-box, .ty-print-dasha-row, .ty-print-remedy-card,
-  .ty-print-slot-row, .ty-print-match-row, .ty-print-letterhead, .ty-print-qr {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  .ty-print-slot-row, .ty-print-match-row, .ty-print-cta, .ty-print-letterhead, .ty-print-table tr, .ty-print-qr {
+    break-inside: avoid; page-break-inside: avoid;
   }
 }

@@ -4,16 +4,18 @@ import type { ClinicLetterheadPrefs } from "../storage/localPrefs";
 import type { ChartOutput, GrahaId, GrahaPosition, Language, RemedyGuardrailClass, RemedyGuardrailEntry } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { sharePdfFileWithFallback, triggerBlobDownload, type CapacitorBridge, type PdfShareOutcome, type WebShareNavigator } from "./nativeShare";
+import { MUHURTA_SLIP_STORAGE_KEY, buildPresetBodyLines, drawLabeledCanvasBox, drawPresetCanvasContent, findLoadedPreviewLogo, loadSelectedMuhurtaSlip, saveSelectedMuhurtaSlip, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type PresetKind, type StoredMuhurtaSlip } from "./presetPdfLayout";
 
+export { MUHURTA_SLIP_STORAGE_KEY, loadSelectedMuhurtaSlip, saveSelectedMuhurtaSlip, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type StoredMuhurtaSlip };
 export type ChartLayout = "south" | "north";
-export type PdfPresetKey = "single_kundali" | "vivaha_milan" | "muhurta_slip";
-export interface StoredMuhurtaSlip { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
+export type PdfPresetKey = PresetKind;
 export interface PdfReportPayload {
   readonly title: string; readonly subtitle: string; readonly language: Language;
   readonly preset?: PdfPresetKey; readonly aiSummary?: string | null; readonly aiConfigured?: boolean;
   readonly customRemedyNote?: string | null; readonly clinicLine?: string; readonly letterhead?: ClinicLetterheadPrefs;
   readonly showLetterhead?: boolean; readonly verificationUrl?: string; readonly lines: readonly string[];
   readonly footer?: string; readonly chart?: ChartOutput; readonly chartLayout?: ChartLayout; readonly chartSvg?: string;
+  readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
 }
 export interface DossierSections {
   readonly planetaryRows: ReadonlyArray<{ readonly graha: string; readonly signDeg: string; readonly house: number; readonly nakPada: string; readonly status: string }>;
@@ -32,15 +34,21 @@ export interface UnifiedA4Document {
   readonly subtitle: string; readonly language: Language; readonly preset: PdfPresetKey; readonly chartLayout: ChartLayout;
   readonly letterhead?: ClinicLetterheadPrefs; readonly showLetterhead: boolean; readonly verificationUrl: string;
   readonly chart?: ChartOutput; readonly chartSvg?: string; readonly dossier: DossierSections | null;
+  readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
   readonly customRemedyNote: string | null; readonly aiSummary: string | null;
   readonly sectionGuide: readonly string[]; readonly footer: string; readonly lines: readonly string[];
 }
-export interface ActiveClinicPrintSnapshot { readonly title: string; readonly preset: PdfPresetKey; readonly language: Language; readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean; readonly verificationUrl: string; readonly chartLayout: ChartLayout; readonly chartId?: string; readonly aiConfigured: boolean; readonly aiSummary: string | null; readonly customRemedyNote: string | null; }
+export interface ActiveClinicPrintSnapshot {
+  readonly title: string; readonly subtitle?: string; readonly preset: PdfPresetKey; readonly language: Language;
+  readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean; readonly verificationUrl: string;
+  readonly chartLayout: ChartLayout; readonly chartId?: string; readonly aiConfigured: boolean;
+  readonly aiSummary: string | null; readonly customRemedyNote: string | null;
+  readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
+}
 let activeClinicSnapshot: ActiveClinicPrintSnapshot | null = null;
 export const syncActiveClinicSnapshot = (snap: ActiveClinicPrintSnapshot): void => { activeClinicSnapshot = snap; };
 export const resetActiveClinicSnapshot = (): void => { activeClinicSnapshot = null; };
 export type PdfShareResult = PdfShareOutcome;
-export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
 const { pageWidthPt: A4_W, pageHeightPt: A4_H, marginPt: M_PT, canvasWidth: CW, canvasHeight: CH } = A4_LAYOUT_SPEC;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
@@ -60,8 +68,7 @@ const CLASS_LABELS: Record<Language, Record<RemedyGuardrailClass, string>> = { e
 const escXml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escPdf = (s: string): string => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 108);
 const ascii = (s: string): Uint8Array => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 0xff);
-const norm = (d: number): number => ((d % 360) + 360) % 360;
-const ascSignOf = (c: ChartOutput): number => Math.floor(norm(c.ascendantDeg) / 30);
+const norm = (d: number): number => ((d % 360) + 360) % 360; const ascSignOf = (c: ChartOutput): number => Math.floor(norm(c.ascendantDeg) / 30);
 const token = (g: GrahaPosition, lang: Language): string => `${translate(`chart.grahaShort.${g.graha}`, lang)}${g.isRetrograde ? ` ${getRetrogradeGlyph(lang)}` : ""}`;
 const dSum = (s: string): number => s.replace(/\D/g, "").split("").reduce((a, c) => a + Number(c), 0);
 const root = (n: number): number => { let v = Math.abs(Math.trunc(n)); while (v > 9) v = dSum(String(v)); return v; };
@@ -70,10 +77,8 @@ const base64ToBytes = (b64: string): Uint8Array => { const bin = atob(b64); retu
 const toTitleCaseLabel = (raw: string): string => raw.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase());
 const polishNoteText = (raw: string): string => { const c = raw.replace(/\s+/g, " ").replace(/\bdusthana\b/gi, "Dusthana").replace(/\bmaraka\b/gi, "Maraka").replace(/\bbadhaka\b/gi, "Badhaka").replace(/\bfunctional benefic\b/gi, "Functional Benefic").replace(/\bfunctional malefic\b/gi, "Functional Malefic").replace(/\b(Maraka|Badhaka|Dusthana)\s+lords?\b/g, (m) => m.replace(/lord/i, "Lord")).replace(/\(6th\/8th\/12th\)/gi, "(6th, 8th, or 12th)").replace(/\bNeutral\/malefic\b/gi, "Neutral or malefic").replace(/:\s+([a-z])/g, (_, ch: string) => `: ${ch.toUpperCase()}`).trim(); if (!c) return ""; const cap = c[0]!.toUpperCase() + c.slice(1); return /[.!?।]$/.test(cap) ? cap : `${cap}.`; };
 const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lang: Language): string => {
-  const head = translate("print.remedyGuardrail", lang);
-  if (entries.length === 0) return `${head}: ${translate("ui.pdfRemedyDefault", lang)}`;
-  const body = entries.map((r) => { const cls = lang === "en" ? toTitleCaseLabel(CLASS_LABELS.en[r.classification]) : CLASS_LABELS[lang][r.classification]; const b = `${getGrahaName(r.graha, lang)}: ${cls}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ");
-  return `${head}: ${body}`;
+  const head = translate("print.remedyGuardrail", lang); if (entries.length === 0) return `${head}: ${translate("ui.pdfRemedyDefault", lang)}`;
+  return `${head}: ${entries.map((r) => { const cls = lang === "en" ? toTitleCaseLabel(CLASS_LABELS.en[r.classification]) : CLASS_LABELS[lang][r.classification]; const b = `${getGrahaName(r.graha, lang)}: ${cls}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ")}`;
 };
 export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] => GUIDE_KEYS[preset === "vivaha_milan" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
 export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/api key not configured/i.test(aiSummary ?? ""));
@@ -82,16 +87,6 @@ export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
   const words = text.trim().split(/\s+/).filter(Boolean); const out: string[] = []; let cur = "";
   for (const w of words) { if (!cur) cur = w; else if (cur.length + 1 + w.length <= maxChars) cur = `${cur} ${w}`; else { out.push(cur); cur = w; } }
   return cur ? [...out, cur] : out;
-}
-export const saveSelectedMuhurtaSlip = (slip: StoredMuhurtaSlip): void => { try { if (typeof localStorage !== "undefined") localStorage.setItem(MUHURTA_SLIP_STORAGE_KEY, JSON.stringify(slip)); } catch { /* Ignore quota errors. */ } };
-export function loadSelectedMuhurtaSlip(): StoredMuhurtaSlip | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw: unknown = JSON.parse(localStorage.getItem(MUHURTA_SLIP_STORAGE_KEY) ?? "null");
-    if (typeof raw !== "object" || raw === null) return null;
-    const r = raw as Record<string, unknown>;
-    return typeof r["dateIso"] === "string" && typeof r["window"] === "string" ? { dateIso: r["dateIso"], window: r["window"], taraLabel: String(r["taraLabel"] ?? "—"), quality: String(r["quality"] ?? "—") } : null;
-  } catch { return null; }
 }
 export const sanitizePdfFilename = (rawTitle: string): string => `${rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "tara-yantra-report"}.pdf`;
 function computeSavArray(chart: ChartOutput): number[] {
@@ -144,21 +139,23 @@ export function chartToPdfLines(chart: ChartOutput | undefined, summary: string,
   return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset, lang).map((g) => `- ${g}`)];
 }
 export function buildUnifiedA4Document(payload: PdfReportPayload): UnifiedA4Document {
-  const snap = activeClinicSnapshot; const okSnap = Boolean(snap && (!payload.chart || !snap.chartId || snap.chartId === payload.chart.chartId) && snap.language === payload.language);
+  const snap = activeClinicSnapshot; const okSnap = Boolean(snap && snap.language === payload.language && (!payload.preset || snap.preset === payload.preset) && (!payload.chart || !snap.chartId || snap.chartId === payload.chart.chartId));
   const lang = payload.language; const preset: PdfPresetKey = payload.preset ?? (okSnap ? snap!.preset : "single_kundali"); const chartLayout: ChartLayout = payload.chartLayout ?? (okSnap ? snap!.chartLayout : "south");
   const letterhead = payload.letterhead ?? (okSnap ? snap!.letterhead : undefined); const showLetterhead = payload.showLetterhead ?? (okSnap ? snap!.showLetterhead : Boolean(letterhead));
-  const verificationUrl = payload.verificationUrl ?? (okSnap ? snap!.verificationUrl : ""); const dossier = payload.chart ? buildDossierSections(payload.chart, lang) : null;
+  const verificationUrl = payload.verificationUrl ?? (okSnap ? snap!.verificationUrl : ""); const dossier = preset === "single_kundali" && payload.chart ? buildDossierSections(payload.chart, lang) : null;
+  const matchRows = preset === "vivaha_milan" ? (payload.matchRows ?? (okSnap ? snap!.matchRows : undefined)) : undefined;
+  const muhurtaSlots = preset === "muhurta_slip" ? (payload.muhurtaSlots ?? (okSnap ? snap!.muhurtaSlots : undefined)) : undefined;
   const rawRem = ((payload.customRemedyNote !== undefined ? payload.customRemedyNote : (okSnap ? snap!.customRemedyNote : null)) ?? "").trim(); const customRemedyNote = rawRem ? formatIsoDatesInText(rawRem) : null;
   const effAiConf = payload.aiConfigured !== undefined ? payload.aiConfigured : (okSnap ? snap!.aiConfigured : false);
   const rawAi = effAiConf ? (payload.aiSummary !== undefined ? payload.aiSummary : (okSnap ? snap!.aiSummary : null)) : null;
   const aiSummary = hasConfiguredAiSummary(rawAi, effAiConf) ? formatIsoDatesInText(resolvePdfAiSummaryText(rawAi, effAiConf)) : null;
   const sectionGuide = getSectionMeaningGuide(preset, lang); const clinicLine = (showLetterhead && letterhead?.clinicName) ? letterhead.clinicName : (payload.clinicLine || translate("app.name", lang));
-  const baseLines = payload.lines.length > 0 ? payload.lines.map((l) => formatIsoDatesInText(l)) : [...chartToPdfLines(payload.chart, "", lang, aiSummary, preset, Boolean(aiSummary), customRemedyNote)];
+  const baseLines = payload.lines.length > 0 ? payload.lines.map((l) => formatIsoDatesInText(l)) : (preset === "single_kundali" ? [...chartToPdfLines(payload.chart, "", lang, aiSummary, preset, Boolean(aiSummary), customRemedyNote)] : [...buildPresetBodyLines(preset, lang, matchRows ?? [], muhurtaSlots ?? [])]);
   const remH = translate("print.customRemedyHeading", lang); const aiH = translate("print.aiSummaryHeading", lang); const gH = translate("ai.whatEachSectionMeans", lang);
   if (customRemedyNote && !baseLines.some((l) => l.includes(`${remH}:`))) baseLines.push(`${remH}: ${customRemedyNote}`);
   if (aiSummary && !baseLines.some((l) => l.includes(`${aiH}:`))) baseLines.push(`${aiH}: ${aiSummary}`);
   if (!baseLines.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) baseLines.push(`${gH}:`, ...sectionGuide.map((g) => `- ${g}`));
-  return { spec: A4_LAYOUT_SPEC, theme: "light", clinicLine, title: payload.title, subtitle: payload.subtitle, language: lang, preset, chartLayout, ...(letterhead ? { letterhead } : {}), showLetterhead, verificationUrl, ...(payload.chart ? { chart: payload.chart, chartSvg: payload.chartSvg ?? buildChartSvgMarkup(payload.chart, lang, chartLayout) } : {}), dossier, customRemedyNote, aiSummary, sectionGuide, footer: payload.footer ?? "", lines: baseLines.flatMap((l) => wrapTextLines(l, 92)) };
+  return { spec: A4_LAYOUT_SPEC, theme: "light", clinicLine, title: payload.title, subtitle: payload.subtitle, language: lang, preset, chartLayout, ...(letterhead ? { letterhead } : {}), showLetterhead, verificationUrl, ...(payload.chart ? { chart: payload.chart, chartSvg: payload.chartSvg ?? buildChartSvgMarkup(payload.chart, lang, chartLayout) } : {}), dossier, ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), customRemedyNote, aiSummary, sectionGuide, footer: payload.footer ?? "", lines: baseLines.flatMap((l) => wrapTextLines(l, 92)) };
 }
 function concatBytes(chunks: readonly Uint8Array[]): Uint8Array { const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0)); let off = 0; for (const chunk of chunks) { out.set(chunk, off); off += chunk.byteLength; } return out; }
 function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
@@ -180,10 +177,10 @@ function buildTextPdf(doc: UnifiedA4Document): Uint8Array {
   const baseBody = dLines.length > 0 ? [...dLines, ...(doc.customRemedyNote ? [`${translate("print.customRemedyHeading", doc.language)}: ${doc.customRemedyNote}`] : []), ...(doc.aiSummary ? [`${translate("print.aiSummaryHeading", doc.language)}: ${doc.aiSummary}`] : []), `${translate("ai.whatEachSectionMeans", doc.language)}:`, ...doc.sectionGuide.map((g) => `- ${g}`)] : doc.lines;
   const bodyLines = baseBody.flatMap((l) => wrapTextLines(l, 96));
   const cmds: string[] = ["1 1 1 rg", `0 0 ${A4_W} ${A4_H} re f`, "0.11 0.31 0.85 rg", `0 ${A4_H - 8} ${A4_W} 8 re f`];
-  if (doc.showLetterhead) cmds.push("0.97 0.98 0.99 rg", `${M_PT} ${A4_H - M_PT - 52} ${A4_W - M_PT * 2} 50 re f`, "0.79 0.84 0.89 RG 0.6 w", `${M_PT} ${A4_H - M_PT - 52} ${A4_W - M_PT * 2} 50 re S`);
-  cmds.push("0.06 0.09 0.16 rg BT /F1 13 Tf", `${M_PT + 6} ${A4_H - M_PT - 18} Td (${escPdf(doc.clinicLine)}) Tj`, "/F1 8.5 Tf", ...lhMeta.map((x) => `0 -11 Td (${escPdf(x)}) Tj`), "0 -15 Td /F1 10.5 Tf", `(${escPdf(doc.title)} - ${escPdf(doc.subtitle)}) Tj ET`);
+  if (doc.showLetterhead) cmds.push("0.97 0.98 0.99 rg", `${M_PT} ${A4_H - M_PT - 52} ${A4_W - M_PT * 2} 50 re f`, "0.79 0.84 0.89 RG 0.6 w", `${M_PT} ${A4_H - M_PT - 52} ${A4_W - M_PT * 2} 50 re S`, "0.06 0.09 0.16 rg BT /F1 13 Tf", `${M_PT + 6} ${A4_H - M_PT - 18} Td (${escPdf(doc.clinicLine)}) Tj`, "/F1 8.5 Tf", ...lhMeta.map((x) => `0 -11 Td (${escPdf(x)}) Tj`), "0 -15 Td /F1 10.5 Tf", `(${escPdf(doc.title)} - ${escPdf(doc.subtitle)}) Tj ET`);
+  else cmds.push("0.06 0.09 0.16 rg BT /F1 12 Tf", `${M_PT} ${A4_H - M_PT - 20} Td (${escPdf(doc.title)} - ${escPdf(doc.subtitle)}) Tj ET`);
   if (doc.preset === "single_kundali" && doc.chart) cmds.push(...pdfVectorChartOps(doc.chart, doc.chartLayout));
-  cmds.push("0.06 0.09 0.16 rg BT /F1 8 Tf", `${M_PT} ${doc.preset === "single_kundali" && doc.chart ? 488 : A4_H - M_PT - 78} Td`, ...bodyLines.slice(0, 42).map((l, i) => (i === 0 ? `(${escPdf(l)}) Tj` : `0 -10.5 Td (${escPdf(l)}) Tj`)));
+  cmds.push("0.06 0.09 0.16 rg BT /F1 8 Tf", `${M_PT} ${doc.preset === "single_kundali" && doc.chart ? 488 : A4_H - M_PT - (doc.showLetterhead ? 78 : 42)} Td`, ...bodyLines.slice(0, 42).map((l, i) => (i === 0 ? `(${escPdf(l)}) Tj` : `0 -10.5 Td (${escPdf(l)}) Tj`)));
   if (doc.footer.trim()) cmds.push(`0 -14 Td (${escPdf(doc.footer)}) Tj`);
   const stream = ascii([...cmds, "ET"].join("\n"));
   return assemblePdf([ascii("<< /Type /Catalog /Pages 2 0 R >>"), ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`), ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"), concatBytes([ascii(`<< /Length ${stream.byteLength} >>\nstream\n`), stream, ascii("\nendstream")])]);
@@ -209,22 +206,27 @@ function drawDossierBlocks(ctx: CanvasRenderingContext2D, doc: UnifiedA4Document
   ctx.font = `700 16px ${ff}`; ctx.fillText(translate("print.savBindus", doc.language), m, y); y += 10; const sw = (w - 11 * 6) / 12; ctx.font = `600 13px ${ff}`;
   d.savBindus.forEach((b, i) => { const bx = m + i * (sw + 6); ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(bx, y, sw, 28); ctx.strokeRect(bx, y, sw, 28); ctx.fillStyle = "rgb(15,23,42)"; ctx.fillText(`${i + 1}:${b}`, bx + 8, y + 19); }); y += 48;
   const box = (title: string, txt: string): void => { const ls = wrapTextLines(txt, 108).slice(0, 4); const bh = 30 + ls.length * 19; ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(m, y, w, bh); ctx.strokeRect(m, y, w, bh); ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 14px ${ff}`; ctx.fillText(title, m + 10, y + 20); ctx.font = `400 13px ${ff}`; ls.forEach((l, i) => ctx.fillText(l, m + 10, y + 40 + i * 19)); y += bh + 12; };
-  box(translate("print.yogasDoshas", doc.language), d.yogas.join(" · ")); box(translate("print.remedyGuardrail", doc.language), d.remedyNote);
-  return y;
+  box(translate("print.yogasDoshas", doc.language), d.yogas.join(" · ")); box(translate("print.remedyGuardrail", doc.language), d.remedyNote); return y;
 }
 function renderCanvasJpeg(doc: UnifiedA4Document): Uint8Array | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas"); canvas.width = CW; canvas.height = CH; const ctx = canvas.getContext("2d"); if (!ctx) return null;
-  const k = CW / doc.spec.pageWidthPx; const m = Math.round(doc.spec.marginPx * k); const w = CW - m * 2; const ff = fontStack(doc.language);
+  const k = CW / doc.spec.pageWidthPx; const m = Math.round(doc.spec.marginPx * k); const w = CW - m * 2; const ff = fontStack(doc.language); const maxY = CH - m;
   ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(0, 0, CW, CH); ctx.fillStyle = "rgb(29,78,216)"; ctx.fillRect(0, 0, CW, 12);
-  let y = m + 12; if (doc.showLetterhead) { ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(m, y, w, 104); ctx.strokeStyle = "rgb(203,213,225)"; ctx.strokeRect(m, y, w, 104); ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 ${Math.round(doc.spec.titleSizePx * k * 0.9)}px ${ff}`; ctx.fillText(doc.clinicLine, m + 20, y + 36); ctx.font = `400 16px ${ff}`; ctx.fillStyle = "rgb(71,85,105)"; if (doc.letterhead?.titleQualifications) ctx.fillText(doc.letterhead.titleQualifications, m + 20, y + 60); ctx.fillText([doc.letterhead?.phoneWhatsapp, doc.letterhead?.addressCity].filter(Boolean).join(" · "), m + 20, y + 84); y += 124; }
-  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 ${Math.round(16 * k)}px ${ff}`; ctx.fillText(doc.title, m, y + 20); ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 17px ${ff}`; ctx.fillText(doc.subtitle, m, y + 46); y += 64;
+  let y = m + 12; if (doc.showLetterhead) {
+    ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(m, y, w, 104); ctx.strokeStyle = "rgb(203,213,225)"; ctx.strokeRect(m, y, w, 104);
+    const logo = findLoadedPreviewLogo(); const tx = logo ? m + 88 : m + 20; if (logo) try { ctx.drawImage(logo, m + 20, y + 24, 56, 56); } catch { /* ignore tainted image */ }
+    ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 ${Math.round(doc.spec.titleSizePx * k * 0.9)}px ${ff}`; ctx.fillText(doc.clinicLine, tx, y + 36);
+    ctx.font = `400 16px ${ff}`; ctx.fillStyle = "rgb(71,85,105)"; if (doc.letterhead?.titleQualifications) ctx.fillText(doc.letterhead.titleQualifications, tx, y + 60);
+    ctx.fillText([doc.letterhead?.phoneWhatsapp, doc.letterhead?.addressCity].filter(Boolean).join(" · "), tx, y + 84); y += 124;
+  }
+  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 ${Math.round(16 * k)}px ${ff}`; ctx.fillText(doc.title, m, y + 20);
+  ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 17px ${ff}`; ctx.fillText(doc.subtitle, m, y + 46); y += 68;
   if (doc.preset === "single_kundali" && doc.chart) { const cs = Math.round(doc.spec.chartSizePx * k); drawCanvasChart(ctx, doc.chart, doc.language, doc.chartLayout, (CW - cs) / 2, y, cs); y += cs + 28; }
-  if (doc.preset === "single_kundali" && doc.dossier) y = drawDossierBlocks(ctx, doc, m, w, y, ff);
-  else { ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `400 16px ${ff}`; for (const l of doc.lines.slice(0, 42)) { ctx.fillText(l, m, y); y += 23; } }
-  if (doc.customRemedyNote) { ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 14px ${ff}`; ctx.fillText(`${translate("print.customRemedyHeading", doc.language)}: ${doc.customRemedyNote.slice(0, 96)}`, m, y + 16); y += 28; }
-  if (doc.aiSummary) { ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 14px ${ff}`; ctx.fillText(`${translate("print.aiSummaryHeading", doc.language)}:`, m, y + 16); y += 22; ctx.font = `400 13px ${ff}`; for (const l of wrapTextLines(doc.aiSummary, 108).slice(0, 6)) { ctx.fillText(l, m, y + 14); y += 19; } y += 14; }
-  ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `400 13px ${ff}`; for (const g of doc.sectionGuide.slice(0, 4)) { ctx.fillText(`• ${g}`.slice(0, 118), m, Math.min(CH - m - 24, y + 14)); y += 18; }
+  y = doc.preset === "single_kundali" && doc.dossier ? drawDossierBlocks(ctx, doc, m, w, y, ff) : drawPresetCanvasContent({ ctx, language: doc.language, preset: doc.preset, margin: m, width: w, maxY, startY: y, fontFamily: ff, ...(doc.matchRows !== undefined ? { matchRows: doc.matchRows } : {}), ...(doc.muhurtaSlots !== undefined ? { muhurtaSlots: doc.muhurtaSlots } : {}), lines: doc.lines });
+  if (doc.customRemedyNote) y = drawLabeledCanvasBox(ctx, m, y + 8, w, maxY, translate("print.customRemedyHeading", doc.language), [doc.customRemedyNote], ff);
+  if (doc.aiSummary) y = drawLabeledCanvasBox(ctx, m, y + 4, w, maxY, translate("print.aiSummaryHeading", doc.language), [doc.aiSummary], ff);
+  drawLabeledCanvasBox(ctx, m, y + 4, w, maxY, translate("ai.whatEachSectionMeans", doc.language), doc.sectionGuide, ff);
   const url = canvas.toDataURL("image/jpeg", 0.92); const comma = url.indexOf(","); return comma < 0 ? null : base64ToBytes(url.slice(comma + 1));
 }
 export function buildPdfDocument(payload: PdfReportPayload): Uint8Array {

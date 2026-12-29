@@ -12,6 +12,7 @@ use swisseph::{Body, CalcFlags, EclipseFlags, Ephemeris, RiseSetFlags};
 
 pub const BENGALURU_LAT_DEG: f64 = 12.9716; pub const BENGALURU_LON_DEG: f64 = 77.5946;
 pub const IST_OFFSET_MINUTES: i32 = 330; pub const PANCHAKA_START_DEG: f64 = 293.0 + 1.0 / 3.0;
+pub const MUHURTA_DEFAULT_WINDOW_DAYS: u16 = 60; pub const MUHURTA_MAX_HORIZON_DAYS: u16 = 1825;
 const SID_FLAGS: CalcFlags = CalcFlags::MOSEPH.union(CalcFlags::SIDEREAL).union(CalcFlags::SPEED);
 const NAK_SPAN: f64 = 360.0 / 27.0;
 const RAHU_OCT: [u8; 7] = [7, 1, 6, 4, 5, 3, 2]; const YAMA_OCT: [u8; 7] = [4, 3, 2, 1, 0, 6, 5]; const GULIKA_OCT: [u8; 7] = [6, 5, 4, 3, 2, 1, 0];
@@ -52,6 +53,8 @@ pub struct KaranaInfo { pub slot: u8, pub kind: KaranaKind, pub is_vishti_bhadra
 pub struct TarabalaResult { pub count: u8, pub kind: TarabalaKind, pub is_favorable: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct ChandrabalaResult { pub house_from_natal: u8, pub is_ashtama_chandra: bool, pub is_favorable: bool }
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct MuhurtaWindowBounds { pub baseline_iso: String, pub start_iso: String, pub end_iso: String, pub horizon_end_iso: String, pub days: u16, pub clamped_min: bool, pub clamped_max: bool, pub is_at_min: bool, pub is_at_max: bool }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct TimelineMarker { pub kind: TimelineMarkerKind, pub jd_ut: f64, #[serde(skip_serializing_if = "Option::is_none")] pub graha: Option<GrahaId>, #[serde(skip_serializing_if = "Option::is_none")] pub sign_index: Option<u8>, #[serde(skip_serializing_if = "Option::is_none")] pub degree_in_sign: Option<f64>, pub label: String }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
@@ -65,66 +68,61 @@ pub fn compute_panchang(input: &PanchangInput) -> Result<PanchangOutput, DomainE
     validate_geo(input.latitude_deg, input.longitude_deg, input.timezone_offset_minutes)?; ensure_jd(input.jd_ut, "jdUt")?;
     let eph = Ephemeris::new(build_moshier_config(input.ayanamsha)).map_err(swe_err)?;
     let (sr, ss) = compute_sunrise_sunset(&eph, input.jd_ut, input.latitude_deg, input.longitude_deg, input.timezone_offset_minutes)?;
-    let (sun, moon) = compute_sun_moon_lon(&eph, sr)?; let vara_idx = vedic_weekday(sr, input.timezone_offset_minutes);
-    let (rahu_kalam, yamaganda, gulika_kalam, abhijit_muhurta) = build_kala_windows(sr, ss, vara_idx);
+    let (sun, moon) = compute_sun_moon_lon(&eph, sr)?; let vara_idx = vedic_weekday(sr, input.timezone_offset_minutes); let (rahu_kalam, yamaganda, gulika_kalam, abhijit_muhurta) = build_kala_windows(sr, ss, vara_idx);
     Ok(PanchangOutput {
-        latitude_deg: input.latitude_deg, longitude_deg: input.longitude_deg, timezone_offset_minutes: input.timezone_offset_minutes,
-        sunrise_jd_ut: sr, sunset_jd_ut: ss, day_length_hours: (ss - sr) * 24.0, sun_lon_deg: sun, moon_lon_deg: moon,
-        vara: VaraInfo { index: vara_idx, name: VARA_NAMES[usize::from(vara_idx)].to_string() },
-        tithi: build_tithi(sun, moon), nakshatra: build_nakshatra(moon), yoga: build_yoga(sun, moon), karana: build_karana(sun, moon),
+        latitude_deg: input.latitude_deg, longitude_deg: input.longitude_deg, timezone_offset_minutes: input.timezone_offset_minutes, sunrise_jd_ut: sr, sunset_jd_ut: ss, day_length_hours: (ss - sr) * 24.0, sun_lon_deg: sun, moon_lon_deg: moon,
+        vara: VaraInfo { index: vara_idx, name: VARA_NAMES[usize::from(vara_idx)].to_string() }, tithi: build_tithi(sun, moon), nakshatra: build_nakshatra(moon), yoga: build_yoga(sun, moon), karana: build_karana(sun, moon),
         rahu_kalam, yamaganda, gulika_kalam, abhijit_muhurta, is_panchaka: is_panchaka_longitude(moon), moon_gandanta_sign: is_gandanta_degree(moon),
     })
 }
-
 /// Computes Tarabala (`1..=9` cyclic count) for a transit Nakshatra against natal Nakshatra.
 pub fn compute_tarabala(natal_nak: u8, transit_nak: u8) -> Result<TarabalaResult, DomainError> {
     if natal_nak >= 27 || transit_nak >= 27 { return Err(invalid_err("nakshatra index must be in 0..=26", "nakshatraIndex")); }
-    let rem = (i32::from(transit_nak) - i32::from(natal_nak)).rem_euclid(27) % 9;
-    let kind = TARABALA_KINDS[rem as usize];
-    let is_favorable = matches!(kind, TarabalaKind::Sampat | TarabalaKind::Kshema | TarabalaKind::Sadhana | TarabalaKind::Mitra | TarabalaKind::ParamaMitra);
-    Ok(TarabalaResult { count: (rem + 1) as u8, kind, is_favorable })
+    let rem = (i32::from(transit_nak) - i32::from(natal_nak)).rem_euclid(27) % 9; let kind = TARABALA_KINDS[rem as usize];
+    Ok(TarabalaResult { count: (rem + 1) as u8, kind, is_favorable: matches!(kind, TarabalaKind::Sampat | TarabalaKind::Kshema | TarabalaKind::Sadhana | TarabalaKind::Mitra | TarabalaKind::ParamaMitra) })
 }
-
 /// Computes Chandrabala house offset (`1..=12`) and flags Ashtama Chandra (8th house).
 pub fn compute_chandrabala(natal_sign: u8, transit_sign: u8) -> Result<ChandrabalaResult, DomainError> {
     if natal_sign >= 12 || transit_sign >= 12 { return Err(invalid_err("sign index must be in 0..=11", "signIndex")); }
     let house = ((i32::from(transit_sign) - i32::from(natal_sign)).rem_euclid(12) + 1) as u8;
     Ok(ChandrabalaResult { house_from_natal: house, is_ashtama_chandra: house == 8, is_favorable: matches!(house, 1 | 3 | 6 | 7 | 10 | 11) })
 }
-
 /// Returns `Some(sign_index)` when `lon_deg` falls in a `0°–2°30'` or `27°30'–30°` Gandanta zone.
 pub fn is_gandanta_degree(lon_deg: f64) -> Option<u8> {
     let (s, d) = (sign_index(lon_deg), degree_in_sign(lon_deg));
     ((matches!(s, 0 | 4 | 8) && d <= 2.5) || (matches!(s, 3 | 7 | 11) && d >= 27.5)).then_some(s)
 }
-
 /// Returns `true` when sidereal Moon falls in the Panchaka span (Dhanishta 3rd pada – Revati).
-#[inline]
-pub fn is_panchaka_longitude(moon_lon_deg: f64) -> bool { normalize_deg(moon_lon_deg) >= PANCHAKA_START_DEG }
-
+#[inline] pub fn is_panchaka_longitude(moon_lon_deg: f64) -> bool { normalize_deg(moon_lon_deg) >= PANCHAKA_START_DEG }
+/// Clamps a Muhurta scan window within `[baseline_iso, baseline_iso + 1825d]` (5-year horizon).
+pub fn clamp_muhurta_window(baseline_iso: &str, start_iso: &str, window_days: u16) -> Result<MuhurtaWindowBounds, DomainError> {
+    if window_days == 0 || window_days > MUHURTA_MAX_HORIZON_DAYS { return Err(invalid_err("window_days must be in 1..=1825", "windowDays")); }
+    let (base_jd, raw_jd) = (iso_to_jd(baseline_iso)?, iso_to_jd(start_iso)?); ensure_jd(base_jd, "baselineIso")?; ensure_jd(raw_jd, "startIso")?;
+    let (horizon_end_jd, span) = (base_jd + f64::from(MUHURTA_MAX_HORIZON_DAYS), f64::from(window_days.saturating_sub(1)));
+    let max_start_jd = (horizon_end_jd - span).max(base_jd); let start_jd = raw_jd.clamp(base_jd, max_start_jd); let end_jd = (start_jd + span).min(horizon_end_jd);
+    Ok(MuhurtaWindowBounds { baseline_iso: jd_to_iso_date(base_jd), start_iso: jd_to_iso_date(start_jd), end_iso: jd_to_iso_date(end_jd), horizon_end_iso: jd_to_iso_date(horizon_end_jd), days: ((end_jd - start_jd).round() as u16) + 1, clamped_min: raw_jd < base_jd, clamped_max: raw_jd > max_start_jd, is_at_min: (start_jd - base_jd).abs() < 0.5, is_at_max: (max_start_jd - start_jd).abs() < 0.5 })
+}
+/// Filters `TimelineMarker` entries strictly to the clamped 5-year Muhurta window bounds.
+pub fn filter_markers_for_muhurta_window(markers: &[TimelineMarker], baseline_iso: &str, start_iso: &str, window_days: u16) -> Result<Vec<TimelineMarker>, DomainError> {
+    let bounds = clamp_muhurta_window(baseline_iso, start_iso, window_days)?;
+    let (lo, hi) = (iso_to_jd(&bounds.start_iso)?, iso_to_jd(&bounds.end_iso)? + 1.0);
+    Ok(markers.iter().filter(|m| m.jd_ut >= lo && m.jd_ut < hi).cloned().collect())
+}
 /// Scans `[start_jd_ut, start_jd_ut + days]` for eclipses, Sankranti, stations, Panchaka, and Gandanta.
 pub fn compute_timeline_markers(start_jd_ut: f64, days: u16, ayanamsha: Ayanamsha) -> Result<Vec<TimelineMarker>, DomainError> {
-    ensure_jd(start_jd_ut, "startJdUt")?;
-    if days == 0 || days > 370 { return Err(invalid_err("days must be in 1..=370", "days")); }
-    let end_jd = start_jd_ut + f64::from(days);
-    ensure_jd(end_jd, "days")?;
-    let eph = Ephemeris::new(build_moshier_config(ayanamsha)).map_err(swe_err)?;
-    let mut out = Vec::new();
-    collect_eclipses(&eph, start_jd_ut, end_jd, &mut out)?;
-    collect_daily_markers(&eph, start_jd_ut, days, &mut out)?;
-    out.sort_by(|a, b| a.jd_ut.total_cmp(&b.jd_ut));
-    Ok(out)
+    ensure_jd(start_jd_ut, "startJdUt")?; if days == 0 || days > 370 { return Err(invalid_err("days must be in 1..=370", "days")); }
+    let end_jd = start_jd_ut + f64::from(days); ensure_jd(end_jd, "days")?;
+    let eph = Ephemeris::new(build_moshier_config(ayanamsha)).map_err(swe_err)?; let mut out = Vec::new();
+    collect_eclipses(&eph, start_jd_ut, end_jd, &mut out)?; collect_daily_markers(&eph, start_jd_ut, days, &mut out)?;
+    out.sort_by(|a, b| a.jd_ut.total_cmp(&b.jd_ut)); Ok(out)
 }
 
 /// Computes a full 10-year timeline span (capped at `2040-12-31`) with dual ISO/display dates.
 pub fn compute_decade_timeline(anchor_iso: &str, natal_moon_sign: u8, moon_lon_deg: f64, birth_jd: f64, ayanamsha: Ayanamsha) -> Result<DecadeTimelineSpan, DomainError> {
     if natal_moon_sign >= 12 { return Err(invalid_err("natal moon sign must be in 0..=11", "natalMoonSign")); }
-    let (anchor, end_iso, capped_at_max) = cap_decade_range(anchor_iso)?;
-    let (start_jd, end_jd) = (iso_to_jd(&anchor)?, iso_to_jd(&end_iso)?);
-    ensure_jd(start_jd, "anchorIso")?; ensure_jd(end_jd, "endIso")?;
+    let (anchor, end_iso, capped_at_max) = cap_decade_range(anchor_iso)?; let (start_jd, end_jd) = (iso_to_jd(&anchor)?, iso_to_jd(&end_iso)?); ensure_jd(start_jd, "anchorIso")?; ensure_jd(end_jd, "endIso")?;
     let eph = Ephemeris::new(build_moshier_config(ayanamsha)).map_err(swe_err)?;
-    let mut events = collect_decade_transits(&eph, start_jd, end_jd, natal_moon_sign, &anchor, &end_iso)?;
-    events.extend(compute_decade_dasha_boundaries(moon_lon_deg, birth_jd, &anchor, &end_iso)?);
+    let mut events = collect_decade_transits(&eph, start_jd, end_jd, natal_moon_sign, &anchor, &end_iso)?; events.extend(compute_decade_dasha_boundaries(moon_lon_deg, birth_jd, &anchor, &end_iso)?);
     events.sort_by(|a, b| a.iso_date.cmp(&b.iso_date).then_with(|| a.label.cmp(&b.label)));
     Ok(DecadeTimelineSpan { anchor_display_date: format_display_date(&anchor), end_display_date: format_display_date(&end_iso), anchor_iso_date: anchor, end_iso_date: end_iso, capped_at_max, step_labels: step_unit_labels(), graha_keywords: all_graha_keywords(), events })
 }

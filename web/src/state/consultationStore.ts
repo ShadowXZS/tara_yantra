@@ -5,6 +5,7 @@ import type { ReduceMotionPreference } from "../types/storage";
 import { getActiveLanguage, getClinicLetterhead, getMaskedByokConfig, getReduceMotionPreference, type ClinicLetterheadPrefs, type MaskedByokConfig, type StorageLike } from "../storage/localPrefs";
 import { openVaultDb, putFamilyLink } from "../storage/vaultDb";
 import { RASHI_NAMES, createInitialTimeTravelState, getTransitStateAt, jumpToBoundary, setCursorDate, setPlayback, setStepUnit, stepTimeTravel, tickTimeTravel, type BoundaryEvent, type PlaybackStatus, type TimeStepUnit, type TimeTravelState, type TransitBoundaryKind } from "./timeTravel";
+import { DEFAULT_MUHURTA_BASELINE_ISO, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
 
 export type InspectorTab = "summary" | "planets" | "dasha" | "transits"; export type WorkspaceView = "consultation" | "library" | "settings";
 export type SheetDetent = "peek" | "half" | "full"; export type ClientGender = "Male" | "Female" | "";
@@ -34,7 +35,7 @@ export interface ConsultationState {
   readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly activeView: WorkspaceView; readonly activeInspectorTab: InspectorTab; readonly sheetDetent: SheetDetent;
   readonly selectedHouseNumber: number | null; readonly selectedGraha: GrahaId | null; readonly chartDetailsExpanded: boolean; readonly onboardingComplete: boolean;
   readonly primaryProfileId: string; readonly activeClient: ActiveClientProfile; readonly focusId: string | null; readonly overlayIds: readonly string[];
-  readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null; readonly milanState: PersistedMilanState; readonly muhurtaHandoff: MuhurtaHandoffState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
+  readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null; readonly milanState: PersistedMilanState; readonly muhurtaHandoff: MuhurtaHandoffState; readonly muhurtaWindow: MuhurtaWindowState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
   readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[]; readonly activeAyanamsha: Ayanamsha; readonly activeNodeMode: NodeMode;
   readonly activeHouseSystem: HouseSystem; readonly activeBackend: EphemerisBackend; readonly clinicLetterhead?: ClinicLetterheadPrefs; readonly byokMasked?: MaskedByokConfig;
 }
@@ -45,7 +46,7 @@ export type ConsultationAction =
   | { readonly type: "SET_ACTIVE_CLIENT"; readonly profile: ActiveClientProfile } | { readonly type: "COMPLETE_ONBOARDING"; readonly profile: ActiveClientProfile } | { readonly type: "RESET_ONBOARDING" }
   | { readonly type: "SELECT_HOUSE"; readonly houseNumber: number | null } | { readonly type: "SELECT_GRAHA"; readonly graha: GrahaId | null } | { readonly type: "SET_FOCUS"; readonly clientId: string | null } | { readonly type: "ADD_OVERLAY"; readonly clientId: string } | { readonly type: "REMOVE_OVERLAY"; readonly clientId: string } | { readonly type: "CLEAR_OVERLAYS" } | { readonly type: "SET_FAMILY_EDGES"; readonly edges: readonly FamilyImpactEdge[] }
   | { readonly type: "ADD_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "UPDATE_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_MEMBERS" } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
-  | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } } | { readonly type: "HANDOFF_KUTUMBA_TO_MUHURTA"; readonly requestedAtIso?: string } | { readonly type: "CLEAR_MUHURTA_HANDOFF" } | { readonly type: "SET_CUSTOM_REMEDY_NOTE"; readonly note: string } | { readonly type: "CLEAR_CUSTOM_REMEDY_NOTE" }
+  | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } } | { readonly type: "HANDOFF_KUTUMBA_TO_MUHURTA"; readonly requestedAtIso?: string } | { readonly type: "CLEAR_MUHURTA_HANDOFF" } | { readonly type: "MUHURTA_SHIFT_WINDOW"; readonly deltaDays: number } | { readonly type: "MUHURTA_SET_WINDOW"; readonly baselineDateIso: string; readonly startDateIso?: string } | { readonly type: "MUHURTA_RESET_WINDOW" } | { readonly type: "SET_CUSTOM_REMEDY_NOTE"; readonly note: string } | { readonly type: "CLEAR_CUSTOM_REMEDY_NOTE" }
   | { readonly type: "SET_BOUNDARY_EVENTS"; readonly events: readonly BoundaryEvent[] } | { readonly type: "TIME_SET_CURSOR"; readonly dateIso: string } | { readonly type: "TIME_SET_UNIT"; readonly stepUnit: TimeStepUnit } | { readonly type: "TIME_SET_PLAYBACK"; readonly playback: PlaybackStatus } | { readonly type: "TIME_STEP"; readonly delta: number; readonly unitOverride?: TimeStepUnit } | { readonly type: "TIME_TICK" } | { readonly type: "TIME_JUMP_BOUNDARY"; readonly kind: TransitBoundaryKind; readonly direction?: 1 | -1 }
   | { readonly type: "HYDRATE_PREFS"; readonly prefs: HydratedPreferences } | { readonly type: "SYNC_BYOK"; readonly byokMasked: MaskedByokConfig } | { readonly type: "CLEAR_BYOK" };
 
@@ -171,7 +172,7 @@ export const createInitialConsultationState = (cursorDateIso?: string): Consulta
   language: "en", reduceMotion: "system", activeView: "consultation", activeInspectorTab: "summary", sheetDetent: "peek",
   selectedHouseNumber: null, selectedGraha: null, chartDetailsExpanded: false, onboardingComplete: false,
   primaryProfileId: "default", activeClient: createBlankClientProfile(), focusId: null, overlayIds: [],
-  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "", familyEdges: [],
+  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, muhurtaWindow: createMuhurtaWindow(cursorDateIso ?? DEFAULT_MUHURTA_BASELINE_ISO), customRemedyNote: "", familyEdges: [],
   timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [], activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
 });
 const transitionAsync = <T, E, P>(cur: AsyncState<T, E, P>, next: AsyncState<T, E, P>): AsyncState<T, E, P> => next.status === "IDLE" || next.status === "PROCESSING" ? next : next.status === "INITIALIZING" ? (cur.status === "PROCESSING" ? cur : next) : (cur.status === "INITIALIZING" || cur.status === "PROCESSING" ? next : cur);
@@ -198,6 +199,9 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "SET_MILAN_STATE": return { ...s, milanState: { ...a.milanState, updatedAtIso: a.milanState.updatedAtIso ?? new Date().toISOString() } };
     case "HANDOFF_KUTUMBA_TO_MUHURTA": return { ...s, muhurtaHandoff: { prePopulated: s.kutumbaMembers.length > 0, members: deriveMuhurtaSeeds(s.kutumbaMembers), requestedAtIso: a.requestedAtIso ?? new Date().toISOString() } };
     case "CLEAR_MUHURTA_HANDOFF": return { ...s, muhurtaHandoff: EMPTY_MUHURTA };
+    case "MUHURTA_SHIFT_WINDOW": return { ...s, muhurtaWindow: shiftMuhurtaWindow(s.muhurtaWindow, a.deltaDays) };
+    case "MUHURTA_SET_WINDOW": return { ...s, muhurtaWindow: createMuhurtaWindow(a.baselineDateIso, a.startDateIso) };
+    case "MUHURTA_RESET_WINDOW": return { ...s, muhurtaWindow: createMuhurtaWindow(s.muhurtaWindow.baselineDateIso) };
     case "SET_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: a.note.trim() }; case "CLEAR_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: "" };
     default: return null;
   }

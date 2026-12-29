@@ -56,7 +56,15 @@
     "exportSlip": "Select & Export Muhurta Slip",
     "slotExported": "Muhurta Slip exported & saved to Vault preview.",
     "daysScanned": "{{days}} days · {{ms}} ms",
-    "familyScanActive": "Family scan active: {{count}} member(s)"
+    "familyScanActive": "Family scan active: {{count}} member(s)",
+    "prev60Days": "Previous 60 Days",
+    "next60Days": "Next 60 Days",
+    "nextYear": "Next Year",
+    "windowRangeLabel": "Scan Window (DD/MM/YYYY): {{start}} – {{end}}",
+    "horizonLimit": "5-year maximum horizon (up to {{date}})",
+    "atMinBound": "At baseline start date ({{date}}). Earlier dates are locked.",
+    "atMaxBound": "Clamped at 5-year maximum horizon ({{date}}).",
+    "windowNavAria": "Muhurta scan window controls"
   },
   "print": {
     "clinicKundali": "Clinic Kundali",

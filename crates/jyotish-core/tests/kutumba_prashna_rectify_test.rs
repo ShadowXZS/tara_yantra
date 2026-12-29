@@ -431,3 +431,57 @@ fn kutumba_tob_unknown_never_fabricates_lagna_and_emits_member_kundalis_sister_c
     assert!(!report.saturn_overlap_windows.is_empty());
     assert!(report.saturn_overlap_windows.iter().all(|w| w.member_ids.len() >= 2));
 }
+
+#[test]
+fn muhurta_window_bounds_clamp_to_baseline_and_five_year_ceiling() {
+    use jyotish_core::panchang::{
+        clamp_muhurta_window, filter_markers_for_muhurta_window, TimelineMarker,
+        TimelineMarkerKind, MUHURTA_DEFAULT_WINDOW_DAYS, MUHURTA_MAX_HORIZON_DAYS,
+    };
+
+    assert_eq!(MUHURTA_DEFAULT_WINDOW_DAYS, 60);
+    assert_eq!(MUHURTA_MAX_HORIZON_DAYS, 1825);
+
+    // Baseline lower bound clamps backward shift (-60d).
+    let low = clamp_muhurta_window("2026-12-29", "2026-10-30", 60).expect("clamp low");
+    assert_eq!(low.start_iso, "2026-12-29");
+    assert_eq!(low.end_iso, "2027-02-26");
+    assert_eq!(low.horizon_end_iso, "2031-12-28");
+    assert_eq!(low.days, 60);
+    assert!(low.clamped_min);
+    assert!(!low.clamped_max);
+    assert!(low.is_at_min);
+    assert!(!low.is_at_max);
+
+    // Valid forward shift (+60d) stays inside horizon without clamping.
+    let mid = clamp_muhurta_window("2026-12-29", "2027-02-27", 60).expect("mid window");
+    assert_eq!(mid.start_iso, "2027-02-27");
+    assert_eq!(mid.end_iso, "2027-04-27");
+    assert!(!mid.clamped_min && !mid.clamped_max);
+    assert!(!mid.is_at_min && !mid.is_at_max);
+
+    // Near end of year 5, +1y overshoot clamps cleanly to the 5-year horizon ceiling.
+    let high = clamp_muhurta_window("2026-12-29", "2032-05-01", 60).expect("clamp high");
+    assert_eq!(high.start_iso, "2031-10-30");
+    assert_eq!(high.end_iso, "2031-12-28");
+    assert_eq!(high.days, 60);
+    assert!(!high.clamped_min);
+    assert!(high.clamped_max);
+    assert!(!high.is_at_min);
+    assert!(high.is_at_max);
+
+    // Invalid window sizes fail cleanly.
+    assert_eq!(clamp_muhurta_window("2026-12-29", "2026-12-29", 0).expect_err("zero").code, DomainErrorCode::InvalidInput);
+    assert_eq!(clamp_muhurta_window("2026-12-29", "2026-12-29", 1826).expect_err("too big").code, DomainErrorCode::InvalidInput);
+
+    // Filtering markers enforces the clamped window's [start_jd, end_jd] range.
+    let base_jd = jyotish_core::dashas::iso_to_jd("2026-12-29").expect("jd");
+    let markers = vec![
+        TimelineMarker { kind: TimelineMarkerKind::Sankranti, jd_ut: base_jd - 2.0, graha: None, sign_index: None, degree_in_sign: None, label: "before".into() },
+        TimelineMarker { kind: TimelineMarkerKind::Sankranti, jd_ut: base_jd + 10.0, graha: None, sign_index: None, degree_in_sign: None, label: "inside".into() },
+        TimelineMarker { kind: TimelineMarkerKind::Panchaka, jd_ut: base_jd + 1900.0, graha: None, sign_index: None, degree_in_sign: None, label: "beyond5y".into() },
+    ];
+    let filtered = filter_markers_for_muhurta_window(&markers, "2026-12-29", "2026-12-29", 60).expect("filter");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].label, "inside");
+}

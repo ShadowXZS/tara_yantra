@@ -56,7 +56,15 @@
     "exportSlip": "मुहूर्त पर्ची चुनें व निर्यात करें",
     "slotExported": "मुहूर्त पर्ची निर्यात कर वॉल्ट में सहेजी गई।",
     "daysScanned": "{{days}} दिन · {{ms}} मि.से.",
-    "familyScanActive": "कुटुंब खोज सक्रिय: {{count}} सदस्य"
+    "familyScanActive": "कुटुंब खोज सक्रिय: {{count}} सदस्य",
+    "prev60Days": "पिछले 60 दिन",
+    "next60Days": "अगले 60 दिन",
+    "nextYear": "अगला वर्ष",
+    "windowRangeLabel": "खोज अवधि (DD/MM/YYYY): {{start}} – {{end}}",
+    "horizonLimit": "अधिकतम 5 वर्ष की सीमा ({{date}} तक)",
+    "atMinBound": "प्रारंभिक तिथि पर पहुंच गए ({{date}})। पिछली तिथियां अवरुद्ध हैं।",
+    "atMaxBound": "अधिकतम 5 वर्ष की सीमा ({{date}}) पर सीमित किया गया।",
+    "windowNavAria": "मुहूर्त खोज अवधि नियंत्रण"
   },
   "print": {
     "clinicKundali": "क्लिनिक कुंडली",

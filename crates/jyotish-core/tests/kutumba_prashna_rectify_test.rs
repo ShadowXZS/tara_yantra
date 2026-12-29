@@ -7,9 +7,10 @@ use jyotish_core::contracts::{
 };
 use jyotish_core::ephemeris::compute_chart;
 use jyotish_core::kutumba::{
-    analyze_kutumba, compute_combined_lo_shu, evaluate_saturn_phase,
-    format_compact_relation_graha, parse_immediate_relation, relation_initial,
-    validate_family_edges, HeatmapWindow, KutumbaRequest, SaturnTransitPhase,
+    analyze_kutumba, circular_orb_deg, compute_combined_lo_shu, cross_chart_drishti,
+    evaluate_saturn_phase, format_compact_relation_graha, parashari_aspect_offsets,
+    parse_immediate_relation, relation_initial, relative_house_overlay, validate_family_edges,
+    HeatmapWindow, KutumbaRequest, SaturnTransitPhase,
 };
 use jyotish_core::prashna::{
     cast_prashna, compute_prashna_arudha, HorarySeed, PrashnaRequest, DEFAULT_CLINIC_LAT_DEG,
@@ -350,4 +351,83 @@ fn rectify_backtester_scans_1min_steps_and_ranks_deterministically() {
     let mut bad = req;
     bad.events.clear();
     assert_eq!(scan_rectification(&bad).expect_err("empty events").code, DomainErrorCode::InvalidInput);
+}
+
+#[test]
+fn circular_orb_wraps_across_359_to_0_and_house_overlay_is_asymmetric() {
+    assert!((circular_orb_deg(359.0, 1.0) - 2.0).abs() < 1e-9);
+    assert!((circular_orb_deg(1.0, 359.0) - 2.0).abs() < 1e-9);
+    assert!((circular_orb_deg(359.5, 0.5) - 1.0).abs() < 1e-9);
+    assert!(circular_orb_deg(359.0, 1.0) <= 5.0);
+    assert!(circular_orb_deg(357.0, 3.0) > 5.0);
+    // Asymmetric A->B vs B->A: sign 2 vs lagna 0 => 3rd, sign 0 vs lagna 2 => 11th.
+    assert_eq!(relative_house_overlay(2, 0), 3);
+    assert_eq!(relative_house_overlay(0, 2), 11);
+    assert_ne!(relative_house_overlay(2, 0), relative_house_overlay(0, 2));
+    assert_eq!(relative_house_overlay(0, 11), 2);
+    assert_eq!(relative_house_overlay(11, 0), 12);
+}
+
+#[test]
+fn cross_chart_parashari_drishti_enforces_exact_special_aspects() {
+    assert_eq!(parashari_aspect_offsets(GrahaId::Sun), &[7]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Moon), &[7]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Mercury), &[7]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Venus), &[7]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Mars), &[4, 7, 8]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Jupiter), &[5, 7, 9]);
+    assert_eq!(parashari_aspect_offsets(GrahaId::Saturn), &[3, 7, 10]);
+
+    let mut a = compute_chart(&mk_input("a", "1990-05-15", "08:30:00")).expect("a");
+    let mut b = compute_chart(&mk_input("b", "1992-08-04", "10:20:00")).expect("b");
+    a.grahas.iter_mut().find(|g| g.graha == GrahaId::Mars).expect("a mars").sign_index = 0;
+    a.grahas.iter_mut().find(|g| g.graha == GrahaId::Jupiter).expect("a jup").sign_index = 0;
+    a.grahas.iter_mut().find(|g| g.graha == GrahaId::Saturn).expect("a sat").sign_index = 0;
+    b.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("b moon").sign_index = 3; // 4th from Mars
+    b.grahas.iter_mut().find(|g| g.graha == GrahaId::Sun).expect("b sun").sign_index = 8; // 9th from Jupiter
+    b.grahas.iter_mut().find(|g| g.graha == GrahaId::Venus).expect("b ven").sign_index = 9; // 10th from Saturn
+    let aspects = cross_chart_drishti(&a, &b);
+    assert!(aspects.iter().any(|d| d.from_graha == GrahaId::Mars && d.aspect_house == 4 && d.to_graha == GrahaId::Moon));
+    assert!(aspects.iter().any(|d| d.from_graha == GrahaId::Jupiter && d.aspect_house == 9 && d.to_graha == GrahaId::Sun));
+    assert!(aspects.iter().any(|d| d.from_graha == GrahaId::Saturn && d.aspect_house == 10 && d.to_graha == GrahaId::Venus));
+}
+
+#[test]
+fn kutumba_tob_unknown_never_fabricates_lagna_and_emits_member_kundalis_sister_checks_and_overlaps() {
+    let mut self_c = compute_chart(&mk_input("self", "1990-05-15", "08:30:00")).expect("self");
+    let mut sis_in = mk_input("sis1", "1994-10-03", "12:00:00");
+    sis_in.birth_time_approximate = true;
+    let mut sis1 = compute_chart(&sis_in).expect("sis1");
+    let sis2 = compute_chart(&mk_input("sis2", "1996-02-11", "09:15:00")).expect("sis2");
+    // Place self and sis1 Moon in Pisces (11) so Saturn in Pisces (2026-12-28) gives Peak overlap for 2+ members.
+    self_c.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("self moon").sign_index = 11;
+    sis1.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("sis1 moon").sign_index = 11;
+    let req = KutumbaRequest {
+        primary_id: "self".into(),
+        members: vec![self_c, sis1, sis2],
+        edges: vec![
+            mk_edge("es1", "sis1", "self", ImmediateRelation::Sister, None),
+            mk_edge("es2", "sis2", "self", ImmediateRelation::Sister, None),
+        ],
+        target_jd_ut: 2461403.0,
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("report");
+    assert_eq!(report.member_kundalis.len(), 3);
+    let k_sis1 = report.member_kundalis.iter().find(|k| k.member_id == "sis1").expect("k_sis1");
+    assert!(k_sis1.tob_unknown && k_sis1.rashi_nakshatra_fallback);
+    assert_eq!(k_sis1.lagna_deg, None);
+    assert_eq!(k_sis1.lagna_sign_index, None);
+    let edge_to_sis1 = report.matrix.iter().find(|e| e.from_id == "self" && e.to_id == "sis1").expect("self->sis1");
+    assert!(!edge_to_sis1.target_lagna_known);
+    assert!(edge_to_sis1.house_overlays.is_empty());
+    let edge_from_sis1 = report.matrix.iter().find(|e| e.from_id == "sis1" && e.to_id == "self").expect("sis1->self");
+    assert!(edge_from_sis1.target_lagna_known);
+    assert!(!edge_from_sis1.house_overlays.is_empty());
+    assert_eq!(report.sister_cross_checks.len(), 2);
+    assert!(report.sister_cross_checks.iter().any(|c| c.sister_id == "sis1" && c.tob_unknown_fallback));
+    assert!(report.sister_cross_checks.iter().any(|c| c.sister_id == "sis2" && c.house_3_lord.is_some() && c.house_11_lord.is_some()));
+    assert!(report.saturn_overlap_ids.len() >= 2);
+    assert!(!report.saturn_overlap_windows.is_empty());
+    assert!(report.saturn_overlap_windows.iter().all(|w| w.member_ids.len() >= 2));
 }

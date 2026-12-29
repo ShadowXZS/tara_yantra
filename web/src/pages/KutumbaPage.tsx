@@ -1,17 +1,24 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import type { AiSummaryCacheEntry, SessionStorageLike } from "../ai/aiSummaryCache";
 import { GocharaDashaTimeline } from "../components/GocharaDashaTimeline";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
-import { SOLE_KUTUMBA_ROLES, validateAddKutumbaMember, type KutumbaMemberRecord } from "../state/consultationStore";
+import { SOLE_KUTUMBA_ROLES, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
 import { IMMEDIATE_RELATIONS, type FamilyImpactEdge, type ImmediateRelation } from "../types/contracts";
+import type { ByokRequestState } from "../types/state";
 import { to24HourTime, type Meridiem } from "../utils/timeFormat";
 
 export interface KutumbaPageProps {
+  readonly store?: ConsultationStore;
   readonly members: readonly KutumbaMemberRecord[]; readonly edges: readonly FamilyImpactEdge[];
   readonly kutumbaError?: string | null; readonly cursorDateIso: string;
   readonly playback: PlaybackStatus; readonly stepUnit: TimeStepUnit;
-  readonly birthDateIso?: string; readonly moonLongitudeDeg?: number;
+  readonly birthDateIso?: string; readonly moonLongitudeDeg?: number; readonly primaryId?: string;
+  readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string;
+  readonly aiState?: ByokRequestState; readonly aiCachedEntry?: AiSummaryCacheEntry | null;
+  readonly sessionStorage?: SessionStorageLike | null;
+  readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
   readonly onAddMember: (entry: KutumbaMemberRecord) => void;
   readonly onDeleteMember: (memberId: string) => void;
   readonly onCursorChange: (dateIso: string) => void;
@@ -25,7 +32,7 @@ export interface KutumbaPageProps {
 const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
 const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
 const SRC_BADGE: Record<LocationSource, string> = { online: "Online", offline: "Offline", manual: "Manual" };
-const KT_CSS = `.ty-kt{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-kt-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2)}.ty-kt-title{margin:0;font-size:var(--text-h2);font-weight:600}.ty-kt-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-kt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:var(--space-2);align-items:end}.ty-kt-full{grid-column:1 / -1}.ty-kt-field{display:grid;gap:var(--space-1);position:relative}.ty-kt-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase}.ty-kt-inp{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-kt-tob{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}.ty-kt-seg{width:52px;min-width:44px;text-align:center;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-1);font-size:var(--text-body-sm)}.ty-kt-ampm{display:inline-flex;padding:2px;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-muted);gap:2px}.ty-kt-ap{min-width:44px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-muted);font-size:var(--text-label);font-weight:600;cursor:pointer;padding:0 var(--space-2)}.ty-kt-ap[aria-pressed="true"]{background:var(--color-surface-elevated);border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-kt-sugg{position:absolute;top:100%;left:0;right:0;z-index:var(--z-modal);background:var(--color-surface-elevated);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);box-shadow:var(--shadow-elevation-4);display:grid;max-height:200px;overflow-y:auto}.ty-kt-opt{width:100%;text-align:left;padding:var(--space-2) var(--space-3);border:0;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;font-size:var(--text-body-sm)}.ty-kt-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:600;cursor:pointer}.ty-kt-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-kt-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-kt-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-kt-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-kt-err{padding:var(--space-2) var(--space-3);border:1px solid var(--color-error-text);border-radius:var(--radius-md);color:var(--color-error-text);font-size:var(--text-caption);margin:0}.ty-kt-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}`;
+const KT_CSS = `.ty-kt{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-kt-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2)}.ty-kt-title{margin:0;font-size:var(--text-h2);font-weight:600}.ty-kt-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-kt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:var(--space-2);align-items:end}.ty-kt-full{grid-column:1 / -1}.ty-kt-field{display:grid;gap:var(--space-1);position:relative}.ty-kt-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase}.ty-kt-inp{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-kt-tob{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}.ty-kt-seg{width:52px;min-width:44px;text-align:center;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-1);font-size:var(--text-body-sm)}.ty-kt-ampm{display:inline-flex;padding:2px;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-muted);gap:2px}.ty-kt-ap{min-width:44px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-muted);font-size:var(--text-label);font-weight:600;cursor:pointer;padding:0 var(--space-2)}.ty-kt-ap[aria-pressed="true"]{background:var(--color-surface-elevated);border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-kt-sugg{position:absolute;top:100%;left:0;right:0;z-index:var(--z-modal);background:var(--color-surface-elevated);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);box-shadow:var(--shadow-elevation-4);display:grid;max-height:200px;overflow-y:auto}.ty-kt-opt{width:100%;text-align:left;padding:var(--space-2) var(--space-3);border:0;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;font-size:var(--text-body-sm)}.ty-kt-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:600;cursor:pointer}.ty-kt-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-kt-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-kt-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-kt-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-kt-err{padding:var(--space-2) var(--space-3);border:1px solid var(--color-error-text);border-radius:var(--radius-md);color:var(--color-error-text);font-size:var(--text-caption);margin:0}.ty-kt-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}`;
 const BLANK_DRAFT: KutumbaMemberRecord = {
   memberId: "", name: "", role: "Father", birthDateIso: "", tobUnknown: false, birthTimeLocal: "09:00:00",
   placeLabel: "", latitudeDeg: 0, longitudeDeg: 0, timezoneOffsetMinutes: 330, fallbackNakshatra: "Rohini", fallbackRashi: "Taurus",
@@ -45,11 +52,7 @@ function KutumbaTobField(p: {
         <input id="kt-tob-hh" className="ty-touch-target ty-kt-seg ty-numeric" type="text" inputMode="numeric" maxLength={2} disabled={p.disabled} aria-label="Member birth hour" value={p.hh} onChange={(e) => p.onChange(digits2(e.target.value), p.mm, p.ss, p.meridiem)} /><span aria-hidden="true">:</span>
         <input id="kt-tob-mm" className="ty-touch-target ty-kt-seg ty-numeric" type="text" inputMode="numeric" maxLength={2} disabled={p.disabled} aria-label="Member birth minute" value={p.mm} onChange={(e) => p.onChange(p.hh, digits2(e.target.value), p.ss, p.meridiem)} /><span aria-hidden="true">:</span>
         <input id="kt-tob-ss" className="ty-touch-target ty-kt-seg ty-numeric" type="text" inputMode="numeric" maxLength={2} disabled={p.disabled} aria-label="Member birth second" value={p.ss} onChange={(e) => p.onChange(p.hh, p.mm, digits2(e.target.value), p.meridiem)} />
-        <div role="group" aria-label="AM or PM" className="ty-kt-ampm">
-          {(["AM", "PM"] as const).map((m) => (
-            <button key={m} type="button" disabled={p.disabled} className="ty-touch-target ty-kt-ap" aria-pressed={p.meridiem === m} onClick={() => p.onChange(p.hh, p.mm, p.ss, m)}>{m}</button>
-          ))}
-        </div>
+        <div role="group" aria-label="AM or PM" className="ty-kt-ampm">{(["AM", "PM"] as const).map((m) => <button key={m} type="button" disabled={p.disabled} className="ty-touch-target ty-kt-ap" aria-pressed={p.meridiem === m} onClick={() => p.onChange(p.hh, p.mm, p.ss, m)}>{m}</button>)}</div>
         {t24 ? <span className="ty-kt-muted ty-numeric">{`24h: ${t24}`}</span> : null}
       </div>
     </div>
@@ -62,14 +65,8 @@ function KutumbaPlaceField(p: {
 }) {
   return (
     <div className="ty-kt-field ty-kt-full">
-      <div className="ty-kt-row" style={{ justifyContent: "space-between" }}>
-        <label className="ty-kt-lbl" htmlFor="kt-place">Place of Birth</label>
-        <span className="ty-kt-pill" data-location-source={p.src}>{SRC_BADGE[p.src]}</span>
-      </div>
-      <div style={{ display: "flex", gap: "var(--space-2)" }}>
-        <input id="kt-place" className="ty-touch-target ty-kt-inp" type="text" autoComplete="off" aria-autocomplete="list" placeholder="Search city (live or offline)" value={p.draft.placeLabel} onChange={(e) => p.onType(e.target.value)} />
-        <button type="button" className="ty-touch-target ty-kt-btn" onClick={p.onLookup}>Lookup</button>
-      </div>
+      <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><label className="ty-kt-lbl" htmlFor="kt-place">Place of Birth</label><span className="ty-kt-pill" data-location-source={p.src}>{SRC_BADGE[p.src]}</span></div>
+      <div style={{ display: "flex", gap: "var(--space-2)" }}><input id="kt-place" className="ty-touch-target ty-kt-inp" type="text" autoComplete="off" aria-autocomplete="list" placeholder="Search city (live or offline)" value={p.draft.placeLabel} onChange={(e) => p.onType(e.target.value)} /><button type="button" className="ty-touch-target ty-kt-btn" onClick={p.onLookup}>Lookup</button></div>
       {p.note ? <p className="ty-kt-muted" role="status">{p.note}</p> : null}
       {p.results.length > 0 ? <div role="listbox" aria-label="Kutumba location suggestions" className="ty-kt-sugg">{p.results.map((r) => <button key={r.id} type="button" role="option" aria-selected={false} className="ty-touch-target ty-kt-opt" onClick={() => p.onPick(r)}>{`${r.name}${r.region ? `, ${r.region}` : ""} · ${r.tzLabel} (${r.source})`}</button>)}</div> : null}
     </div>
@@ -113,26 +110,40 @@ function MemberForm(p: { readonly members: readonly KutumbaMemberRecord[]; reado
   );
 }
 
+function useLiveKutumba(props: KutumbaPageProps) {
+  const [, bump] = useState(0);
+  useEffect(() => { if (!props.store) return; return props.store.subscribe(() => bump((n) => n + 1)); }, [props.store]);
+  const st = props.store?.getState();
+  return {
+    members: st ? st.kutumbaMembers : props.members,
+    error: st ? st.kutumbaError : props.kutumbaError,
+    primaryDob: props.birthDateIso ?? st?.activeClient.birthDateIso,
+    addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); },
+    deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); },
+  };
+}
+
 export function KutumbaPage(props: KutumbaPageProps) {
+  const live = useLiveKutumba(props);
   return (
     <><style>{KT_CSS}</style><div className="ty-kt">
       <div className="ty-kt-card">
         <h2 className="ty-kt-title">Family Reading (Kutumba)</h2>
-        <p className="ty-kt-muted">Max 1 each for Father, Mother, and Wife. Multiple Son, Daughter, and Sister entries are supported. Saved members sync live to Numerology &amp; persist locally.</p>
-        {props.kutumbaError ? <p className="ty-kt-err" role="alert">{props.kutumbaError}</p> : null}
+        <p className="ty-kt-muted">Max 1 each for Father, Mother, and Wife. Multiple Son, Daughter, and Sister entries are supported. Every save or delete updates the shared store and syncs immediately to Numerology.</p>
+        {live.error ? <p className="ty-kt-err" role="alert">{live.error}</p> : null}
       </div>
-      <MemberForm members={props.members} onAdd={props.onAddMember} />
+      <MemberForm members={live.members} onAdd={live.addMember} />
       <section className="ty-kt-card" aria-label="Saved family roster">
-        <h3 className="ty-kt-h3">{`Saved Family Members (${props.members.length})`}</h3>
-        {props.members.length === 0 ? <p className="ty-kt-muted">No family members saved yet.</p> : props.members.map((m) => (
+        <h3 className="ty-kt-h3">{`Saved Family Members (${live.members.length})`}</h3>
+        {live.members.length === 0 ? <p className="ty-kt-muted">No family members saved yet.</p> : live.members.map((m) => (
           <div key={m.memberId} className="ty-kt-item">
             <div><strong>{`${m.name} (${m.role})`}</strong><p className="ty-kt-muted ty-numeric">{`${m.birthDateIso} · ${m.tobUnknown ? `${m.fallbackNakshatra} / ${m.fallbackRashi}` : (m.birthTimeLocal || "Time not set")} · ${m.placeLabel || "Coords"}`}</p></div>
-            <button type="button" className="ty-touch-target ty-kt-btn" onClick={() => props.onDeleteMember(m.memberId)}>Delete</button>
+            <button type="button" className="ty-touch-target ty-kt-btn" onClick={() => live.deleteMember(m.memberId)}>Delete</button>
           </div>
         ))}
       </section>
-      {props.members.length > 0 ? <KutumbaInsights members={props.members} cursorDateIso={props.cursorDateIso} {...(props.birthDateIso ? { primaryBirthDateIso: props.birthDateIso } : {})} /> : null}
-      <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(props.birthDateIso ? { birthDateIso: props.birthDateIso } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />
+      {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} primaryId={props.primaryId} aiConfigured={props.aiConfigured} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
+      <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />
     </div></>
   );
 }

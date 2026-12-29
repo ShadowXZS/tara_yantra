@@ -7,10 +7,12 @@ import { SingleChartView, type ChartLayoutStyle } from "./components/SingleChart
 import { translate } from "./i18n/i18n";
 import { KutumbaPage } from "./pages/KutumbaPage";
 import { MilanPage, type MilanCandidate } from "./pages/MilanPage";
+import { NumerologyPage } from "./pages/NumerologyPage";
 import { PRINT_PRESETS, PrintReportSheet, type PrintPresetId } from "./print/PrintReportSheet";
 import { ShareActions } from "./print/ShareActions";
 import {
   consultationReducer, createInitialConsultationState,
+  deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks,
   type ActiveClientProfile, type ConsultationAction, type ConsultationState, type ConsultationStore,
 } from "./state/consultationStore";
 import { openTaraYantraJson, saveTaraYantraJson } from "./storage/fileExplorer";
@@ -18,7 +20,6 @@ import { clearByokConfig, getClinicLetterhead, saveByokConfig, type StorageLike 
 import type { VaultClientRecord } from "./storage/vaultDb";
 import type { ChartInput } from "./types/contracts";
 import { MilanAndMuhurtaBench, type MuhurtaEvent } from "./workbenches/MilanAndMuhurtaBench";
-import { NumerologyAndKutumbaBench } from "./workbenches/NumerologyAndKutumbaBench";
 import { PrashnaAndRectifyBench, captureLivePrashnaSnapshot, type HoraryScheme, type LivePrashnaSnapshot, type RemedyActionKind, type SignificatorFilterMode } from "./workbenches/PrashnaAndRectifyBench";
 import { VaultAndByokPanel, type SnapshotItem } from "./workbenches/VaultAndByokPanel";
 
@@ -138,7 +139,7 @@ export function App(props: AppProps) {
         {page === "chart" ? <ChartPane state={state} layout={chartLayout} setLayout={setChartLayout} viewport={viewport} dispatch={dispatch} /> : null}
         {page === "milan" ? <MilanPage primary={toMilanPrimary(state.activeClient, moonLon)} /> : null}
         {page === "kutumba" ? <KutumbaPage members={state.kutumbaMembers} edges={state.familyEdges} kutumbaError={state.kutumbaError} cursorDateIso={state.timeTravel.cursorDateIso} playback={state.timeTravel.playback} stepUnit={state.timeTravel.stepUnit} birthDateIso={state.activeClient.birthDateIso} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onAddMember={(m) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member: m })} onDeleteMember={(id) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId: id })} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={() => dispatch({ type: "TIME_SET_PLAYBACK", playback: state.timeTravel.playback === "PLAYING" ? "PAUSED" : "PLAYING" })} onTick={() => dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} /> : null}
-        {page === "numerology" ? <NumerologyAndKutumbaBench fullName={state.activeClient.fullName} gender={state.activeClient.gender === "Female" ? "Female" : "Male"} birthDateIso={state.activeClient.birthDateIso} birthTimeLocal={state.activeClient.birthTimeLocal} onIdentityChange={(fullName, gender) => { const next = { ...state.activeClient, fullName, gender }; dispatch({ type: "SET_ACTIVE_CLIENT", profile: next }); props.onComputeChart?.(activeProfileToChartInput(next, state.language)); }} numerology={null} members={[]} edges={state.familyEdges} matrix={[]} heatmap={[]} saturnStatuses={[]} cursorDateIso={state.timeTravel.cursorDateIso} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} onSelectMatrixEdge={() => undefined} onAddMemberRole={() => undefined} /> : null}
+        {page === "numerology" ? <NumerologyPage fullName={state.activeClient.fullName} gender={state.activeClient.gender === "Female" ? "Female" : "Male"} birthDateIso={state.activeClient.birthDateIso} cursorDateIso={state.timeTravel.cursorDateIso} familyMembers={state.kutumbaMembers} familyLoShuCoverage={props.store ? props.store.familyLoShuCoverage : deriveFamilyLoShuCoverage(state.kutumbaMembers, state.activeClient.birthDateIso)} bidirectionalImpacts={props.store ? props.store.bidirectionalImpacts : deriveBidirectionalImpacts(state.kutumbaMembers, state.timeTravel.cursorDateIso)} houseCrossChecks={props.store ? props.store.houseCrossChecks : deriveHouseCrossChecks(state.kutumbaMembers)} onIdentityChange={(fullName, gender) => { const next = { ...state.activeClient, fullName, gender }; dispatch({ type: "SET_ACTIVE_CLIENT", profile: next }); props.onComputeChart?.(activeProfileToChartInput(next, state.language)); }} onNavigateKutumba={() => setPage("kutumba")} /> : null}
         {page === "panchang" ? <MilanAndMuhurtaBench pair={null} batchRankings={[]} muhurtaEvent={event} allowRikta={allowRikta} slots={[]} metrics={null} markers={[]} anchorDateIso={state.timeTravel.cursorDateIso} latitudeDeg={state.activeClient.latitudeDeg ?? 12.9716} longitudeDeg={state.activeClient.longitudeDeg ?? 77.5946} timezoneOffsetMinutes={state.activeClient.timezoneOffsetMinutes} natalMoonSignIndex={moonSign} natalMoonNakshatraIndex={moonNak} onEventChange={setEvent} onToggleRikta={setAllowRikta} onSelectCandidate={() => setPage("milan")} /> : null}
         {page === "prashna" ? <PrashnaPane state={state} /> : null}
         {page === "vault" ? <VaultPane state={state} layout={chartLayout} setLayout={setChartLayout} {...(props.storage !== undefined ? { storage: props.storage } : {})} baseUrl={baseUrl} /> : null}

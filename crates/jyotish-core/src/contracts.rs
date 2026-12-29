@@ -3,9 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Strict 6-value immediate family cap. Step/alternate flags use `alternate_note`.
+/// Strict 7-value immediate family cap. Step/alternate flags use `alternate_note`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ImmediateRelation { Father, Mother, Son, Daughter, Wife, Sister }
+pub enum ImmediateRelation { Father, Mother, Son, Daughter, Wife, Husband, Sister }
 
 /// Supported sidereal ayanamsha systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

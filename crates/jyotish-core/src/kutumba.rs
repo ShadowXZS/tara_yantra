@@ -1,5 +1,5 @@
 //! Pure, zero-I/O Kutumba bidirectional impact, Drishti, TOB-unknown safety & household analysis.
-//! Enforces strict 6-role cap (`Father | Mother | Son | Daughter | Wife | Sister`) and `from_id != to_id`.
+//! Enforces strict 7-role cap (`Father | Mother | Son | Daughter | Wife | Husband | Sister`) and `from_id != to_id`.
 use crate::contracts::{Ayanamsha, CauseEffectEntry, ChartOutput, DomainError, DomainErrorCode, FamilyImpactEdge, GrahaId, GrahaSignEntry, HouseMeshDirection, HouseMeshPair, ImmediateRelation, MeshGrahaHouse};
 use crate::dashas::{lookup_vimshottari_at, DAYS_PER_YEAR};
 use crate::ephemeris::build_moshier_config; use crate::houses::sign_index; use crate::kp::sign_lord; use crate::numerology::{compute_lo_shu_grid, CalendarDate, LO_SHU_GRID};
@@ -29,35 +29,28 @@ pub struct DirectedImpactEdge { pub from_id: String, pub to_id: String, #[serde(
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct PressureOverlapWindow { pub year_offset: u8, pub start_jd_ut: f64, pub end_jd_ut: f64, pub saturn_sign_index: u8, pub member_ids: Vec<String>, pub member_phases: Vec<MemberSaturnStatus> }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct ParentalCrossCheck { pub relation: ImmediateRelation, pub parent_id: String, pub reference_house: u8, #[serde(skip_serializing_if = "Option::is_none")] pub house_lord: Option<GrahaId>, pub karaka: GrahaId, pub karaka_sign_match: bool, #[serde(skip_serializing_if = "Option::is_none")] pub lord_to_parent_lagna_match: Option<bool>, pub tob_unknown_fallback: bool }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct SisterCrossCheck { pub sister_id: String, #[serde(skip_serializing_if = "Option::is_none")] pub house_3_lord: Option<GrahaId>, #[serde(skip_serializing_if = "Option::is_none")] pub house_11_lord: Option<GrahaId>, pub mars_sign_match: bool, pub mercury_sign_match: bool, pub mars_drishti_match: bool, pub mercury_drishti_match: bool, pub tob_unknown_fallback: bool }
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct HusbandCrossCheck { pub husband_id: String, #[serde(skip_serializing_if = "Option::is_none")] pub house_7_lord: Option<GrahaId>, pub karaka: GrahaId, pub jupiter_sign_match: bool, pub jupiter_drishti_match: bool, #[serde(skip_serializing_if = "Option::is_none")] pub lord_to_husband_lagna_match: Option<bool>, pub tob_unknown_fallback: bool }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct CombinedLoShu { pub grid_layout: [[u8; 3]; 3], pub digit_counts: [u16; 9], pub total_digits: u32, pub missing_digits: Vec<u8>, pub completed_plane_ids: Vec<String> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct KutumbaRequest { pub primary_id: String, pub members: Vec<ChartOutput>, pub edges: Vec<FamilyImpactEdge>, pub target_jd_ut: f64, pub ayanamsha: Ayanamsha }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct KutumbaReport { pub role_warnings: Vec<RoleConflictWarning>, pub member_kundalis: Vec<MemberKundaliRecord>, pub matrix: Vec<DirectedImpactEdge>, pub house_mesh: Vec<HouseMeshPair>, pub heatmap: Vec<HeatmapBucket>, pub saturn_statuses: Vec<MemberSaturnStatus>, pub saturn_overlap_ids: Vec<String>, pub saturn_overlap_windows: Vec<PressureOverlapWindow>, pub parental_cross_checks: Vec<ParentalCrossCheck>, pub sister_cross_checks: Vec<SisterCrossCheck>, pub combined_lo_shu: CombinedLoShu }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")] pub struct KutumbaReport { pub role_warnings: Vec<RoleConflictWarning>, pub member_kundalis: Vec<MemberKundaliRecord>, pub matrix: Vec<DirectedImpactEdge>, pub house_mesh: Vec<HouseMeshPair>, pub heatmap: Vec<HeatmapBucket>, pub saturn_statuses: Vec<MemberSaturnStatus>, pub saturn_overlap_ids: Vec<String>, pub saturn_overlap_windows: Vec<PressureOverlapWindow>, pub parental_cross_checks: Vec<ParentalCrossCheck>, pub sister_cross_checks: Vec<SisterCrossCheck>, #[serde(default)] pub husband_cross_checks: Vec<HusbandCrossCheck>, pub combined_lo_shu: CombinedLoShu }
 
-/// Strictly parses the 6 allowed immediate-family roles; rejects any other label.
+/// Strictly parses the 7 allowed immediate-family roles; rejects any other label.
 pub fn parse_immediate_relation(raw: &str) -> Result<ImmediateRelation, DomainError> {
     match raw.trim() {
-        "Father" => Ok(ImmediateRelation::Father), "Mother" => Ok(ImmediateRelation::Mother), "Son" => Ok(ImmediateRelation::Son),
-        "Daughter" => Ok(ImmediateRelation::Daughter), "Wife" => Ok(ImmediateRelation::Wife), "Sister" => Ok(ImmediateRelation::Sister),
-        _ => Err(err_with(DomainErrorCode::InvalidFamilyEdge, "relation must be Father|Mother|Son|Daughter|Wife|Sister", "relation")),
+        "Father" => Ok(ImmediateRelation::Father), "Mother" => Ok(ImmediateRelation::Mother), "Son" => Ok(ImmediateRelation::Son), "Daughter" => Ok(ImmediateRelation::Daughter), "Wife" => Ok(ImmediateRelation::Wife), "Husband" => Ok(ImmediateRelation::Husband), "Sister" => Ok(ImmediateRelation::Sister),
+        _ => Err(err_with(DomainErrorCode::InvalidFamilyEdge, "relation must be Father|Mother|Son|Daughter|Wife|Husband|Sister", "relation")),
     }
 }
-/// Returns the compact chart initial for an immediate-family role (`F | M | So | Da | W | Si`).
-pub fn relation_initial(relation: ImmediateRelation) -> &'static str {
-    match relation { ImmediateRelation::Father => "F", ImmediateRelation::Mother => "M", ImmediateRelation::Son => "So", ImmediateRelation::Daughter => "Da", ImmediateRelation::Wife => "W", ImmediateRelation::Sister => "Si" }
-}
+/// Returns the compact chart initial for an immediate-family role (`F | M | So | Da | W | H | Si`).
+pub fn relation_initial(relation: ImmediateRelation) -> &'static str { match relation { ImmediateRelation::Father => "F", ImmediateRelation::Mother => "M", ImmediateRelation::Son => "So", ImmediateRelation::Daughter => "Da", ImmediateRelation::Wife => "W", ImmediateRelation::Husband => "H", ImmediateRelation::Sister => "Si" } }
 /// Formats compact chart overlay initials such as `Si:Ju` or `F:Su`.
-pub fn format_compact_relation_graha(relation: ImmediateRelation, graha: GrahaId) -> String {
-    let g = match graha { GrahaId::Sun => "Su", GrahaId::Moon => "Mo", GrahaId::Mars => "Ma", GrahaId::Mercury => "Me", GrahaId::Jupiter => "Ju", GrahaId::Venus => "Ve", GrahaId::Saturn => "Sa", GrahaId::Rahu => "Ra", GrahaId::Ketu => "Ke" };
-    format!("{}:{g}", relation_initial(relation))
-}
+pub fn format_compact_relation_graha(relation: ImmediateRelation, graha: GrahaId) -> String { format!("{}:{}", relation_initial(relation), match graha { GrahaId::Sun => "Su", GrahaId::Moon => "Mo", GrahaId::Mars => "Ma", GrahaId::Mercury => "Me", GrahaId::Jupiter => "Ju", GrahaId::Venus => "Ve", GrahaId::Saturn => "Sa", GrahaId::Rahu => "Ra", GrahaId::Ketu => "Ke" }) }
 /// Computes asymmetric relative house overlay (`A -> B`): `((signA - lagnaB + 12) % 12) + 1`.
 pub fn relative_house_overlay(sign_a: u8, lagna_b: u8) -> u8 { ((i32::from(sign_a % 12) - i32::from(lagna_b % 12) + 12).rem_euclid(12) + 1) as u8 }
 /// Computes shortest circular angular separation in `[0, 180]` (wraparound across `359° <-> 0°`).
 pub fn circular_orb_deg(lon_a: f64, lon_b: f64) -> f64 { let d = (lon_a.rem_euclid(360.0) - lon_b.rem_euclid(360.0)).abs(); d.min(360.0 - d) }
 /// Returns Parashari Drishti house offsets: all planets `7th`; Mars `4/7/8`; Jupiter `5/7/9`; Saturn `3/7/10`.
-pub fn parashari_aspect_offsets(graha: GrahaId) -> &'static [u8] {
-    match graha { GrahaId::Mars => &[4, 7, 8], GrahaId::Jupiter => &[5, 7, 9], GrahaId::Saturn => &[3, 7, 10], _ => &[7] }
-}
+pub fn parashari_aspect_offsets(graha: GrahaId) -> &'static [u8] { match graha { GrahaId::Mars => &[4, 7, 8], GrahaId::Jupiter => &[5, 7, 9], GrahaId::Saturn => &[3, 7, 10], _ => &[7] } }
 /// Computes cross-chart Parashari Drishti aspects cast from chart `a`'s grahas onto chart `b`'s grahas.
 pub fn cross_chart_drishti(a: &ChartOutput, b: &ChartOutput) -> Vec<CrossChartDrishti> {
     let mut out = Vec::new();
@@ -76,7 +69,7 @@ pub fn validate_family_edges(edges: &[FamilyImpactEdge]) -> Result<Vec<RoleConfl
     let (mut warnings, mut seen) = (Vec::new(), Vec::<(&str, ImmediateRelation, &str)>::new());
     for edge in edges {
         if edge.from_id.trim().is_empty() || edge.to_id.trim().is_empty() || edge.from_id == edge.to_id { return Err(err_with(DomainErrorCode::InvalidFamilyEdge, "family edge requires distinct non-empty endpoints", "edges")); }
-        if !matches!(edge.relation, ImmediateRelation::Father | ImmediateRelation::Mother | ImmediateRelation::Wife) { continue; }
+        if !matches!(edge.relation, ImmediateRelation::Father | ImmediateRelation::Mother | ImmediateRelation::Wife | ImmediateRelation::Husband) { continue; }
         let is_alt = edge.alternate_note.as_deref().is_some_and(|s| !s.trim().is_empty());
         match seen.iter().find(|(to, r, _)| *to == edge.to_id && *r == edge.relation) {
             Some((_, _, ex)) if !is_alt => warnings.push(RoleConflictWarning { relation: edge.relation, existing_id: (*ex).into(), duplicate_id: edge.from_id.clone(), message: format!("duplicate {:?} role without alternate_note", edge.relation) }),
@@ -114,7 +107,7 @@ pub fn analyze_kutumba(req: &KutumbaRequest) -> Result<KutumbaReport, DomainErro
     let saturn_statuses: Vec<MemberSaturnStatus> = req.members.iter().map(|m| { let ms = moon_sign(m); MemberSaturnStatus { member_id: m.input.client_id.clone(), moon_sign_index: ms, saturn_sign_index: saturn_now, phase: evaluate_saturn_phase(ms, saturn_now) } }).collect();
     let ov: Vec<String> = saturn_statuses.iter().filter(|s| s.phase.is_some()).map(|s| s.member_id.clone()).collect();
     let (heatmap, saturn_overlap_windows) = compute_heatmap(&eph, &req.members, req.target_jd_ut)?;
-    Ok(KutumbaReport { role_warnings, member_kundalis: build_member_kundalis(req), matrix: build_matrix(req), house_mesh: build_house_mesh(req, saturn_now), heatmap, saturn_statuses, saturn_overlap_ids: if ov.len() >= 2 { ov } else { Vec::new() }, saturn_overlap_windows, parental_cross_checks: compute_parental_checks(req), sister_cross_checks: compute_sister_checks(req), combined_lo_shu: compute_combined_lo_shu(&req.members)? })
+    Ok(KutumbaReport { role_warnings, member_kundalis: build_member_kundalis(req), matrix: build_matrix(req), house_mesh: build_house_mesh(req, saturn_now), heatmap, saturn_statuses, saturn_overlap_ids: if ov.len() >= 2 { ov } else { Vec::new() }, saturn_overlap_windows, parental_cross_checks: compute_parental_checks(req), sister_cross_checks: compute_sister_checks(req), husband_cross_checks: compute_husband_checks(req), combined_lo_shu: compute_combined_lo_shu(&req.members)? })
 }
 /// Computes bidirectional `Client <-> Member` House Mesh pairs directly for WASM callers.
 pub fn compute_kutumba_house_mesh(req: &KutumbaRequest) -> Result<Vec<HouseMeshPair>, DomainError> {
@@ -152,16 +145,18 @@ fn build_house_mesh(req: &KutumbaRequest, saturn_now: u8) -> Vec<HouseMeshPair> 
         let (conj, dr_cnt) = (conjs.len().min(255) as u8, (dr_c2m.len() + dr_m2c.len()).min(255) as u8);
         let (ripple_opt, m_phase) = (dasha_ripple_opt(client, mem, req.target_jd_ut), evaluate_saturn_phase(m_moon, saturn_now).map(saturn_phase_name));
         let ripple = ripple_opt.as_ref().is_some_and(|r| r.active_signal);
-        let cause_effects = build_cause_effects(rel, (c2m_moon, m2c_moon), &conjs, (&dr_c2m, &dr_m2c), ripple_opt.as_ref(), (c_phase, m_phase));
+        let h7_lord = c_known.then(|| sign_lord((c_lagna + 6) % 12));
+        let cause_effects = build_cause_effects(rel, (c2m_moon, m2c_moon), &conjs, (&dr_c2m, &dr_m2c), ripple_opt.as_ref(), (c_phase, m_phase), h7_lord);
         HouseMeshPair { member_id: mem.input.client_id.clone(), relation: rel, client_lagna_known: c_known, member_lagna_known: m_known, client_to_member_moon_house: c2m_moon, member_to_client_moon_house: m2c_moon, client_to_member_overlays: c2m_ov, member_to_client_overlays: m2c_ov, tight_conjunction_count: conj, drishti_count: dr_cnt, active_dasha_ripple: ripple, client_saturn_phase: c_phase.map(str::to_string), member_saturn_phase: m_phase.map(str::to_string), cause_effects }
     }).collect()
 }
 fn mesh_overlays(from: &ChartOutput, to_lagna: u8) -> Vec<MeshGrahaHouse> { from.grahas.iter().map(|g| MeshGrahaHouse { graha: g.graha, sign_index: g.sign_index % 12, target_house: relative_house_overlay(g.sign_index, to_lagna) }).collect() }
 fn find_tight_conj(a: &ChartOutput, b: &ChartOutput) -> Vec<TightConjunction> { let mut out = Vec::new(); for ga in &a.grahas { for gb in &b.grahas { let orb = circular_orb_deg(ga.longitude_deg, gb.longitude_deg); if orb <= CONJ_ORB_DEG { out.push(TightConjunction { from_graha: ga.graha, to_graha: gb.graha, orb_deg: orb }); } } } out.sort_by(|x, y| x.orb_deg.partial_cmp(&y.orb_deg).unwrap_or(std::cmp::Ordering::Equal)); out }
 fn saturn_phase_name(p: SaturnTransitPhase) -> &'static str { match p { SaturnTransitPhase::SadeSatiRising => "SadeSatiRising", SaturnTransitPhase::SadeSatiPeak => "SadeSatiPeak", SaturnTransitPhase::SadeSatiSetting => "SadeSatiSetting", SaturnTransitPhase::AshtamaShani => "AshtamaShani" } }
-fn build_cause_effects(rel: ImmediateRelation, moons: (Option<u8>, Option<u8>), conjs: &[TightConjunction], drs: (&[CrossChartDrishti], &[CrossChartDrishti]), ripple: Option<&DashaRipple>, phases: (Option<&str>, Option<&str>)) -> Vec<CauseEffectEntry> {
+fn build_cause_effects(rel: ImmediateRelation, moons: (Option<u8>, Option<u8>), conjs: &[TightConjunction], drs: (&[CrossChartDrishti], &[CrossChartDrishti]), ripple: Option<&DashaRipple>, phases: (Option<&str>, Option<&str>), h7_lord: Option<GrahaId>) -> Vec<CauseEffectEntry> {
     let mut out = Vec::new();
     let push = |out: &mut Vec<CauseEffectEntry>, dir, kind: &str, cause: String, h, meaning: String| out.push(CauseEffectEntry { direction: dir, cause_kind: kind.into(), astrological_cause: cause, target_house: h, target_relation: rel, plain_meaning: meaning });
+    if rel == ImmediateRelation::Husband { match h7_lord { Some(lord) => push(&mut out, HouseMeshDirection::ClientToMember, "kalatraBhava", format!("7th house (Kalatra Bhava) · Jupiter (Guru) · 7th lord {lord:?}"), Some(7), "7th house (Kalatra Bhava) with Jupiter (Guru) and 7th lord guides partnership and shared dharma.".into()), None => push(&mut out, HouseMeshDirection::ClientToMember, "kalatraBhava", "7th house (Kalatra Bhava) · Jupiter (Guru) (Rashi / Nakshatra Only — TOB Unknown)".into(), None, "Jupiter (Guru) serves as primary karaka while Lagna and 7th lord stay paused for unknown birth time.".into()) } }
     if let Some(h) = moons.0 { push(&mut out, HouseMeshDirection::ClientToMember, "houseOverlay", format!("Client Moon -> H{h}"), Some(h), format!("Client Moon activates {rel:?}'s House {h} priorities.")); }
     if let Some(h) = moons.1 { push(&mut out, HouseMeshDirection::MemberToClient, "houseOverlay", format!("{rel:?} Moon -> H{h}"), Some(h), format!("{rel:?}'s Moon shapes Client's House {h} experience.")); }
     for c in conjs { push(&mut out, HouseMeshDirection::ClientToMember, "conjunction", format!("Client {:?} <-> {rel:?} {:?} ({:.1}° <= 5.0°)", c.from_graha, c.to_graha, c.orb_deg), None, "Close cross-chart planetary contact amplifies shared events.".into()); }
@@ -216,33 +211,34 @@ fn compute_heatmap(eph: &Ephemeris, members: &[ChartOutput], start_jd: f64) -> R
     }
     Ok((out, windows))
 }
+fn lord_matches_lagna(p: &ChartOutput, other: &ChartOutput, hl: GrahaId) -> bool { let ol = sign_index(other.ascendant_deg); p.grahas.iter().find(|g| g.graha == hl).is_some_and(|lg| lg.sign_index % 12 == ol || lg.sign_index % 12 == (ol + 6) % 12) }
 fn compute_parental_checks(req: &KutumbaRequest) -> Vec<ParentalCrossCheck> {
     let Some(p) = req.members.iter().find(|m| m.input.client_id == req.primary_id) else { return Vec::new(); };
     [(ImmediateRelation::Father, 9_u8, GrahaId::Sun), (ImmediateRelation::Mother, 4_u8, GrahaId::Moon)].into_iter().filter_map(|(rel, house, karaka)| {
-        let edge = req.edges.iter().find(|e| e.to_id == req.primary_id && e.relation == rel)?;
-        let parent = req.members.iter().find(|m| m.input.client_id == edge.from_id)?;
-        let tob_fb = p.input.birth_time_approximate || parent.input.birth_time_approximate;
-        let house_lord = (!p.input.birth_time_approximate).then(|| sign_lord((sign_index(p.ascendant_deg) + house - 1) % 12));
-        let lord_to_parent_lagna_match = house_lord.filter(|_| !tob_fb).map(|hl| { let pl = sign_index(parent.ascendant_deg); p.grahas.iter().find(|g| g.graha == hl).is_some_and(|lg| lg.sign_index % 12 == pl || lg.sign_index % 12 == (pl + 6) % 12) });
-        Some(ParentalCrossCheck { relation: rel, parent_id: parent.input.client_id.clone(), reference_house: house, house_lord, karaka, karaka_sign_match: same_graha_sign(p, parent, karaka), lord_to_parent_lagna_match, tob_unknown_fallback: tob_fb })
+        let edge = req.edges.iter().find(|e| e.to_id == req.primary_id && e.relation == rel)?; let parent = req.members.iter().find(|m| m.input.client_id == edge.from_id)?;
+        let tob_fb = p.input.birth_time_approximate || parent.input.birth_time_approximate; let house_lord = (!p.input.birth_time_approximate).then(|| sign_lord((sign_index(p.ascendant_deg) + house - 1) % 12));
+        Some(ParentalCrossCheck { relation: rel, parent_id: parent.input.client_id.clone(), reference_house: house, house_lord, karaka, karaka_sign_match: same_graha_sign(p, parent, karaka), lord_to_parent_lagna_match: house_lord.filter(|_| !tob_fb).map(|hl| lord_matches_lagna(p, parent, hl)), tob_unknown_fallback: tob_fb })
     }).collect()
 }
 fn compute_sister_checks(req: &KutumbaRequest) -> Vec<SisterCrossCheck> {
     let Some(p) = req.members.iter().find(|m| m.input.client_id == req.primary_id) else { return Vec::new(); };
     req.edges.iter().filter(|e| e.to_id == req.primary_id && e.relation == ImmediateRelation::Sister).filter_map(|edge| {
-        let sis = req.members.iter().find(|m| m.input.client_id == edge.from_id)?;
-        let (tob_fb, asp) = (p.input.birth_time_approximate || sis.input.birth_time_approximate, cross_chart_drishti(p, sis));
+        let sis = req.members.iter().find(|m| m.input.client_id == edge.from_id)?; let (tob_fb, asp) = (p.input.birth_time_approximate || sis.input.birth_time_approximate, cross_chart_drishti(p, sis));
         let (h3, h11) = if !p.input.birth_time_approximate { let l = sign_index(p.ascendant_deg); (Some(sign_lord((l + 2) % 12)), Some(sign_lord((l + 10) % 12))) } else { (None, None) };
         Some(SisterCrossCheck { sister_id: sis.input.client_id.clone(), house_3_lord: h3, house_11_lord: h11, mars_sign_match: same_graha_sign(p, sis, GrahaId::Mars), mercury_sign_match: same_graha_sign(p, sis, GrahaId::Mercury), mars_drishti_match: asp.iter().any(|d| d.from_graha == GrahaId::Mars), mercury_drishti_match: asp.iter().any(|d| d.from_graha == GrahaId::Mercury), tob_unknown_fallback: tob_fb })
     }).collect()
 }
+fn compute_husband_checks(req: &KutumbaRequest) -> Vec<HusbandCrossCheck> {
+    let Some(p) = req.members.iter().find(|m| m.input.client_id == req.primary_id) else { return Vec::new(); };
+    req.edges.iter().filter(|e| e.to_id == req.primary_id && e.relation == ImmediateRelation::Husband).filter_map(|edge| {
+        let hus = req.members.iter().find(|m| m.input.client_id == edge.from_id)?; let (tob_fb, asp) = (p.input.birth_time_approximate || hus.input.birth_time_approximate, cross_chart_drishti(p, hus));
+        let house_7_lord = (!p.input.birth_time_approximate).then(|| sign_lord((sign_index(p.ascendant_deg) + 6) % 12));
+        Some(HusbandCrossCheck { husband_id: hus.input.client_id.clone(), house_7_lord, karaka: GrahaId::Jupiter, jupiter_sign_match: same_graha_sign(p, hus, GrahaId::Jupiter), jupiter_drishti_match: asp.iter().any(|d| d.from_graha == GrahaId::Jupiter), lord_to_husband_lagna_match: house_7_lord.filter(|_| !tob_fb).map(|hl| lord_matches_lagna(p, hus, hl)), tob_unknown_fallback: tob_fb })
+    }).collect()
+}
 fn same_graha_sign(a: &ChartOutput, b: &ChartOutput, g: GrahaId) -> bool { a.grahas.iter().find(|x| x.graha == g).is_some_and(|xa| b.grahas.iter().any(|xb| xb.graha == g && xb.sign_index % 12 == xa.sign_index % 12)) }
 fn saturn_sign_at(eph: &Ephemeris, jd_ut: f64) -> Result<u8, DomainError> { Ok(sign_index(eph.calc_ut(jd_ut, Body::Saturn, SID_FLAGS).map_err(|e| err_with(DomainErrorCode::InternalError, e.to_string(), "ephemeris"))?.data[0])) }
-fn parse_cal_date(raw: &str) -> Result<CalendarDate, DomainError> {
-    let mut p = raw.trim().split('-');
-    let (Some(ys), Some(ms), Some(ds), None) = (p.next(), p.next(), p.next(), p.next()) else { return Err(err_with(DomainErrorCode::InvalidInput, "expected YYYY-MM-DD", "birthDateIso")); };
-    let bad = |f| err_with(DomainErrorCode::InvalidInput, f, "birthDateIso"); Ok(CalendarDate { year: ys.parse().map_err(|_| bad("bad year"))?, month: ms.parse().map_err(|_| bad("bad month"))?, day: ds.parse().map_err(|_| bad("bad day"))? })
-}
+fn parse_cal_date(raw: &str) -> Result<CalendarDate, DomainError> { let mut p = raw.trim().split('-'); let (Some(ys), Some(ms), Some(ds), None) = (p.next(), p.next(), p.next(), p.next()) else { return Err(err_with(DomainErrorCode::InvalidInput, "expected YYYY-MM-DD", "birthDateIso")); }; let bad = |f| err_with(DomainErrorCode::InvalidInput, f, "birthDateIso"); Ok(CalendarDate { year: ys.parse().map_err(|_| bad("bad year"))?, month: ms.parse().map_err(|_| bad("bad month"))?, day: ds.parse().map_err(|_| bad("bad day"))? }) }
 fn dasha_valence(lord: GrahaId) -> i8 { match lord { GrahaId::Jupiter | GrahaId::Venus | GrahaId::Mercury | GrahaId::Moon => 1, GrahaId::Saturn | GrahaId::Mars | GrahaId::Rahu | GrahaId::Ketu => -1, GrahaId::Sun => 0 } }
 fn moon_nakshatra_pada(lon_deg: f64) -> (u8, u8) { let l = lon_deg.rem_euclid(360.0); (((l / (360.0 / 27.0)).floor() as u8) % 27, (((l / (360.0 / 108.0)).floor() as u8) % 4) + 1) }
 fn moon_sign(chart: &ChartOutput) -> u8 { chart.grahas.iter().find(|g| g.graha == GrahaId::Moon).map_or(0, |g| g.sign_index % 12) }

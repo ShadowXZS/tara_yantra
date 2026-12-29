@@ -142,6 +142,7 @@
       "fatherJupiter": "F:Ju",
       "motherSun": "M:Su",
       "wifeVenus": "W:Ve",
+      "husbandJupiter": "H:Ju",
       "sonMars": "So:Ma",
       "daughterMoon": "Da:Mo"
     }
@@ -158,6 +159,7 @@
       "Son": "Son",
       "Daughter": "Daughter",
       "Wife": "Wife",
+      "Husband": "Husband",
       "Sister": "Sister"
     },
     "relationCompact": {
@@ -166,6 +168,7 @@
       "Son": "So",
       "Daughter": "Da",
       "Wife": "W",
+      "Husband": "H",
       "Sister": "Si"
     }
   },
@@ -448,7 +451,7 @@
     "mobilityFallback": "Smooth Mobility",
     "familyLoShuTitle": "Live Family Lo Shu Balancing Card",
     "manageKutumba": "Manage Kutumba",
-    "familyLoShuGuide": "Pools birth-date digits live across Father, Mother, Wife, Son, Daughter, and Sister — any member holding a missing digit balances it for the home.",
+    "familyLoShuGuide": "Pools birth-date digits live across Father, Mother, Wife, Husband, Son, Daughter, and Sister — any member holding a missing digit balances it for the home.",
     "familyLoShuEmpty": "Open Kutumba to save family members and activate live household digit balancing, reciprocal edges, and 9th/4th house checks.",
     "houseCheckFormat": "{{house}}th House ({{lineage}} / {{karaka}}): {{name}}",
     "meaning": {
@@ -783,7 +786,7 @@
     "inspectorAria": "Inspector sections",
     "chartDetailsAria": "Chart details",
     "kutumbaHeading": "Family Reading (Kutumba)",
-    "kutumbaDesc": "Scoped to the active client profile. Max 1 each for Father, Mother, and Wife; multiple Son, Daughter, and Sister entries are supported. Changes sync directly to Numerology.",
+    "kutumbaDesc": "Scoped to the active client profile. Max 1 each for Father, Mother, Wife, and Husband; multiple Son, Daughter, and Sister entries are supported. Changes sync directly to Numerology.",
     "addFamilyMember": "Add Family Member",
     "saveFamilyMember": "Save Family Member",
     "scanFamilyMuhurta": "Scan Family Muhurta",
@@ -1015,6 +1018,12 @@
     "evalDateLabel": "Evaluated",
     "dashaSyncClear": "MD/AD Timing",
     "sisterCheckTitle": "3rd/11th Sister (Mars / Mercury)",
+    "husbandCheckTitle": "7th House Kalatra Bhava (Jupiter / 7th Lord)",
+    "kalatraBadge": "7th House · Kalatra Bhava",
+    "causeKalatra": "7th house (Kalatra Bhava) · {{karaka}} (Guru) · 7th lord {{lord}} → {{relation}}",
+    "causeKalatraFallback": "7th house (Kalatra Bhava) · {{karaka}} (Guru) · Rashi / Nakshatra Only (TOB Unknown)",
+    "ceKalatra": "7th house (Kalatra Bhava) with {{karaka}} (Guru) and 7th lord {{lord}} shapes partnership, commitment, and shared dharma with {{relation}}.",
+    "ceKalatraFallback": "{{karaka}} (Guru) guides partnership balance for {{relation}} while Lagna and 7th lord stay paused for unknown birth time.",
     "ceDrishtiPair": "{{from}} casts a Parashari {{house}}th-house aspect onto {{to}}, sustaining guidance and coordination.",
     "ceSatClear": "Outside Sade Sati and Ashtama Shani on this date.",
     "noCauses": "No acute cross-chart triggers at this evaluation date."

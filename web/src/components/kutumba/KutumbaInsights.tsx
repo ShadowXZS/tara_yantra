@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { AiInsightCard } from "../ai/AiInsightCard";
-import { getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
+import { getGrahaName, getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
 import type { ChartOutput, Language } from "../../types/contracts";
 import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
-import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
+import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
 import { getTransitStateAt } from "../../state/timeTravel";
 import { getMaskedByokConfig } from "../../storage/localPrefs";
 import type { ByokRequestState } from "../../types/state";
@@ -14,6 +14,7 @@ export interface KutumbaInsightsProps {
   readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string; readonly language?: Language;
   readonly primaryBirthDateIso?: string; readonly primaryId?: string | undefined;
   readonly memberKundalis?: readonly MemberKundaliRecord[] | undefined;
+  readonly primaryChart?: ChartOutput | undefined; readonly primaryTobUnknown?: boolean | undefined;
   readonly memberChartsById?: Readonly<Record<string, ChartOutput>> | undefined;
   readonly aiConfigured?: boolean | undefined; readonly aiProvider?: LlmProviderId | undefined;
   readonly aiProviderLabel?: string | undefined; readonly aiModelId?: string | undefined;
@@ -101,8 +102,8 @@ function SaturnPanel(p: { readonly lang: Language; readonly kundalis: readonly M
   );
 }
 
-function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly kundalis: readonly MemberKundaliRecord[]; readonly cursorDateIso: string }) {
-  const checks = deriveHouseCrossChecks(p.members, p.kundalis); const sisChecks = deriveSisterCrossChecks(p.members, p.kundalis);
+function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly kundalis: readonly MemberKundaliRecord[]; readonly cursorDateIso: string; readonly primaryChart?: ChartOutput | undefined; readonly primaryTobUnknown?: boolean | undefined }) {
+  const checks = deriveHouseCrossChecks(p.members, p.kundalis); const sisChecks = deriveSisterCrossChecks(p.members, p.kundalis); const husChecks = deriveHusbandCrossChecks(p.members, p.kundalis, p.primaryChart, p.primaryTobUnknown);
   const years = buildWindows(p.kundalis, p.cursorDateIso);
   const gCnt = years.filter((y) => y.window === "Golden").length; const pCnt = years.filter((y) => y.window === "Pressure" || y.window === "Mixed").length; const bCnt = years.filter((y) => y.window === "Balanced").length;
   return (
@@ -110,8 +111,9 @@ function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members:
       <div className="ty-ki-sub" aria-label={translate("ui.parentalTitle", p.lang)}>
         <strong>{translate("ui.parentalTitle", p.lang)}</strong>
         {checks.length > 0 ? checks.map((c) => <p key={c.relation} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${c.house} · ${getRelationLabel(c.relation, p.lang)} (${c.name})`}</span>{p.lang === "en" ? ` ${c.explanation}` : ""}</p>) : <p className="ty-ki-muted">{translate("ui.parentalEmpty", p.lang)}</p>}
+        {husChecks.map((h) => <p key={h.memberId} className="ty-ki-prose"><span className={h.lagnaAware ? "ty-ki-pill ty-ki-ok" : "ty-ki-pill ty-ki-warn"}>{`${translate("mesh.husbandCheckTitle", p.lang)} · ${h.name}${h.house7Lord ? ` (${getGrahaName(h.house7Lord, p.lang)})` : ""}`}</span>{p.lang === "en" ? ` ${h.explanation}` : ""}</p>)}
         {sisChecks.map((s) => <p key={s.memberId} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${translate("mesh.sisterCheckTitle", p.lang)} · ${s.name}`}</span>{p.lang === "en" ? ` ${s.explanation}` : ""}</p>)}
-        {p.lang === "en" ? <PlainNote lang={p.lang} text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security; Sister's 3rd/11th line reflects courage and mutual gains." /> : null}
+        {p.lang === "en" ? <PlainNote lang={p.lang} text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security; Husband's 7th house (Kalatra Bhava) with Jupiter (Guru) and 7th lord reflects partnership and shared dharma; Sister's 3rd/11th line reflects courage and mutual gains." /> : null}
       </div>
       <div className="ty-ki-sub" aria-label={translate("ui.windowsTitle", p.lang)}>
         <strong>{translate("ui.windowsTitle", p.lang)}</strong>
@@ -132,7 +134,7 @@ export function KutumbaInsights(props: KutumbaInsightsProps) {
       <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title={translate("ai.modules.kutumba", lang)} language={lang} configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
       <BidirectionalPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
       <SaturnPanel lang={lang} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
-      <ParentalAndWindowsPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
+      <ParentalAndWindowsPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} primaryChart={props.primaryChart} primaryTobUnknown={props.primaryTobUnknown} />
       <div className="ty-ki-sub" aria-label={translate("ui.combinedLoShuTitle", lang)}>
         <strong>{translate("ui.combinedLoShuTitle", lang)}</strong>
         <div className="ty-ki-grid ty-numeric">{LO_SHU_ORDER.map((d) => <div key={d} className="ty-ki-cell"><strong>{d}</strong>{` ×${loShu.gridCounts[d - 1] ?? 0}`}</div>)}</div>

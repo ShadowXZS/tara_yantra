@@ -60,13 +60,14 @@ fn mk_edge(id: &str, from: &str, to: &str, rel: ImmediateRelation, alt: Option<&
 }
 
 #[test]
-fn immediate_relation_parser_enforces_strict_six_roles() {
+fn immediate_relation_parser_enforces_strict_seven_roles() {
     let valid = [
         ("Father", ImmediateRelation::Father, "F"),
         ("Mother", ImmediateRelation::Mother, "M"),
         ("Son", ImmediateRelation::Son, "So"),
         ("Daughter", ImmediateRelation::Daughter, "Da"),
         ("Wife", ImmediateRelation::Wife, "W"),
+        ("Husband", ImmediateRelation::Husband, "H"),
         ("Sister", ImmediateRelation::Sister, "Si"),
     ];
     for (raw, expected, initial) in valid {
@@ -76,7 +77,8 @@ fn immediate_relation_parser_enforces_strict_six_roles() {
     }
     assert_eq!(format_compact_relation_graha(ImmediateRelation::Sister, GrahaId::Jupiter), "Si:Ju");
     assert_eq!(format_compact_relation_graha(ImmediateRelation::Father, GrahaId::Sun), "F:Su");
-    for invalid in ["Brother", "Husband", "Friend", "Uncle", ""] {
+    assert_eq!(format_compact_relation_graha(ImmediateRelation::Husband, GrahaId::Jupiter), "H:Ju");
+    for invalid in ["Brother", "Friend", "Uncle", ""] {
         let err = parse_immediate_relation(invalid).expect_err(invalid);
         assert_eq!(err.code, DomainErrorCode::InvalidFamilyEdge);
     }
@@ -95,22 +97,27 @@ fn validate_family_edges_rejects_self_overlay_and_warns_duplicate_sole_roles() {
         mk_edge("e4", "m2", "self", ImmediateRelation::Mother, None),
         mk_edge("e5", "w1", "self", ImmediateRelation::Wife, None),
         mk_edge("e6", "w2", "self", ImmediateRelation::Wife, None),
+        mk_edge("e7", "h1", "self", ImmediateRelation::Husband, None),
+        mk_edge("e8", "h2", "self", ImmediateRelation::Husband, None),
     ];
     let warnings = validate_family_edges(&dup_edges).expect("duplicate emits warning");
-    assert_eq!(warnings.len(), 3);
+    assert_eq!(warnings.len(), 4);
     assert_eq!(warnings[0].relation, ImmediateRelation::Father);
     assert_eq!(warnings[1].relation, ImmediateRelation::Mother);
     assert_eq!(warnings[2].relation, ImmediateRelation::Wife);
+    assert_eq!(warnings[3].relation, ImmediateRelation::Husband);
 
     let multi_edges = [
         mk_edge("e1", "f1", "self", ImmediateRelation::Father, None),
         mk_edge("e2", "f2", "self", ImmediateRelation::Father, Some("stepfather")),
-        mk_edge("e3", "s1", "self", ImmediateRelation::Son, None),
-        mk_edge("e4", "s2", "self", ImmediateRelation::Son, None),
-        mk_edge("e5", "d1", "self", ImmediateRelation::Daughter, None),
-        mk_edge("e6", "d2", "self", ImmediateRelation::Daughter, None),
-        mk_edge("e7", "si1", "self", ImmediateRelation::Sister, None),
-        mk_edge("e8", "si2", "self", ImmediateRelation::Sister, None),
+        mk_edge("e3", "h1", "self", ImmediateRelation::Husband, None),
+        mk_edge("e4", "h2", "self", ImmediateRelation::Husband, Some("alternate")),
+        mk_edge("e5", "s1", "self", ImmediateRelation::Son, None),
+        mk_edge("e6", "s2", "self", ImmediateRelation::Son, None),
+        mk_edge("e7", "d1", "self", ImmediateRelation::Daughter, None),
+        mk_edge("e8", "d2", "self", ImmediateRelation::Daughter, None),
+        mk_edge("e9", "si1", "self", ImmediateRelation::Sister, None),
+        mk_edge("e10", "si2", "self", ImmediateRelation::Sister, None),
     ];
     let multi_warnings = validate_family_edges(&multi_edges).expect("step & multiple multi-roles allowed");
     assert!(multi_warnings.is_empty());
@@ -628,4 +635,78 @@ fn member_kundali_nakshatra_pada_and_mesh_details_derive_from_moon_longitude() {
     assert!(pair.cause_effects.iter().any(|c| c.cause_kind == "drishti" && c.astrological_cause.contains("Mars") && c.astrological_cause.contains("4")), "drishti cause missing planet/house");
     let sat_ce = pair.cause_effects.iter().find(|c| c.cause_kind == "saturnTransit").expect("saturn");
     assert!(sat_ce.astrological_cause.contains("SadeSatiPeak"));
+}
+
+#[test]
+fn husband_role_maps_to_7th_house_jupiter_and_preserves_tob_unknown_and_legacy_compat() {
+    use serde::de::value::{BorrowedStrDeserializer, Error as DeError};
+    use serde::Deserialize;
+
+    // Pure-serde deserialization for Husband + backward-compatible legacy Wife variant.
+    let hus_de = ImmediateRelation::deserialize(BorrowedStrDeserializer::<DeError>::new("Husband"))
+        .expect("deserialize Husband");
+    assert_eq!(hus_de, ImmediateRelation::Husband);
+    let wife_de = ImmediateRelation::deserialize(BorrowedStrDeserializer::<DeError>::new("Wife"))
+        .expect("deserialize legacy Wife");
+    assert_eq!(wife_de, ImmediateRelation::Wife);
+
+    let mut client = compute_chart(&mk_input("client", "1992-07-14", "07:20:00")).expect("client");
+    let mut hus = compute_chart(&mk_input("hus", "1989-11-05", "11:10:00")).expect("hus");
+    // Client Lagna Aries (0) => 7th house Libra (6) => 7th lord Venus.
+    client.ascendant_deg = 12.0;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Jupiter).expect("c jup").sign_index = 4;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Venus).expect("c ven").sign_index = 6;
+    // Husband Lagna Libra (6), Jupiter in Leo (4 => sign match), Moon in Sagittarius (8 => 5th from Jupiter).
+    hus.ascendant_deg = 195.0;
+    hus.grahas.iter_mut().find(|g| g.graha == GrahaId::Jupiter).expect("h jup").sign_index = 4;
+    hus.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("h moon").sign_index = 8;
+
+    let req = KutumbaRequest {
+        primary_id: "client".into(),
+        members: vec![client.clone(), hus.clone()],
+        edges: vec![mk_edge("eh", "hus", "client", ImmediateRelation::Husband, None)],
+        target_jd_ut: 2461403.0,
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("husband kutumba report");
+    assert_eq!(report.husband_cross_checks.len(), 1);
+    let hc = &report.husband_cross_checks[0];
+    assert_eq!(hc.husband_id, "hus");
+    assert_eq!(hc.karaka, GrahaId::Jupiter);
+    assert_eq!(hc.house_7_lord, Some(GrahaId::Venus));
+    assert!(hc.jupiter_sign_match);
+    assert!(hc.jupiter_drishti_match);
+    assert_eq!(hc.lord_to_husband_lagna_match, Some(true));
+    assert!(!hc.tob_unknown_fallback);
+
+    let pair = report.house_mesh.iter().find(|p| p.member_id == "hus").expect("husband mesh pair");
+    assert_eq!(pair.relation, ImmediateRelation::Husband);
+    let kb = pair.cause_effects.iter().find(|c| c.cause_kind == "kalatraBhava").expect("kalatraBhava");
+    assert_eq!(kb.target_house, Some(7));
+    assert!(kb.astrological_cause.contains("Kalatra Bhava"));
+    assert!(kb.astrological_cause.contains("Jupiter"));
+    assert!(kb.astrological_cause.contains("Venus"));
+
+    // TOB-unknown safety: neither client nor husband Lagna / 7th lord fabricated.
+    client.input.birth_time_approximate = true;
+    hus.input.birth_time_approximate = true;
+    let unk_report = analyze_kutumba(&KutumbaRequest {
+        primary_id: "client".into(),
+        members: vec![client, hus],
+        edges: vec![mk_edge("eh", "hus", "client", ImmediateRelation::Husband, None)],
+        target_jd_ut: 2461403.0,
+        ayanamsha: Ayanamsha::Lahiri,
+    })
+    .expect("unknown tob report");
+    let unk_hc = &unk_report.husband_cross_checks[0];
+    assert!(unk_hc.tob_unknown_fallback);
+    assert_eq!(unk_hc.house_7_lord, None);
+    assert_eq!(unk_hc.lord_to_husband_lagna_match, None);
+    let unk_pair = unk_report.house_mesh.iter().find(|p| p.member_id == "hus").expect("unk pair");
+    assert!(!unk_pair.client_lagna_known && !unk_pair.member_lagna_known);
+    assert_eq!(unk_pair.client_to_member_moon_house, None);
+    assert_eq!(unk_pair.member_to_client_moon_house, None);
+    let unk_kb = unk_pair.cause_effects.iter().find(|c| c.cause_kind == "kalatraBhava").expect("unk kalatraBhava");
+    assert_eq!(unk_kb.target_house, None);
+    assert!(unk_kb.astrological_cause.contains("Jupiter"));
 }

@@ -2,8 +2,8 @@
  * Canonical, zero-dependency TypeScript mirror of `crates/jyotish-core/src/contracts.rs`.
  * Wire: Rust `#[serde(rename_all = "camelCase")]`, `Option<T>` -> `?: T`. Zero React/DOM/I/O.
  */
-export type ImmediateRelation = "Father" | "Mother" | "Son" | "Daughter" | "Wife" | "Sister";
-export const IMMEDIATE_RELATIONS: readonly ImmediateRelation[] = ["Father", "Mother", "Son", "Daughter", "Wife", "Sister"] as const;
+export type ImmediateRelation = "Father" | "Mother" | "Son" | "Daughter" | "Wife" | "Husband" | "Sister";
+export const IMMEDIATE_RELATIONS: readonly ImmediateRelation[] = ["Father", "Mother", "Son", "Daughter", "Wife", "Husband", "Sister"] as const;
 export type Ayanamsha = "Lahiri" | "Kp" | "Raman";
 export type NodeMode = "MeanNode" | "TrueNode";
 export type HouseSystem = "WholeSign" | "Sripati" | "Placidus";

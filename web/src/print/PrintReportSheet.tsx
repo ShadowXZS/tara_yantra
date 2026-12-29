@@ -107,7 +107,7 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
       {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} qrPayload={props.verificationUrl} /> : null}
       <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div><div className="ty-print-badge-row"><span className="ty-print-badge">{badge}</span>{props.language === "en" ? <span className="ty-print-badge ty-print-kn" lang="kn">ದೃಕ್ ಗಣಿತ</span> : null}</div></div>
       <PresetContent {...props} />
-      <footer className="ty-print-footer ty-print-avoid-break"><span>{translate("app.privacyNote", props.language)}</span>{!props.showLetterhead ? <QrCodeSvg payload={props.verificationUrl} /> : <span className="ty-numeric">{props.verificationUrl}</span>}</footer>
+      <footer className="ty-print-footer ty-print-avoid-break"><span>{translate("app.privacyNote", props.language)}</span>{!props.showLetterhead ? <QrCodeSvg payload={props.verificationUrl} /> : null}</footer>
     </article>
   );
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { translate } from "../i18n/i18n";
 import { buildMagicSetupUrl, type ClinicLetterheadPrefs, type MagicSetupParams } from "../storage/localPrefs";
-import type { Language } from "../types/contracts";
+import type { ChartOutput, Language } from "../types/contracts";
+import { chartToPdfLines, downloadReportPdf } from "./pdfExport";
 
 export interface WhatsAppShareOptions {
   readonly phone?: string; readonly title: string; readonly presetLabel: string;
@@ -10,16 +11,17 @@ export interface WhatsAppShareOptions {
 export interface ShareActionsProps {
   readonly language: Language; readonly title: string; readonly presetLabel: string;
   readonly summary: string; readonly baseUrl: string; readonly letterhead: ClinicLetterheadPrefs;
-  readonly recipientPhone?: string; readonly onCopyMagicLink?: (url: string) => void | Promise<void>;
-  readonly onPrint?: () => void;
+  readonly chart?: ChartOutput; readonly recipientPhone?: string;
+  readonly onCopyMagicLink?: (url: string) => void | Promise<void>;
+  readonly onDownloadPdf?: () => void; readonly onPrint?: () => void;
 }
-type CopyStatus = "idle" | "copied" | "failed";
+type ActionStatus = "idle" | "copied" | "pdf_done" | "failed";
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 
-const LABELS: Record<Language, { readonly wa: string; readonly copy: string; readonly copied: string; readonly failed: string; readonly group: string }> = {
-  en: { wa: "Share on WhatsApp", copy: "Copy Magic Setup Link", copied: "Magic setup link copied.", failed: "Could not copy automatically. Select the link manually.", group: "Share and print actions" },
-  kn: { wa: "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ", copy: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಿ", copied: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ.", failed: "ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನಕಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಲಿಂಕ್ ಅನ್ನು ಕೈಯಾರೆ ಆಯ್ಕೆ ಮಾಡಿ.", group: "ಹಂಚಿಕೆ ಮತ್ತು ಮುದ್ರಣ ಆಯ್ಕೆಗಳು" },
-  hi: { wa: "WhatsApp पर साझा करें", copy: "मैजिक सेटअप लिंक कॉपी करें", copied: "मैजिक सेटअप लिंक कॉपी हो गया।", failed: "स्वतः कॉपी नहीं हो सका। लिंक को मैन्युअल रूप से चुनें।", group: "साझा और प्रिंट विकल्प" },
+const LABELS: Record<Language, { readonly wa: string; readonly copy: string; readonly pdf: string; readonly copied: string; readonly pdfDone: string; readonly failed: string; readonly group: string }> = {
+  en: { wa: "Share on WhatsApp", copy: "Copy Magic Setup Link", pdf: "Download PDF", copied: "Magic setup link copied.", pdfDone: "PDF report downloaded.", failed: "Could not complete action automatically.", group: "Share and PDF export actions" },
+  kn: { wa: "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ", copy: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಿ", pdf: "PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ", copied: "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ.", pdfDone: "PDF ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.", failed: "ಕ್ರಿಯೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", group: "ಹಂಚಿಕೆ ಮತ್ತು PDF ಆಯ್ಕೆಗಳು" },
+  hi: { wa: "WhatsApp पर साझा करें", copy: "मैजिक सेटअप लिंक कॉपी करें", pdf: "PDF डाउनलोड करें", copied: "मैजिक सेटअप लिंक कॉपी हो गया।", pdfDone: "PDF रिपोर्ट डाउनलोड हो गई।", failed: "क्रिया स्वतः पूर्ण नहीं हो सकी।", group: "साझा और PDF विकल्प" },
 };
 
 const sanitizeLine = (value: string, maxLen = 200): string =>
@@ -59,7 +61,7 @@ async function writeClipboard(url: string, handler?: (url: string) => void | Pro
 }
 
 export function ShareActions(props: ShareActionsProps) {
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const [status, setStatus] = useState<ActionStatus>("idle");
   const copy = LABELS[props.language];
   const magicUrl = buildShareMagicLink(props.baseUrl, toMagicParams(props.letterhead, props.language));
   const waUrl = buildWhatsAppShareUrl({
@@ -67,18 +69,26 @@ export function ShareActions(props: ShareActionsProps) {
     title: props.title, presetLabel: props.presetLabel, summary: props.summary, shareUrl: magicUrl,
   });
   const handleCopy = async (): Promise<void> => {
-    setCopyStatus((await writeClipboard(magicUrl, props.onCopyMagicLink)) ? "copied" : "failed");
+    setStatus((await writeClipboard(magicUrl, props.onCopyMagicLink)) ? "copied" : "failed");
   };
-  const handlePrint = (): void => {
-    if (props.onPrint) { props.onPrint(); return; }
-    if (typeof window !== "undefined" && typeof window.print === "function") window.print();
+  const handleDownloadPdf = (): void => {
+    if (props.onDownloadPdf) { props.onDownloadPdf(); setStatus("pdf_done"); return; }
+    const ok = downloadReportPdf({
+      title: props.title, subtitle: props.presetLabel, language: props.language,
+      clinicLine: props.letterhead.clinicName || "Tara Yantra",
+      lines: chartToPdfLines(props.chart, props.summary),
+      footer: translate("app.privacyNote", props.language),
+    });
+    setStatus(ok ? "pdf_done" : "failed");
   };
+  const statusMsg = status === "copied" ? copy.copied : status === "pdf_done" ? copy.pdfDone : copy.failed;
   return (
     <div className="ty-share-bar no-print" role="group" aria-label={copy.group} lang={props.language}>
+      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={handleDownloadPdf}>{copy.pdf}</button>
       <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">{copy.wa}</a>
       <button type="button" className="ty-touch-target ty-share-btn" onClick={() => { void handleCopy(); }}>{copy.copy}</button>
-      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={handlePrint}>{translate("nav.print", props.language)}</button>
-      {copyStatus !== "idle" ? <p className="ty-share-status" role="status" aria-live="polite">{copyStatus === "copied" ? copy.copied : copy.failed}</p> : null}
+      {props.onPrint ? <button type="button" className="ty-touch-target ty-share-btn" onClick={props.onPrint}>{translate("nav.print", props.language)}</button> : null}
+      {status !== "idle" ? <p className="ty-share-status" role="status" aria-live="polite">{statusMsg}</p> : null}
     </div>
   );
 }

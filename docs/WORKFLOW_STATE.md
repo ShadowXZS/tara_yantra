@@ -3,9 +3,9 @@
 > Single source of truth for phase progression, active rule overlays, and exit-gate status.
 
 ## Current Phase
-- **Active Phase:** `8.1` — Clinical Consultation UX Overhaul, Multi-Page Shell, Location Resolver & Offline Arrow Store
-- **Status:** `IN_REVIEW` *(`<= 150 LOC` UI components, `<= 250 LOC` data/storage modules, `@duckdb/duckdb-wasm` + `apache-arrow` installed, prominent `Tara Yantra` header w/ Drik Ganita badge removed, Name/Gender live Numerology, Location Suggestions w/ historical TZ/DST/War-Time, single North/South chart w/ clickable Houses `1–12` -> `HouseInspector`, dedicated `MilanPage` & `KutumbaPage`; note 3 pre-Phase-8.1 test files outside Section 3 write-scope still assert legacy strings)*
-- **Active Overlays:** `06-ui-invariants.md`, `15-data-storage-architect.md`, `07-state-determinism.md`
+- **Active Phase:** `8.2` — Clean Onboarding, Left Sidebar Navigation, Geocoder, Embedded Gochara/Dasha Timeline, Milan Cleanup, Kutumba Persistence & Direct PDF Export
+- **Status:** `DONE (legacy pre-8.2 tests flagged)` *(`<= 150 LOC` UI components, `<= 250 LOC` data/state/print helpers, `<= 40 LOC` functions, `@duckdb/duckdb-wasm` removed, `apache-arrow` retained solely for read-only `multiChartArrowStore.ts` outside write-scope, zero Apache Arrow refs in `MilanPage.tsx`/`App.tsx`, blank onboarding with zero hardcoded personal names/presets, left `SidebarNav` with prominent `/logo.svg` + `Tara Yantra` and no Drik Ganita subtitle badge, online/offline `geocoder.ts`, embedded `GocharaDashaTimeline` in Kundali & Kutumba, `SingleChartView` Expand/Collapse toggle, `HouseInspector` desktop rail / swipeable mobile sheet, Milan `Inspect` breakdown + `Copy JSON`, Kutumba max-1 `Father`/`Mother`/`Wife` + multiple `Son`/`Daughter` + Delete, live-clock `1-Click Prashna`, clean Vault labels, pure-browser trilingual `%PDF-1.4` download)*
+- **Active Overlays:** `06-ui-invariants.md`, `07-state-determinism.md`, `13-security-auth-boundary-auditor.md`
 - **License:** `AGPL-3.0-only` (compatible with `swisseph-rs` `AGPL-3.0-or-later`)
 - **Backend / Telemetry / Secrets:** `N/A` (zero-backend, local-first client-side WASM architecture)
 
@@ -37,6 +37,7 @@
 | `7.1` | Code Audit, Test Refactoring, Security Boundary Verification & `README.md` (`docs/AUDIT_LEDGER.md`, `README.md`, LOC/fn ceiling & test hygiene fixes) | `04`, `05`, `13` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test`, `vitest`, `wasm-pack build`, `vite build`) |
 | `8.0` | Acceptance Readiness, Live Shell Wiring, Accessibility QA & Release Packaging (`App.tsx`, `main.tsx`, `e2eAcceptance.test.tsx`, `docs/WORKFLOW_STATE.md`) | `18`, `40`, `34` | `DONE` | Passed (`cargo check`, `typecheck`, `cargo test` 70/70, `vitest` 58/58, `wasm-pack build`, `vite build`) |
 | `8.1` | Clinical Consultation UX Overhaul, Multi-Page Routing, Location Autocomplete, House Inspector Enrichment, Dedicated `MilanPage`/`KutumbaPage`, Offline Apache Arrow/DuckDB-WASM Store (`uxOverhaul.test.tsx`) | `06`, `15`, `07` | `DONE (legacy tests flagged)` | `typecheck`, `cargo check`, `cargo test`, `wasm-pack build`, `vite build`, and `uxOverhaul.test.tsx` passed; 3 legacy test files outside Section 3 write-scope still assert superseded pre-8.1 strings |
+| `8.2` | Blank Onboarding, Left `SidebarNav`, Online/Offline `geocoder.ts`, Embedded `GocharaDashaTimeline`, `SingleChartView` Expand/Collapse, Swipeable `HouseInspector`, `MilanPage` Arrow Cleanup + `Inspect` + `Copy JSON`, `KutumbaPage` Role Caps/Delete, Live-Clock Prashna, Clean Vault Labels, Direct PDF Export (`phase82Acceptance.test.tsx`) | `06`, `07`, `13` | `DONE (legacy tests flagged)` | All Phase 8.2 acceptance tests, static invariant audit, `cargo check`, `cargo test`, `wasm-pack build`, and `vite build` passed; pre-8.2 `uxOverhaul.test.tsx:333` & 3 pre-8.1 tests outside write-scope still assert legacy signatures/strings |
 
 ## Phase `8.0` Final Acceptance Sign-Off Notes
 - **Stub Replacement:** Phase `0.0` `"Workspace bootstrap ready."` stub replaced in `web/src/main.tsx` and `web/src/App.tsx`; confirmed absent from built bundle (`web/dist/`).

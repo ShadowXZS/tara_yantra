@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { InspectorTab, SheetDetent } from "../state/consultationStore";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
@@ -114,10 +114,19 @@ function InspectorTabs(p: { readonly activeTab: InspectorTab; readonly lang: Lan
 }
 
 export function HouseInspector(props: HouseInspectorProps) {
+  const touchY = useRef<number | null>(null);
   const house = Math.min(12, Math.max(1, props.selectedHouseNumber));
   const isMobileFull = props.viewportMode === "mobile" && props.sheetDetent === "full";
   const toggleText = props.sheetDetent === "full" ? translate("inspector.collapseDetails", props.language) : translate("inspector.expandDetails", props.language);
   const onEscape = (e: KeyboardEvent<HTMLElement>): void => { if (e.key === "Escape" && props.sheetDetent !== "peek") props.onDetentChange("peek"); };
+  const onTouchStart = (e: TouchEvent<HTMLElement>): void => { touchY.current = e.touches[0]?.clientY ?? null; };
+  const onTouchEnd = (e: TouchEvent<HTMLElement>): void => {
+    const startY = touchY.current; touchY.current = null;
+    const endY = e.changedTouches[0]?.clientY ?? null;
+    if (startY === null || endY === null || Math.abs(endY - startY) < 36) return;
+    if (endY < startY) props.onDetentChange(props.sheetDetent === "peek" ? "half" : "full");
+    else props.onDetentChange(props.sheetDetent === "full" ? "half" : "peek");
+  };
   const body = (
     <>
       <div className="ty-insp-head"><h2 className="ty-insp-title ty-numeric">{translate("chart.houseLabel", props.language, { house })}</h2><button type="button" className="ty-touch-target ty-insp-btn no-print" onClick={() => props.onDetentChange(nextDetent(props.sheetDetent))}>{toggleText}</button></div>
@@ -132,5 +141,5 @@ export function HouseInspector(props: HouseInspectorProps) {
       </div>
     </>
   );
-  return <><style>{HOUSE_CSS}</style>{props.viewportMode === "mobile" ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} role={isMobileFull ? "dialog" : "region"} aria-modal={isMobileFull ? true : undefined} aria-label="Chart details" onKeyDown={onEscape}>{body}</section> : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} aria-label="Chart details" onKeyDown={onEscape}>{body}</aside>}</>;
+  return <><style>{HOUSE_CSS}</style>{props.viewportMode === "mobile" ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} role={isMobileFull ? "dialog" : "region"} aria-modal={isMobileFull ? true : undefined} aria-label="Chart details" onKeyDown={onEscape} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} aria-label="Chart details" onKeyDown={onEscape}>{body}</aside>}</>;
 }

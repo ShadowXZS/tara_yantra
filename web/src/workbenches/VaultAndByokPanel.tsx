@@ -36,11 +36,15 @@ const VP_CSS = `
 .ty-vp-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}
 .ty-vp-btn{display:inline-flex;align-items:center;justify-content:center;padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}
 .ty-vp-btn:hover{border-color:var(--color-border-accent)}
-.ty-vp-input{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm)}
+.ty-vp-input{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);min-width:260px}
 .ty-vp-list{margin:0;padding-left:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}
 .ty-vp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}
 .ty-vp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 `;
+
+function formatClientCount(count: number): string {
+  return count === 1 ? "1 client in local vault." : `${count} clients in local vault.`;
+}
 
 function DuplicatePrompt(props: { readonly matches: readonly DuplicateMatch[]; readonly onResolve: VaultAndByokPanelProps["onResolveDuplicate"] }) {
   const first = props.matches[0];
@@ -58,7 +62,7 @@ function DuplicatePrompt(props: { readonly matches: readonly DuplicateMatch[]; r
 
 function ByokStatusBanner(props: { readonly state: ByokRequestState }) {
   const { state } = props;
-  if (state.status === "IDLE") return <p className="ty-vp-muted">Opt-in only. Validation ping runs when you save a key.</p>;
+  if (state.status === "IDLE") return <p className="ty-vp-muted">Opt-in only. Validation runs when you save a key.</p>;
   if (state.status === "INITIALIZING" || state.status === "PROCESSING") return <p className="ty-vp-pill" role="status">Checking key with provider…</p>;
   if (state.status === "SUCCESS") return <p className="ty-vp-pill ty-vp-ok" role="status">Key validated · {state.data.modelId}</p>;
   const is429 = state.error.code === "RateLimited" || state.error.message.includes("429");
@@ -75,7 +79,7 @@ function VaultSection(props: VaultAndByokPanelProps) {
     <section className="ty-vp-card" aria-label="Client Vault and File Explorer">
       <h2 className="ty-vp-title">Client Vault &amp; Snapshots</h2>
       <div className="ty-vp-row">
-        <input className="ty-touch-target ty-vp-input" type="search" aria-label="Search saved clients" placeholder="Search name, DOB, or phone" value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} />
+        <input className="ty-touch-target ty-vp-input" type="search" aria-label="Search saved clients" placeholder="Search clients by name, date of birth, or phone" value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} />
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>Save Client</button>
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>Save Snapshot</button>
       </div>
@@ -84,7 +88,7 @@ function VaultSection(props: VaultAndByokPanelProps) {
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : "Download JSON"}</button>
         <label className="ty-touch-target ty-vp-btn">Import JSON<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label>
       </div>
-      <p className="ty-vp-muted ty-numeric">{filtered.length} client(s) in local vault.</p>
+      <p className="ty-vp-muted ty-numeric">{formatClientCount(filtered.length)}</p>
       {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {s.createdAtIso}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>Restore</button></div>)}
     </section>
   );
@@ -106,7 +110,7 @@ function ByokSection(props: VaultAndByokPanelProps) {
       <ol className="ty-vp-list" aria-label="Google AI Studio setup guide">{AI_STUDIO_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       <p className="ty-vp-pill ty-vp-warn">Reminder: configure a monthly billing cap in your provider console before enabling BYOK.</p>
       <div className="ty-vp-row">
-        <select className="ty-touch-target ty-vp-input" aria-label="BYOK provider" value={provider} onChange={onProvider}><option value="Gemini">Gemini</option><option value="OpenAI">OpenAI</option></select>
+        <select className="ty-touch-target ty-vp-input" style={{ minWidth: 120 }} aria-label="BYOK provider" value={provider} onChange={onProvider}><option value="Gemini">Gemini</option><option value="OpenAI">OpenAI</option></select>
         <input className="ty-touch-target ty-vp-input" type="password" autoComplete="off" aria-label="BYOK API key" placeholder="Paste API key" value={draftKey} onChange={(e) => setDraftKey(e.target.value)} />
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => { props.onSaveByok(provider, draftKey); setDraftKey(""); }}>Validate &amp; Save</button>
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onClearByok}>Clear Key</button>
@@ -118,10 +122,5 @@ function ByokSection(props: VaultAndByokPanelProps) {
 }
 
 export function VaultAndByokPanel(props: VaultAndByokPanelProps) {
-  return (
-    <>
-      <style>{VP_CSS}</style>
-      <div className="ty-vp"><VaultSection {...props} /><ByokSection {...props} /></div>
-    </>
-  );
+  return <><style>{VP_CSS}</style><div className="ty-vp"><VaultSection {...props} /><ByokSection {...props} /></div></>;
 }

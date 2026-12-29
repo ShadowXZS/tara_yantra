@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { searchCityLocations } from "../data/locations";
+import { useEffect, useState } from "react";
+import { CandidateForm } from "../components/milan/CandidateForm";
+import { CompatibilityDossier } from "../components/milan/CompatibilityDossier";
 
 export interface MilanCandidate {
   readonly id: string; readonly name: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly placeLabel: string;
@@ -30,7 +31,7 @@ const VEDHA: ReadonlyArray<readonly [number, number]> = [[0, 17], [1, 16], [2, 1
 const MANGALA = new Set([1, 2, 4, 7, 8, 12]);
 const FRIENDS: Readonly<Record<number, readonly number[]>> = { 0: [1, 2, 4], 1: [0, 3], 2: [0, 1, 4], 3: [0, 5], 4: [0, 1, 2], 5: [3, 6], 6: [3, 5] };
 const ENEMIES: Readonly<Record<number, readonly number[]>> = { 0: [5, 6], 1: [], 2: [3], 3: [1], 4: [3, 5], 5: [0, 1], 6: [0, 1, 2] };
-const ML_CSS = `.ty-mp{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-mp-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2)}.ty-mp-sub{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);display:grid;gap:var(--space-2)}.ty-mp-h2{margin:0;font-size:var(--text-h2);font-weight:600}.ty-mp-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:var(--space-2);align-items:end}.ty-mp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-3)}.ty-mp-field{display:grid;gap:var(--space-1)}.ty-mp-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase}.ty-mp-inp,.ty-mp-ta{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-mp-ta{min-height:64px;padding:var(--space-2) var(--space-3);font-family:var(--font-sans)}.ty-mp-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-mp-between{justify-content:space-between}.ty-mp-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:600;cursor:pointer}.ty-mp-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-mp-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-mp-tbl{width:100%;border-collapse:collapse;font-size:var(--text-caption)}.ty-mp-tbl th,.ty-mp-tbl td{padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--color-border-subtle);text-align:left}.ty-mp-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:500}.ty-mp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-mp-crit{border-color:var(--color-error-text);color:var(--color-error-text);font-weight:700}.ty-mp-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-mp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}`;
+const MP_CSS = `.ty-mp{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-mp-cols{display:grid;gap:var(--space-4);align-items:start}@media (min-width:768px){.ty-mp-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}.ty-mp-col{display:grid;gap:var(--space-4);min-width:0}.ty-mp-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2)}.ty-mp-h2{margin:0;font-size:var(--text-h2);font-weight:700;letter-spacing:var(--tracking-tight)}.ty-mp-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-mp-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-mp-between{justify-content:space-between}.ty-mp-inp{width:100%;max-width:260px;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-mp-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:600;cursor:pointer}.ty-mp-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-mp-item{display:grid;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-mp-item-active{border-color:var(--color-border-accent)}.ty-mp-bar{width:100%;height:5px;background:var(--color-surface-elevated);border-radius:var(--radius-full);overflow:hidden}.ty-mp-fill{height:100%;transform-origin:left center;border-radius:var(--radius-full)}.ty-mp-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-mp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-mp-crit{border-color:var(--color-error-text);color:var(--color-error-text)}.ty-mp-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-mp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}.ty-mp-prompt{background:var(--color-surface-elevated);border:1px dashed var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-6);display:grid;gap:var(--space-2);text-align:center}.ty-mp-ring-txt{font-size:var(--text-caption);font-weight:700;fill:var(--color-text-primary)}`;
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 const natRel = (a: number, b: number): number => ((FRIENDS[a] ?? []).includes(b) ? 1 : (ENEMIES[a] ?? []).includes(b) ? -1 : 0);
@@ -53,7 +54,6 @@ function computeAshtakootaItems(p: MilanCandidate, c: MilanCandidate) {
   const items = [koota("Varna", 1, v, v, false, "Temperament"), koota("Vashya", 2, vashyaPts(gs, bs), vashyaPts(gs, bs), false, "Mutual attraction"), koota("Tara", 3, taraPts(gn, bn), taraPts(gn, bn), false, "Destiny harmony"), koota("Yoni", 4, yoniPts(gn, bn), yoniPts(gn, bn), false, "Instinctive rapport"), koota("Graha Maitri", 5, maitriPts(gl, bl), maitriPts(gl, bl), false, "Rashi lord friendship"), koota("Gana", 6, ganaPts(gn, bn), ganaPts(gn, bn), false, "Nature alignment"), koota("Bhakoot", 7, bhRaw, bhPar ? 7 : bhRaw, bhPar, bhPar ? "Parihara cancelled" : "Emotional axis"), koota("Nadi", 8, naRaw, naPar ? 8 : naRaw, naPar, naPar ? "Parihara cancelled" : "Vitality & heredity")];
   return { items, raw: items.reduce((a, x) => a + x.rawPoints, 0), adj: items.reduce((a, x) => a + x.adjustedPoints, 0), reasons };
 }
-
 function computeDashakootaItems(p: MilanCandidate, c: MilanCandidate) {
   const [gs, bs, gn, bn] = [mod(p.moonSignIndex, 12), mod(c.moonSignIndex, 12), mod(p.moonNakshatraIndex, 27), mod(c.moonNakshatraIndex, 27)];
   const count = ((bn - gn + 27) % 27) + 1; const rCount = ((bs - gs + 12) % 12) + 1;
@@ -62,7 +62,6 @@ function computeDashakootaItems(p: MilanCandidate, c: MilanCandidate) {
   const items = [por("Dina", [2, 4, 6, 8, 9, 11, 13, 15, 18, 20, 24, 26].includes(count), false, `Star count ${count}`), por("Gana", (GANA[gn] ?? 0) === (GANA[bn] ?? 0) || ((GANA[gn] ?? 0) === 0 && (GANA[bn] ?? 0) === 1), false, "Temperament match"), por("Mahendra", [4, 7, 10, 13, 16, 19, 22, 25].includes(count), false, "Progeny & longevity"), por("Stree Deergha", count >= 13, false, count >= 13 ? "Long prosperity" : "Count < 13"), por("Yoni", yoniPts(gn, bn) >= 2, false, "Mutual compatibility"), por("Rashi", rCount === 1 || rCount >= 7, false, `Sign count ${rCount}`), por("Rashyadhipati", maitriPts(LORD[gs] ?? 0, LORD[bs] ?? 0) >= 3, false, "Lord friendship"), por("Vasya", vashyaPts(gs, bs) >= 1, false, "Mutual affinity"), por("Rajju", !sameR, critR, sameR ? `${sev}: same ${gR} Rajju (${gR}/${bR})` : `Distinct (${gR} / ${bR})`), por("Vedha", !vedha, false, vedha ? "Mutually afflicted Vedha" : "No Vedha affliction")];
   return { items, passed: items.filter((x) => x.passed).length, gR, bR, sev, vedha };
 }
-
 export function scoreMilanCandidate(primary: MilanCandidate, candidate: MilanCandidate, rank = 1): MilanMatchBreakdown {
   const ak = computeAshtakootaItems(primary, candidate); const dk = computeDashakootaItems(primary, candidate);
   const diff = ((candidate.moonSignIndex - primary.moonSignIndex + 12) % 12) + 1;
@@ -75,44 +74,38 @@ export function scoreMilanCandidate(primary: MilanCandidate, candidate: MilanCan
 }
 export const buildMilanJsonPayload = (primary: MilanCandidate, matches: readonly MilanMatchBreakdown[]): string => JSON.stringify({ primary, generatedAtIso: new Date().toISOString(), matches }, null, 2);
 
-function parseCsvCandidates(csv: string): MilanCandidate[] {
-  return csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).flatMap((line, idx) => {
-    if (idx === 0 && line.toLowerCase().startsWith("name,")) return [];
-    const cols = line.split(",").map((c) => c.trim()); if (cols.length < 4) return [];
-    const city = searchCityLocations(cols[3] ?? "", 1)[0]; const h = (cols[0] ?? "").split("").reduce((a, ch) => a + ch.charCodeAt(0), idx);
-    return [{ id: `csv-${Date.now()}-${idx}`, name: cols[0] || `Candidate ${idx + 1}`, gender: (cols[1] ?? "").toLowerCase().startsWith("m") ? "Male" as const : "Female" as const, birthDateIso: cols[2] || "1995-01-01", birthTimeLocal: cols[4] || "08:00:00", placeLabel: city?.name ?? (cols[3] || "Unknown"), latitudeDeg: city?.latitudeDeg ?? 12.9716, longitudeDeg: city?.longitudeDeg ?? 77.5946, timezoneOffsetMinutes: city?.standardOffsetMin ?? 330, moonSignIndex: h % 12, moonNakshatraIndex: (h * 3) % 27, moonPada: (h % 4) + 1, marsHouse: (h % 12) + 1 }];
-  });
-}
-
-function BreakdownDrawer(p: { readonly match: MilanMatchBreakdown; readonly onClose: () => void }) {
-  const { match: m } = p; const rajjuCls = m.rajjuSeverity === "Critical" ? "ty-mp-pill ty-mp-crit" : m.rajjuSeverity === "Warning" ? "ty-mp-pill ty-mp-warn" : "ty-mp-pill ty-mp-ok";
+function ScoreRing(p: { readonly score: number; readonly max: number }) {
+  const pct = Math.max(0, Math.min(100, Math.round((p.score / p.max) * 100)));
+  const color = pct >= 66 ? "var(--color-success-text)" : pct >= 50 ? "var(--color-warning-text)" : "var(--color-error-text)";
   return (
-    <section className="ty-mp-card" role="region" aria-label="Compatibility breakdown">
-      <div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{`Breakdown: ${m.candidate.name}`}</h3><button type="button" className="ty-touch-target ty-mp-btn" onClick={p.onClose}>Close</button></div>
-      <div className="ty-mp-cards ty-numeric">
-        <div className="ty-mp-sub"><strong>Kuja Dosha</strong><span className={m.kujaCompatible ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill ty-mp-warn"}>{m.kujaDetails.note}</span><span className="ty-mp-muted">{`Primary: ${m.kujaDetails.primaryActive ? "Active" : "Clear"} · Candidate: ${m.kujaDetails.candidateActive ? "Active" : "Clear"}`}</span></div>
-        <div className="ty-mp-sub"><strong>Papa Samya</strong><span className={m.papaDetails.balanced ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill ty-mp-warn"}>{`Diff ${m.papaSamyaDiff.toFixed(2)} — ${m.papaDetails.summary}`}</span><span className="ty-mp-muted">{`Primary ${m.papaDetails.primaryScore.toFixed(2)} vs Candidate ${m.papaDetails.candidateScore.toFixed(2)}`}</span></div>
-        <div className="ty-mp-sub"><strong>Dasha Sandhi</strong><span className={m.dashaSandhiOverlap ? "ty-mp-pill ty-mp-warn" : "ty-mp-pill ty-mp-ok"}>{m.dashaSandhiDetails.status}</span><span className="ty-mp-muted">{m.dashaSandhiDetails.note}</span></div>
-      </div>
-      <div className="ty-mp-sub"><div className="ty-mp-row ty-mp-between ty-numeric"><strong>{`Ashtakoota (${m.ashtakootaScore} / ${m.maxScore})`}</strong><span className="ty-mp-muted">{`Raw: ${m.ashtakootaRaw} · Axis: ${m.rashiRelation}`}</span></div><table className="ty-mp-tbl ty-numeric"><thead><tr><th>Koota</th><th>Score</th><th>Note</th></tr></thead><tbody>{m.ashtakoota.map((k) => <tr key={k.name}><td>{k.name}</td><td>{`${k.adjustedPoints} / ${k.maxPoints}${k.pariharaApplied ? ` (raw ${k.rawPoints})` : ""}`}</td><td>{k.pariharaApplied ? `Parihara: ${k.note}` : k.note}</td></tr>)}</tbody></table>{m.pariharaReasons.length > 0 ? <div className="ty-mp-row">{m.pariharaReasons.map((r) => <span key={r} className="ty-mp-pill ty-mp-ok">{r}</span>)}</div> : null}</div>
-      <div className="ty-mp-sub"><div className="ty-mp-row ty-mp-between ty-numeric"><strong>{`Dashakoota (${m.dashakootaPassed} / 10)`}</strong><span className={rajjuCls}>{`Rajju: ${m.girlRajju} / ${m.boyRajju} (${m.rajjuSeverity})`}</span></div><div className="ty-mp-grid">{m.dashakoota.map((d) => <div key={d.name} className={d.name === "Rajju" && d.critical ? "ty-mp-pill ty-mp-crit" : d.passed ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill ty-mp-warn"}>{`${d.name}: ${d.passed ? "Pass" : "Fail"} · ${d.detail}`}</div>)}</div></div>
-    </section>
+    <svg width="40" height="40" viewBox="0 0 40 40" data-score-ring="true" aria-hidden="true">
+      <circle cx="20" cy="20" r="16" fill="none" stroke="var(--color-border-subtle)" strokeWidth="3.5" />
+      <circle cx="20" cy="20" r="16" fill="none" stroke={color} strokeWidth="3.5" pathLength="100" strokeDasharray={`${pct} 100`} strokeLinecap="round" transform="rotate(-90 20 20)" />
+      <text x="20" y="23" textAnchor="middle" className="ty-mp-ring-txt ty-numeric">{p.score}</text>
+    </svg>
   );
 }
-
-function CandidateForm(p: { readonly onAdd: (c: MilanCandidate) => void }) {
-  const [name, setName] = useState(""); const [gender, setGender] = useState<"Male" | "Female">("Female"); const [dob, setDob] = useState(""); const [tob, setTob] = useState("09:00:00"); const [place, setPlace] = useState("");
-  const submit = (e: FormEvent<HTMLFormElement>): void => { e.preventDefault(); if (!name.trim() || !dob) return; const city = searchCityLocations(place, 1)[0]; const h = name.split("").reduce((a, ch) => a + ch.charCodeAt(0), dob.length); p.onAdd({ id: `cand-${Date.now()}-${h}`, name: name.trim(), gender, birthDateIso: dob, birthTimeLocal: tob, placeLabel: city?.name ?? (place.trim() || "Manual"), latitudeDeg: city?.latitudeDeg ?? 12.9716, longitudeDeg: city?.longitudeDeg ?? 77.5946, timezoneOffsetMinutes: city?.standardOffsetMin ?? 330, moonSignIndex: h % 12, moonNakshatraIndex: h % 27, moonPada: (h % 4) + 1, marsHouse: (h % 12) + 1 }); setName(""); setDob(""); setPlace(""); };
-  return (<form className="ty-mp-card" onSubmit={submit} aria-label="Add Vivaha Milan candidate"><h3 className="ty-mp-h3">Add Candidate</h3>
-    <div className="ty-mp-grid">
-      <div className="ty-mp-field"><label className="ty-mp-lbl" htmlFor="ml-name">Name</label><input id="ml-name" className="ty-touch-target ty-mp-inp" type="text" required placeholder="Candidate name" value={name} onChange={(e) => setName(e.target.value)} /></div>
-      <div className="ty-mp-field"><label className="ty-mp-lbl" htmlFor="ml-gen">Gender</label><select id="ml-gen" className="ty-touch-target ty-mp-inp" value={gender} onChange={(e) => setGender(e.target.value === "Male" ? "Male" : "Female")}><option value="Female">Female</option><option value="Male">Male</option></select></div>
-      <div className="ty-mp-field"><label className="ty-mp-lbl" htmlFor="ml-dob">DOB</label><input id="ml-dob" className="ty-touch-target ty-mp-inp ty-numeric" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} /></div>
-      <div className="ty-mp-field"><label className="ty-mp-lbl" htmlFor="ml-tob">TOB</label><input id="ml-tob" className="ty-touch-target ty-mp-inp ty-numeric" type="time" step="1" value={tob} onChange={(e) => setTob(e.target.value)} /></div>
-      <div className="ty-mp-field"><label className="ty-mp-lbl" htmlFor="ml-place">Place</label><input id="ml-place" className="ty-touch-target ty-mp-inp" type="text" placeholder="City name" value={place} onChange={(e) => setPlace(e.target.value)} /></div>
-    </div><div className="ty-mp-row"><button type="submit" className="ty-touch-target ty-mp-btn ty-mp-cta">Add Candidate</button></div></form>);
+function LeaderboardItem(p: { readonly match: MilanMatchBreakdown; readonly active: boolean; readonly onInspect: () => void; readonly onDelete: () => void }) {
+  const { match: m } = p; const ratio = Math.max(0, Math.min(1, m.ashtakootaScore / m.maxScore));
+  const fill = ratio >= 0.66 ? "var(--color-success-text)" : ratio >= 0.5 ? "var(--color-warning-text)" : "var(--color-error-text)";
+  const rajjuCls = m.rajjuSeverity === "Critical" ? "ty-mp-pill ty-mp-crit" : m.rajjuSeverity === "Warning" ? "ty-mp-pill ty-mp-warn" : "ty-mp-pill ty-mp-ok";
+  return (
+    <article className={`ty-mp-item ty-card-lift${p.active ? " ty-mp-item-active" : ""}`}>
+      <div className="ty-mp-row ty-mp-between">
+        <div className="ty-mp-row ty-numeric">
+          <ScoreRing score={m.ashtakootaScore} max={m.maxScore} />
+          <div><strong>{`#${m.rank} ${m.candidate.name}`}</strong><p className="ty-mp-muted">{`${m.candidate.placeLabel} · ${m.ashtakootaScore} / ${m.maxScore}`}</p></div>
+        </div>
+        <div className="ty-mp-row">
+          <button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" aria-pressed={p.active} onClick={p.onInspect}>Inspect</button>
+          <button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={p.onDelete}>Delete</button>
+        </div>
+      </div>
+      <div className="ty-mp-bar" data-score-bar="true"><div className="ty-mp-fill" style={{ transform: `scaleX(${ratio})`, background: fill }} /></div>
+      <div className="ty-mp-row ty-numeric"><span className={rajjuCls}>{`Rajju: ${m.rajjuSeverity}`}</span><span className="ty-mp-pill">{m.rashiRelation}</span><span className="ty-mp-pill">{`DK ${m.dashakootaPassed}/10`}</span></div>
+    </article>
+  );
 }
-
 function useOnlineStatus(): boolean {
   const [online, setOnline] = useState(false);
   useEffect(() => {
@@ -123,20 +116,31 @@ function useOnlineStatus(): boolean {
   }, []);
   return online;
 }
-
 export function MilanPage(props: MilanPageProps) {
-  const [candidates, setCandidates] = useState<readonly MilanCandidate[]>(props.initialCandidates ?? []); const [csv, setCsv] = useState(""); const [filter, setFilter] = useState(""); const [inspectId, setInspectId] = useState<string | null>(props.initialInspectId ?? null); const [copyStatus, setCopyStatus] = useState("");
+  const [candidates, setCandidates] = useState<readonly MilanCandidate[]>(props.initialCandidates ?? []);
+  const [filter, setFilter] = useState(""); const [inspectId, setInspectId] = useState<string | null>(props.initialInspectId ?? null); const [copyStatus, setCopyStatus] = useState("");
   const isOnline = useOnlineStatus(); const q = filter.trim().toLowerCase(); const update = (next: readonly MilanCandidate[]): void => { setCandidates(next); props.onCandidatesChange?.(next); };
   const ranked = candidates.filter((c) => !q || `${c.name} ${c.placeLabel}`.toLowerCase().includes(q)).map((c) => scoreMilanCandidate(props.primary, c)).sort((a, b) => b.ashtakootaScore - a.ashtakootaScore).map((m, i) => ({ ...m, rank: i + 1 }));
   const inspected = ranked.find((r) => r.candidate.id === inspectId) ?? null;
   const copyJson = async (): Promise<void> => { try { if (navigator?.clipboard?.writeText) { await navigator.clipboard.writeText(buildMilanJsonPayload(props.primary, ranked)); setCopyStatus("Match JSON copied."); return; } } catch { /* fallback */ } setCopyStatus("Clipboard unavailable; export via Vault."); };
   return (
-    <><style>{ML_CSS}</style><div className="ty-mp">
-      <section className="ty-mp-card"><div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">Marriage Match (Vivaha Milan)</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{isOnline ? "Online" : "Offline"}</span></div><div className="ty-mp-row"><p className="ty-mp-muted">{`Primary profile: ${props.primary.name || "Not set"}`}</p><button type="button" className="ty-touch-target ty-mp-btn" onClick={() => { void copyJson(); }}>Copy JSON</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></section>
-      <CandidateForm onAdd={(c) => update([...candidates, c])} />
-      <section className="ty-mp-card" aria-label="Batch CSV import"><textarea className="ty-mp-ta" aria-label="Batch CSV candidates" placeholder="Name,Gender,DOB(YYYY-MM-DD),Place" value={csv} onChange={(e) => setCsv(e.target.value)} /><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn" onClick={() => { const parsed = parseCsvCandidates(csv); if (parsed.length > 0) { update([...candidates, ...parsed]); setCsv(""); } }}>Import CSV Batch</button><input className="ty-touch-target ty-mp-inp" style={{ maxWidth: 260 }} aria-label="Filter candidates" placeholder="Filter by name or city" value={filter} onChange={(e) => setFilter(e.target.value)} /></div></section>
-      <section className="ty-mp-card" aria-label="Ranked matches"><h3 className="ty-mp-h3">{`Ranked Matches (${ranked.length})`}</h3>{ranked.length === 0 ? <p className="ty-mp-muted">Add or import candidates to compare compatibility.</p> : ranked.map((m) => <div key={m.candidate.id} className="ty-mp-item"><div className="ty-mp-row ty-numeric"><strong>{`#${m.rank} ${m.candidate.name}`}</strong><span className="ty-mp-pill">{m.candidate.placeLabel}</span><span className="ty-mp-pill ty-mp-ok">{`${m.ashtakootaScore} / ${m.maxScore}`}</span><span className={m.rajjuSeverity === "Critical" ? "ty-mp-pill ty-mp-crit" : m.rajjuSeverity === "Warning" ? "ty-mp-pill ty-mp-warn" : "ty-mp-pill ty-mp-ok"}>{`Rajju: ${m.rajjuSeverity}`}</span><span className="ty-mp-pill">{m.rashiRelation}</span></div><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn" aria-pressed={inspectId === m.candidate.id} onClick={() => setInspectId(m.candidate.id)}>Inspect</button><button type="button" className="ty-touch-target ty-mp-btn" onClick={() => update(candidates.filter((c) => c.id !== m.candidate.id))}>Delete</button></div></div>)}</section>
-      {inspected ? <BreakdownDrawer match={inspected} onClose={() => setInspectId(null)} /> : null}
+    <><style>{MP_CSS}</style><div className="ty-mp ty-view-enter">
+      <section className="ty-mp-card">
+        <div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">Marriage Match (Vivaha Milan)</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{isOnline ? "Online" : "Offline"}</span></div>
+        <div className="ty-mp-row ty-mp-between"><p className="ty-mp-muted ty-numeric">{`Primary profile: ${props.primary.name || "Not set"}${props.primary.placeLabel ? ` · ${props.primary.placeLabel}` : ""}`}</p><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={() => { void copyJson(); }}>Copy JSON</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></div>
+      </section>
+      <div className="ty-mp-cols" data-milan-layout="two-column">
+        <div className="ty-mp-col">
+          <CandidateForm onAdd={(c) => update([...candidates, c])} onImportBatch={(rows) => update([...candidates, ...rows])} />
+          <section className="ty-mp-card" aria-label="Ranked matches">
+            <div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{`Ranked Matches (${ranked.length})`}</h3><input className="ty-touch-target ty-mp-inp" aria-label="Filter candidates" placeholder="Filter by name or city" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+            {ranked.length === 0 ? <p className="ty-mp-muted">Add or import candidates to compare compatibility.</p> : ranked.map((m) => <LeaderboardItem key={m.candidate.id} match={m} active={inspectId === m.candidate.id} onInspect={() => setInspectId(m.candidate.id)} onDelete={() => update(candidates.filter((c) => c.id !== m.candidate.id))} />)}
+          </section>
+        </div>
+        <div className="ty-mp-col">
+          {inspected ? <CompatibilityDossier match={inspected} onClose={() => setInspectId(null)} /> : <section className="ty-mp-prompt" aria-label="Compatibility dossier placeholder"><h3 className="ty-mp-h3">Select a candidate to inspect</h3><p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p></section>}
+        </div>
+      </div>
     </div></>
   );
 }

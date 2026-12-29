@@ -46,9 +46,9 @@ const SIDEBAR_CSS = `
 @media (max-width:767px){.ty-sb{border-right:0;border-bottom:1px solid var(--color-border-standard);padding:var(--space-3)}.ty-sb-menu-btn{display:inline-flex;align-items:center}.ty-sb[data-mobile-open="false"] .ty-sb-nav,.ty-sb[data-mobile-open="false"] .ty-sb-foot{display:none}}
 `;
 
-function NavItems(p: { readonly activePage: SidebarPageId; readonly onPick: (id: SidebarPageId) => void }) {
+function NavItems(p: { readonly activePage: SidebarPageId; readonly language: Language; readonly onPick: (id: SidebarPageId) => void }) {
   return (
-    <nav className="ty-sb-nav no-print" aria-label="Primary navigation">
+    <nav className="ty-sb-nav no-print" aria-label={translate("sidebar.primaryNav", p.language)}>
       {SIDEBAR_PAGES.map((item) => (
         <button
           key={item.id}
@@ -57,7 +57,7 @@ function NavItems(p: { readonly activePage: SidebarPageId; readonly onPick: (id:
           aria-current={p.activePage === item.id ? "page" : undefined}
           onClick={() => p.onPick(item.id)}
         >
-          {item.label}
+          {translate(`sidebar.pages.${item.id}`, p.language)}
         </button>
       ))}
     </nav>
@@ -65,18 +65,19 @@ function NavItems(p: { readonly activePage: SidebarPageId; readonly onPick: (id:
 }
 
 function SidebarControls(p: { readonly props: SidebarNavProps; readonly onPickLang: (v: string) => void }) {
+  const lang = p.props.language;
   return (
     <div className="ty-sb-foot">
-      {p.props.clientName ? <p className="ty-sb-client">{`Active: ${p.props.clientName}`}</p> : null}
+      {p.props.clientName ? <p className="ty-sb-client">{`${translate("sidebar.activePrefix", lang)}: ${p.props.clientName}`}</p> : null}
       {p.props.onEditClient ? (
         <button type="button" className="ty-touch-target ty-sb-ctl ty-seg-opt" onClick={p.props.onEditClient}>
-          New / Edit Client
+          {translate("sidebar.editClient", lang)}
         </button>
       ) : null}
       <select
         className="ty-touch-target ty-sb-ctl"
-        aria-label={translate("app.languageLabel", p.props.language)}
-        value={p.props.language}
+        aria-label={translate("app.languageLabel", lang)}
+        value={lang}
         onChange={(e) => p.onPickLang(e.target.value)}
       >
         <option value="en">EN</option>
@@ -102,15 +103,15 @@ export function SidebarNav(props: SidebarNavProps) {
   };
   return (
     <><style>{SIDEBAR_CSS}</style>
-      <aside className="ty-sb no-print" data-mobile-open={mobileOpen ? "true" : "false"} aria-label="Tara Yantra navigation">
+      <aside className="ty-sb no-print" data-mobile-open={mobileOpen ? "true" : "false"} aria-label={translate("sidebar.navAria", props.language)}>
         <div className="ty-sb-brand">
           <img src="/logo.svg" alt={appName} width="40" height="40" className="ty-sb-logo" />
           <h1 className="ty-sb-title">{appName}</h1>
           <button type="button" className="ty-touch-target ty-sb-menu-btn" aria-expanded={mobileOpen} onClick={() => setMobileOpen((v) => !v)}>
-            {mobileOpen ? "Close" : "Menu"}
+            {translate(mobileOpen ? "sidebar.close" : "sidebar.menu", props.language)}
           </button>
         </div>
-        <NavItems activePage={props.activePage} onPick={onPickPage} />
+        <NavItems activePage={props.activePage} language={props.language} onPick={onPickPage} />
         <SidebarControls props={props} onPickLang={onPickLang} />
       </aside>
     </>

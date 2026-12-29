@@ -135,7 +135,7 @@ describe("Phase 8.4c CandidateForm: live geocoder, Lat/Long/TZ auto-fill, AM/PM 
     );
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("Import CSV Batch");
-    expect(html).toContain('aria-label="Batch CSV candidates"');
+    expect(html).toContain('aria-label="Bulk CSV Import"');
   });
 
   it("auto-fills Lat/Long/TZ on geocoded city selection and converts AM/PM TOB accurately", () => {

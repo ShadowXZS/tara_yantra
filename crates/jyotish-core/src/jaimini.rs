@@ -142,7 +142,7 @@ pub fn compute_arudha_padas(asc_sign_index: u8, grahas: &[GrahaPosition]) -> Res
             lord,
             lord_sign_index: lord_sign,
             sign_index,
-            is_odd_sign: house_sign % 2 == 0,
+            is_odd_sign: house_sign.is_multiple_of(2),
             exception_applied,
         });
     }

@@ -133,7 +133,7 @@ describe("Phase 8.5d AiSummariesPage: 5 organized blocks, cache & unconfigured n
       expect(html).toContain(`data-ai-module="${mod.id}"`);
     }
     expect(html).toContain("API key not configured");
-    expect(html).toContain("Open BYOK Settings");
+    expect(html).toContain("Open API Key Settings");
     expect(html).not.toContain("Print A4");
   });
 
@@ -221,8 +221,8 @@ describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across
         />,
       );
       expect(unconfHtml, preset.id).toContain('data-theme="light"');
-      expect(unconfHtml, preset.id).toContain('data-section="pdf-ai-summary"');
-      expect(unconfHtml, preset.id).toContain("API key not configured");
+      expect(unconfHtml, preset.id).not.toContain('data-section="pdf-ai-summary"');
+      expect(unconfHtml, preset.id).not.toContain("API key not configured");
       expect(unconfHtml, preset.id).toContain('data-section="pdf-section-guide"');
       expect(unconfHtml, preset.id).toContain("What Each Section Means");
       expect(getSectionMeaningGuide(preset.id).length).toBeGreaterThanOrEqual(3);
@@ -250,12 +250,12 @@ describe("Phase 8.5d Light A4 PDF: AI Summary + 'What Each Section Means' across
     }
   });
 
-  it("embeds AI Summary / unconfigured notice and plain-language guides into exported %PDF-1.4 bytes", () => {
-    expect(resolvePdfAiSummaryText(null, false)).toContain(PDF_API_KEY_NOT_CONFIGURED);
+  it("omits unconfigured AI summary and embeds configured AI summary + plain-language guides into %PDF-1.4 bytes", () => {
+    expect(resolvePdfAiSummaryText(null, false)).toBe("");
     expect(resolvePdfAiSummaryText("Steady Saturn transit.", true)).toBe("Steady Saturn transit.");
 
     const linesUnconf = chartToPdfLines(SAMPLE_CHART, "Summary", "en");
-    expect(linesUnconf.some((l) => l.includes("API key not configured"))).toBe(true);
+    expect(linesUnconf.some((l) => l.includes("API key not configured"))).toBe(false);
     expect(linesUnconf.some((l) => l.includes("What Each Section Means"))).toBe(true);
 
     const linesConf = chartToPdfLines(SAMPLE_CHART, "Summary", "en", "Jupiter supports the 11th house.");

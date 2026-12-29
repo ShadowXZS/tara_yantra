@@ -151,8 +151,10 @@ fn score_vargas(kind: LifeEventKind, d9: u8, d10: u8, md: GrahaId, ad: GrahaId) 
     let (h9, h10) = ([sign_lord(d9), sign_lord((d9 + 6) % 12)], [sign_lord(d10), sign_lord((d10 + 9) % 12)]);
     let (w9, w10) = match kind { LifeEventKind::Marriage => (20.0, 10.0), LifeEventKind::Career => (10.0, 20.0), _ => (15.0, 15.0) };
     let mut pts = 0.0_f64;
-    if h9.contains(&md) { pts += w9 * 0.6; } if h9.contains(&ad) { pts += w9 * 0.4; }
-    if h10.contains(&md) { pts += w10 * 0.6; } if h10.contains(&ad) { pts += w10 * 0.4; }
+    if h9.contains(&md) { pts += w9 * 0.6; }
+    if h9.contains(&ad) { pts += w9 * 0.4; }
+    if h10.contains(&md) { pts += w10 * 0.6; }
+    if h10.contains(&ad) { pts += w10 * 0.4; }
     pts
 }
 

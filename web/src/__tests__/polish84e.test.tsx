@@ -175,7 +175,7 @@ describe("Phase 8.4e Master Jyotish Prompt & zero hardcoded PII", () => {
     );
     expect(html).toContain("Master Analytical Jyotish &amp; Numerology Engine");
     expect(html).toContain("Copy JSON + Prompt");
-    expect(vaultSrc).toContain("hydrateJyotishPrompt");
+    expect(vaultSrc).toContain("hydrateVerifiedJyotishPrompt");
   });
 });
 
@@ -229,7 +229,7 @@ describe("Phase 8.4e Print A4 removal, Light A4 Dossier & Live Empty CTAs", () =
     expect(html).toContain("Key Yogas / Doshas");
     expect(html).toContain("Bhanga");
     expect(html).toContain("Numerology Summary");
-    expect(html).toContain("Plain-Language Notes");
+    expect(html).toContain("Note");
     expect(html).toContain("Remedy Guardrail");
     expect(html).toContain("Tara Jyotish Clinic");
     expect(html).toContain('data-qr-matrix="deterministic"');

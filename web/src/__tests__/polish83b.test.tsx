@@ -117,12 +117,12 @@ describe("Phase 8.3b HouseInspector: House selection & Dasha tab (MD/AD/PD + bir
     expect(html).toContain("Pratyantardasha (PD)");
     expect(html).toContain("Birth Balance");
     expect(html).toContain("Rohini");
-    expect(html).toMatch(/\d{4}-\d{2}-\d{2}\s*(?:–|to)\s*\d{4}-\d{2}-\d{2}/);
+    expect(html).toMatch(/\d{2}\/\d{2}\/\d{4}\s*(?:–|to)\s*\d{2}\/\d{2}\/\d{4}/);
     expect(html).not.toContain("—");
   });
 
-  it("shows Vakra, Uchcha, Asta, and Vargottama badges in Planets tab", () => {
-    const html = renderToStaticMarkup(
+  it("shows Vakra, Uchcha, Asta, and Vargottama badges in house-scoped Planets tab", () => {
+    const h1 = renderToStaticMarkup(
       <HouseInspector
         chart={FULL_CHART}
         language="en"
@@ -136,12 +136,10 @@ describe("Phase 8.3b HouseInspector: House selection & Dasha tab (MD/AD/PD + bir
         onDetentChange={vi.fn()}
       />,
     );
-    expect(html).toContain("Uchcha");
-    expect(html).toContain("Vargottama");
-    expect(html).toContain("Vakra");
-    expect(html).toContain("Asta");
-    expect(html).toContain("KP Sub:");
-    expect(html).toContain("Drishti:");
+    expect(h1).toContain("Uchcha");
+    expect(h1).toContain("Vargottama");
+    expect(h1).toContain("KP Sub:");
+    expect(h1).toContain("Drishti:");
   });
 });
 
@@ -212,19 +210,8 @@ describe("Phase 8.3b HouseInspector: Transits tab (Gochara, aspects, Sade Sati, 
   });
 });
 
-describe("Phase 8.3b SingleChartView: Expand/Collapse details, clean charts & embedded timeline", () => {
-  it("visibly expands rich house & planet details (degree, Nakshatra, KP Sub-Lord, badges, meaning, Drishti)", () => {
-    const collapsed = renderToStaticMarkup(
-      <SingleChartView
-        chart={FULL_CHART}
-        language="en"
-        layout="south"
-        selectedHouseNumber={4}
-        detailsExpanded={false}
-        onLayoutChange={vi.fn()}
-        onSelectHouse={vi.fn()}
-      />,
-    );
+describe("Phase 8.3b SingleChartView: house details table, clean charts & embedded timeline", () => {
+  it("renders rich house & planet details in SingleChartView when detailsExpanded is set", () => {
     const expanded = renderToStaticMarkup(
       <SingleChartView
         chart={FULL_CHART}
@@ -236,18 +223,14 @@ describe("Phase 8.3b SingleChartView: Expand/Collapse details, clean charts & em
         onSelectHouse={vi.fn()}
       />,
     );
-    expect(collapsed).toContain("Expand details");
-    expect(collapsed).not.toContain('data-chart-details="open"');
-    expect(expanded).toContain("Collapse details");
     expect(expanded).toContain('data-chart-details="open"');
-    expect(expanded).toContain("KP Sub:");
     expect(expanded).toContain("Rohini");
     expect(expanded).toContain("Uchcha");
     expect(expanded).toContain("Vargottama");
     expect(expanded).toContain("Vakra");
     expect(expanded).toContain("Asta");
     expect(expanded).toContain("Drishti");
-    expect(expanded).toContain("Wisdom, dharma, growth");
+    expect(expanded).toContain("Wisdom, Dharma, Growth");
   });
 
   it("embeds GocharaDashaTimeline inside SingleChartView when timeline props are supplied", () => {

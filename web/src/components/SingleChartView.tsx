@@ -1,11 +1,11 @@
+import { getGrahaName, getNakshatraName, getRashiName, translate } from "../i18n/i18n";
 import { GocharaDashaTimeline, type GocharaDashaTimelineProps } from "./GocharaDashaTimeline";
 import { NorthIndianChart } from "./NorthIndianChart";
 import { SouthIndianChart, type FamilyChartMarker } from "./SouthIndianChart";
 import {
-  GRAHA_MEANING, HOUSE_INFO, LORDS, NAKSHATRAS, describePlanetInHouse, getDrishtiHouses,
-  getPlanetBadges, houseSignIndex, normDeg, rashiPair, resolveKpSubLord,
+  GRAHA_MEANING, HOUSE_INFO, LORDS, describePlanetInHouse, getDrishtiHouses,
+  getPlanetBadges, houseSignIndex, normDeg, resolveKpSubLord,
 } from "./inspector/HouseTabContent";
-import { RASHI_NAMES } from "../state/timeTravel";
 import type { ChartOutput, DecadeTimelineSpan, GrahaId, Language } from "../types/contracts";
 
 export type ChartLayoutStyle = "south" | "north";
@@ -59,32 +59,33 @@ function deriveTimelineShiftHouses(props: SingleChartViewProps): readonly number
   return [...houses];
 }
 
-function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly selectedHouse: number | null; readonly clientName?: string | undefined }) {
+function ChartSummaryStrip(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly clientName?: string | undefined }) {
   const ascIdx = Math.floor(normDeg(p.chart.ascendantDeg) / 30);
   const lagnaDeg = normDeg(p.chart.ascendantDeg % 30).toFixed(1);
   const moon = p.chart.grahas.find((g) => g.graha === "Moon");
   const house = p.selectedHouse ?? 1;
   const hLord = LORDS[houseSignIndex(p.chart, house)] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === hLord);
-  const nakText = moon ? `${NAKSHATRAS[moon.nakshatraIndex] ?? "Ashwini"} P${moon.pada}` : "Pending";
+  const nakText = moon ? `${getNakshatraName(moon.nakshatraIndex, p.lang)} P${moon.pada}` : translate("chartView.pending", p.lang);
   return (
-    <div className="ty-scv-summary ty-numeric" aria-label="Chart summary">
-      <div className="ty-scv-stat"><span className="ty-scv-k">Chart</span><span className="ty-scv-v">{p.clientName?.trim() || "Natal Chart"}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">Lagna</span><span className="ty-scv-v">{`${RASHI_NAMES[ascIdx] ?? "Aries"} ${lagnaDeg}°`}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">Moon Sign</span><span className="ty-scv-v">{moon ? RASHI_NAMES[moon.signIndex] ?? "Aries" : "Pending"}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">Nakshatra</span><span className="ty-scv-v">{nakText}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">{`House ${house} Lord`}</span><span className="ty-scv-v">{`${hLord}${lPos ? ` in H${lPos.houseNumber}` : ""}`}</span></div>
+    <div className="ty-scv-summary ty-numeric" aria-label={translate("chartView.summaryAria", p.lang)}>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.chart", p.lang)}</span><span className="ty-scv-v">{p.clientName?.trim() || translate("chartView.natalChart", p.lang)}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.lagna", p.lang)}</span><span className="ty-scv-v">{`${getRashiName(ascIdx, p.lang)} ${lagnaDeg}°`}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.moonSign", p.lang)}</span><span className="ty-scv-v">{moon ? getRashiName(moon.signIndex, p.lang) : translate("chartView.pending", p.lang)}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.nakshatra", p.lang)}</span><span className="ty-scv-v">{nakText}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.houseLord", p.lang, { house })}</span><span className="ty-scv-v">{`${getGrahaName(hLord, p.lang)}${lPos ? ` ${translate("chartView.inHouse", p.lang, { house: lPos.houseNumber })}` : ""}`}</span></div>
     </div>
   );
 }
 
-function DecadeSummaryStrip(p: { readonly span: DecadeTimelineSpan }) {
-  const { span } = p;
+function DecadeSummaryStrip(p: { readonly span: DecadeTimelineSpan; readonly lang: Language }) {
+  const { span, lang } = p;
+  const localizedSteps = (["day", "week", "month", "year"] as const).map((u) => translate(`timeTravel.unit.${u}`, lang)).join(" / ");
   return (
-    <div className="ty-scv-summary ty-numeric" aria-label="10-year timeline span">
-      <div className="ty-scv-stat"><span className="ty-scv-k">10-Year Span</span><span className="ty-scv-v">{`${span.anchorDisplayDate} to ${span.endDisplayDate}`}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">Events</span><span className="ty-scv-v">{`${span.events.length}${span.cappedAtMax ? " (Capped 31/12/2040)" : ""}`}</span></div>
-      <div className="ty-scv-stat"><span className="ty-scv-k">Steps</span><span className="ty-scv-v">{span.stepLabels.join(" / ")}</span></div>
+    <div className="ty-scv-summary ty-numeric" aria-label={translate("chartView.decadeSpan", lang)}>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.decadeSpan", lang)}</span><span className="ty-scv-v">{`${span.anchorDisplayDate} – ${span.endDisplayDate}`}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.events", lang)}</span><span className="ty-scv-v">{`${span.events.length}${span.cappedAtMax ? ` ${translate("chartView.cappedAtMax", lang)}` : ""}`}</span></div>
+      <div className="ty-scv-stat"><span className="ty-scv-k">{translate("chartView.steps", lang)}</span><span className="ty-scv-v">{localizedSteps}</span></div>
     </div>
   );
 }
@@ -93,12 +94,13 @@ function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutpu
   const sIdx = houseSignIndex(p.chart, p.house); const lord = LORDS[sIdx] ?? "Sun";
   const lPos = p.chart.grahas.find((g) => g.graha === lord); const info = HOUSE_INFO[p.house] ?? HOUSE_INFO[1]!;
   const occ = p.chart.grahas.filter((g) => g.houseNumber === p.house);
+  const gName = (id: GrahaId): string => getGrahaName(id, p.lang);
   return (
     <tr data-selected={p.selected ? "true" : "false"} onClick={() => p.onSelectHouse(p.house)} style={{ cursor: "pointer" }}>
-      <td><strong>{`House ${p.house}`}</strong><span className="ty-scv-sub">{rashiPair(sIdx)}</span><span className="ty-scv-sub">{info.theme}</span><span className="ty-scv-sub">{`Lord: ${lord}${lPos ? ` (H${lPos.houseNumber})` : ""} · Karaka: ${info.karaka}`}</span></td>
-      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${g.graha} ${g.degreeInSign.toFixed(1)}°`}</div>) : <span className="ty-scv-sub">Empty</span>}</td>
-      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${NAKSHATRAS[g.nakshatraIndex] ?? `Nak ${g.nakshatraIndex + 1}`} P${g.pada} · KP Sub: ${resolveKpSubLord(g.longitudeDeg)}`}<span className="ty-scv-sub">{getPlanetBadges(g, p.chart, p.lang).join(" · ") || "Direct"}</span></div>) : <span className="ty-scv-sub">{info.theme}</span>}</td>
-      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}><span>{`Classical: ${GRAHA_MEANING[g.graha]} · Drishti: H${getDrishtiHouses(g).join(", H")}`}</span><span className="ty-scv-sub">{`Note: ${describePlanetInHouse(g.graha, p.house, lord, lPos?.houseNumber)}`}</span></div>) : <div><span>{`Classical: ${info.theme}`}</span><span className="ty-scv-sub">{`Note: ${info.plain} Managed through ${lord}${lPos ? ` in H${lPos.houseNumber}` : ""}.`}</span></div>}</td>
+      <td><strong>{translate("chart.houseLabel", p.lang, { house: p.house })}</strong><span className="ty-scv-sub">{getRashiName(sIdx, p.lang)}</span>{p.lang === "en" ? <span className="ty-scv-sub">{info.theme}</span> : null}<span className="ty-scv-sub">{`${translate("chartView.lordLabel", p.lang)}: ${gName(lord)}${lPos ? ` (${lPos.houseNumber})` : ""} · ${translate("chartView.karakaLabel", p.lang)}: ${gName(info.karaka)}`}</span></td>
+      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${gName(g.graha)} ${g.degreeInSign.toFixed(1)}°`}</div>) : <span className="ty-scv-sub">{translate("chartView.empty", p.lang)}</span>}</td>
+      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}>{`${getNakshatraName(g.nakshatraIndex, p.lang)} P${g.pada} · ${gName(resolveKpSubLord(g.longitudeDeg))}`}<span className="ty-scv-sub">{getPlanetBadges(g, p.chart, p.lang).join(" · ") || translate("chartView.direct", p.lang)}</span></div>) : <span className="ty-scv-sub">{p.lang === "en" ? info.theme : "—"}</span>}</td>
+      <td>{occ.length > 0 ? occ.map((g) => <div key={g.graha}><span>{`${translate("chartView.classicalLabel", p.lang)}: ${p.lang === "en" ? `${GRAHA_MEANING[g.graha]} · Drishti: H${getDrishtiHouses(g).join(", H")}` : `${gName(g.graha)} · ${getDrishtiHouses(g).join(", ")}`}`}</span><span className="ty-scv-sub">{`${translate("inspector.note", p.lang)}: ${p.lang === "en" ? describePlanetInHouse(g.graha, p.house, lord, lPos?.houseNumber) : `${gName(g.graha)} → ${translate("chart.houseLabel", p.lang, { house: p.house })}`}`}</span></div>) : <div><span>{`${translate("chartView.classicalLabel", p.lang)}: ${p.lang === "en" ? info.theme : gName(lord)}`}</span><span className="ty-scv-sub">{`${translate("inspector.note", p.lang)}: ${p.lang === "en" ? `${info.plain} Managed through ${lord}${lPos ? ` in H${lPos.houseNumber}` : ""}.` : `${gName(lord)}${lPos ? ` · ${translate("chart.houseLabel", p.lang, { house: lPos.houseNumber })}` : ""}`}`}</span></div>}</td>
     </tr>
   );
 }
@@ -106,8 +108,8 @@ function HouseDetailsRow(p: { readonly house: number; readonly chart: ChartOutpu
 function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly onSelectHouse: (n: number) => void }) {
   return (
     <div data-chart-details="open" className="ty-scv-wrap">
-      <table className="ty-scv-table ty-numeric" aria-label="House and planet details">
-        <thead><tr><th>House / Sign / Lord</th><th>Planets</th><th>Nakshatra / KP Sub / Badges</th><th>Classical &amp; Note</th></tr></thead>
+      <table className="ty-scv-table ty-numeric" aria-label={translate("chartView.houseCol", p.lang)}>
+        <thead><tr><th>{translate("chartView.houseCol", p.lang)}</th><th>{translate("chartView.planetsCol", p.lang)}</th><th>{translate("chartView.nakSubCol", p.lang)}</th><th>{translate("chartView.classicalCol", p.lang)}</th></tr></thead>
         <tbody>{Array.from({ length: 12 }, (_, idx) => <HouseDetailsRow key={idx + 1} house={idx + 1} chart={p.chart} lang={p.lang} selected={p.selectedHouse === idx + 1} onSelectHouse={p.onSelectHouse} />)}</tbody>
       </table>
     </div>
@@ -130,18 +132,18 @@ export function SingleChartView(props: SingleChartViewProps) {
     <><style>{VIEW_CSS}</style>
       <div className="ty-scv" data-active-layout={props.layout}>
         <div className="ty-scv-bar no-print">
-          <div role="group" aria-label="Chart layout style" className="ty-scv-seg">
-            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>North Indian</button>
-            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>South Indian</button>
+          <div role="group" aria-label={translate("chartView.layoutAria", props.language)} className="ty-scv-seg">
+            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>{translate("chart.northIndian", props.language)}</button>
+            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>{translate("chart.southIndian", props.language)}</button>
           </div>
         </div>
         <div key={props.layout} className="ty-scv-canvas">
           {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
         </div>
-        <ChartSummaryStrip chart={props.chart} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
-        {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} /> : null}
+        <ChartSummaryStrip chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
+        {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} lang={props.language} /> : null}
         {props.detailsExpanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
-        {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} /></div> : null}
+        {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} language={props.timeline.language ?? props.language} /></div> : null}
       </div>
     </>
   );

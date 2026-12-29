@@ -39,62 +39,51 @@ const HINT_CSS = `
 .ty-hint-lead{color:var(--color-text-primary);font-weight:600}
 `;
 
+interface HintViewProps {
+  readonly term: ShastricTermKey; readonly label: string; readonly plain: string;
+  readonly meaning: string; readonly heading: string; readonly showPlain: boolean;
+}
+
+function InlineHint(p: HintViewProps) {
+  return (
+    <div className="ty-hint" data-term-hint={p.term} data-hint-mode="inline">
+      <span className="ty-hint-label">{p.label}</span>
+      {p.showPlain ? <span className="ty-hint-plain">({p.plain})</span> : null}
+      <p className="ty-hint-inline"><span className="ty-hint-lead">{p.heading}:</span> {p.meaning}</p>
+    </div>
+  );
+}
+
+function TooltipHint(p: HintViewProps & { readonly open: boolean; readonly tooltipId: string; readonly onToggle: () => void; readonly onKeyDown: (e: KeyboardEvent<HTMLSpanElement>) => void }) {
+  return (
+    <span className="ty-hint" data-term-hint={p.term} data-hint-mode="tooltip" title={`${p.label} (${p.plain}). ${p.heading}: ${p.meaning}`} onKeyDown={p.onKeyDown}>
+      <span className="ty-hint-label">{p.label}</span>
+      {p.showPlain ? <span className="ty-hint-plain">({p.plain})</span> : null}
+      <button type="button" className="ty-hint-btn no-print" aria-label={`${p.heading}: ${p.label}`} aria-expanded={p.open} aria-controls={p.tooltipId} onClick={p.onToggle}>?</button>
+      {p.open ? <span id={p.tooltipId} role="tooltip" className="ty-hint-tip"><strong className="ty-hint-lead">{p.heading}:</strong> {p.meaning}</span> : null}
+    </span>
+  );
+}
+
 export function ShastricTermHint(props: ShastricTermHintProps) {
   const tooltipId = useId();
   const [open, setOpen] = useState<boolean>(props.defaultOpen ?? false);
-  const label = translate(`glossary.${props.term}.label`, props.language);
-  const plain = translate(`glossary.${props.term}.plain`, props.language);
-  const meaning = translate(`glossary.${props.term}.meaning`, props.language);
-  const heading = translate("glossary.whatThisMeans", props.language);
-  const showPlain = props.showPlain ?? true;
-
+  const view: HintViewProps = {
+    term: props.term,
+    label: translate(`glossary.${props.term}.label`, props.language),
+    plain: translate(`glossary.${props.term}.plain`, props.language),
+    meaning: translate(`glossary.${props.term}.meaning`, props.language),
+    heading: translate("glossary.whatThisMeans", props.language),
+    showPlain: props.showPlain ?? true,
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>): void => {
     if (event.key === "Escape" && open) setOpen(false);
   };
-
-  if (props.mode === "inline") {
-    return (
-      <>
-        <style>{HINT_CSS}</style>
-        <div className="ty-hint" data-term-hint={props.term} data-hint-mode="inline">
-          <span className="ty-hint-label">{label}</span>
-          {showPlain ? <span className="ty-hint-plain">({plain})</span> : null}
-          <p className="ty-hint-inline">
-            <span className="ty-hint-lead">{heading}:</span> {meaning}
-          </p>
-        </div>
-      </>
-    );
-  }
-
   return (
-    <>
-      <style>{HINT_CSS}</style>
-      <span
-        className="ty-hint"
-        data-term-hint={props.term}
-        data-hint-mode="tooltip"
-        title={`${label} (${plain}). ${heading}: ${meaning}`}
-        onKeyDown={onKeyDown}
-      >
-        <span className="ty-hint-label">{label}</span>
-        {showPlain ? <span className="ty-hint-plain">({plain})</span> : null}
-        <button
-          type="button"
-          className="ty-hint-btn no-print"
-          aria-label={`${heading}: ${label}`}
-          aria-expanded={open}
-          aria-controls={tooltipId}
-          onClick={() => setOpen((prev) => !prev)}
-        >
-          ?
-        </button>
-        {open ? (
-          <span id={tooltipId} role="tooltip" className="ty-hint-tip">
-            <strong className="ty-hint-lead">{heading}:</strong> {meaning}
-          </span>
-        ) : null}
-      </span>
+    <><style>{HINT_CSS}</style>
+      {props.mode === "inline"
+        ? <InlineHint {...view} />
+        : <TooltipHint {...view} open={open} tooltipId={tooltipId} onToggle={() => setOpen((prev) => !prev)} onKeyDown={onKeyDown} />}
     </>
   );
 }

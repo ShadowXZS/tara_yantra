@@ -27,7 +27,7 @@ import {
   type KutumbaMemberRecord,
 } from "../state/consultationStore";
 import type { ChartOutput } from "../types/contracts";
-import { NumerologyAndKutumbaBench } from "../workbenches/NumerologyAndKutumbaBench";
+import { NumerologyPage } from "../pages/NumerologyPage";
 import { PrashnaAndRectifyBench, captureLivePrashnaSnapshot } from "../workbenches/PrashnaAndRectifyBench";
 import { VaultAndByokPanel } from "../workbenches/VaultAndByokPanel";
 
@@ -171,38 +171,22 @@ describe("Phase 8.2 Online/Offline Geocoding Fallback", () => {
   });
 });
 
-describe("Phase 8.2 Single Chart Expand/Collapse, House 4 Inspector & Embedded Timeline", () => {
-  it("toggles visible house/planet details on Expand/Collapse and strips inline metadata", () => {
-    const collapsed = renderToStaticMarkup(
+describe("Phase 8.2 Single Chart, House 4 Inspector & Embedded Timeline", () => {
+  it("renders clean SingleChartView without removed Expand details toggle", () => {
+    const view = renderToStaticMarkup(
       <SingleChartView
         chart={TEST_CHART}
         language="en"
         layout="south"
         selectedHouseNumber={4}
-        detailsExpanded={false}
         onLayoutChange={vi.fn()}
         onSelectHouse={vi.fn()}
-        onToggleDetails={vi.fn()}
       />,
     );
-    const expanded = renderToStaticMarkup(
-      <SingleChartView
-        chart={TEST_CHART}
-        language="en"
-        layout="south"
-        selectedHouseNumber={4}
-        detailsExpanded
-        onLayoutChange={vi.fn()}
-        onSelectHouse={vi.fn()}
-        onToggleDetails={vi.fn()}
-      />,
-    );
-    expect(collapsed).toContain("Expand details");
-    expect(collapsed).not.toContain('data-chart-details="open"');
-    expect(expanded).toContain("Collapse details");
-    expect(expanded).toContain('data-chart-details="open"');
-    expect(expanded).not.toContain("Drik Ganita · Sripati");
-    expect(expanded).not.toContain("±5° Orb · ⇆ Chalit · D");
+    expect(view).not.toContain("Expand details");
+    expect(view).not.toContain("Drik Ganita · Sripati");
+    expect(view).toContain("South Indian");
+    expect(view).toContain("North Indian");
   });
 
   it("updates HouseInspector for clicked House 4 and embeds GocharaDashaTimeline", () => {
@@ -366,25 +350,15 @@ describe("Phase 8.2 Live-Clock Prashna, Numerology, Vault Labels & Direct PDF Do
     expect(prashnaHtml).toContain("1-Click Prashna");
 
     const numHtml = renderToStaticMarkup(
-      <NumerologyAndKutumbaBench
+      <NumerologyPage
         fullName="Test Native"
         gender="Female"
         birthDateIso="1990-08-15"
-        birthTimeLocal="07:20:00"
-        numerology={null}
-        members={[]}
-        edges={[]}
-        matrix={[]}
-        heatmap={[]}
-        saturnStatuses={[]}
         cursorDateIso="2026-12-29"
-        onCursorChange={vi.fn()}
-        onJumpBoundary={vi.fn()}
-        onSelectMatrixEdge={vi.fn()}
-        onAddMemberRole={vi.fn()}
+        familyMembers={[]}
+        language="en"
       />,
     );
-    expect(numHtml).toContain("07:20:00");
     expect(numHtml).toContain("Mulank");
     expect(numHtml).toContain("Bhagyank");
   });

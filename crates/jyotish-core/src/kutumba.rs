@@ -119,7 +119,7 @@ pub fn compute_combined_lo_shu(members: &[ChartOutput]) -> Result<CombinedLoShu,
     let mut counts = [0_u16; 9];
     for m in members {
         let rep = compute_lo_shu_grid(parse_cal_date(&m.input.birth_date_iso)?)?;
-        for i in 0..9 { counts[i] = counts[i].saturating_add(u16::from(rep.digit_counts[i])); }
+        for (slot, &val) in counts.iter_mut().zip(rep.digit_counts.iter()) { *slot = slot.saturating_add(u16::from(val)); }
     }
     let total_digits = counts.iter().map(|&c| u32::from(c)).sum();
     let missing_digits = (1_u8..=9).filter(|&d| counts[usize::from(d - 1)] == 0).collect();

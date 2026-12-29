@@ -311,7 +311,7 @@ describe("consultationStore deterministic state machine", () => {
     const validEdge: FamilyImpactEdge = { edgeId: "e-1", fromId: "c-1", toId: "c-2", relation: "Wife" };
     store.dispatch({ type: "SET_FAMILY_EDGES", edges: [selfEdge, validEdge] });
     expect(store.getState().familyEdges).toEqual([validEdge]);
-    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife"]);
+    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife", "Sister"]);
   });
 
   it("hydrates localStorage preferences without leaking raw API keys", () => {

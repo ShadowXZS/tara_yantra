@@ -86,7 +86,7 @@ describe("Phase 8.6b Model-Agnostic LLM Client Auto-Resolution", () => {
       openRouterFetch,
     );
     expect(orDisc.source).toBe("discovered");
-    expect(orDisc.selectedModel).toBe("openai/gpt-4o-mini");
+    expect(orDisc.selectedModel).toBe("meta-llama/llama-3.3-70b-instruct");
 
     const ollamaFetch = vi.fn<typeof fetch>(async (url) => {
       expect(String(url)).toBe("http://localhost:11434/api/tags");
@@ -117,7 +117,7 @@ describe("Phase 8.6b Model-Agnostic LLM Client Auto-Resolution", () => {
       { provider: "gemini", apiKey: "gem-1234", modelMode: "auto" },
       fetchMock,
     );
-    expect(fallback).toBe("gemini-2.0-flash");
+    expect(fallback).toBe("");
 
     const autoChatFetch = vi.fn<typeof fetch>(async (url, init) => {
       if (String(url).endsWith("/api/tags")) {
@@ -190,7 +190,7 @@ describe("Phase 8.6b AiInsightCard blue Update AI Summary button & localization"
     const enHtml = renderToStaticMarkup(
       <AiInsightCard configured={false} language="en" state={{ status: "IDLE" }} onOpenSettings={vi.fn()} onOpenByokSettings={cb} />,
     );
-    expect(enHtml).toContain("Open BYOK Settings");
+    expect(enHtml).toContain("Open API Key Settings");
     expect(enHtml).not.toContain("Update AI Summary");
 
     const knHtml = renderToStaticMarkup(
@@ -206,7 +206,7 @@ describe("Phase 8.6b AiInsightCard blue Update AI Summary button & localization"
 });
 
 describe("Phase 8.6b VaultAndByokPanel & App openByokSettings wiring", () => {
-  it("renders #byok-settings-panel anchor, Model-Agnostic (Auto) toggle, manual override, and Ollama auto-detect", () => {
+  it("renders #byok-settings-panel anchor with minimal Provider + Endpoint + API Key + Validate & Save + Clear Key", () => {
     const html = renderToStaticMarkup(
       <VaultAndByokPanel
         clients={[]}
@@ -230,8 +230,8 @@ describe("Phase 8.6b VaultAndByokPanel & App openByokSettings wiring", () => {
       />,
     );
     expect(html).toContain('id="byok-settings-panel"');
-    expect(html).toContain("Model-Agnostic (Auto)");
-    expect(html).toContain("Auto-Detect");
+    expect(html).toContain("Validate &amp; Save");
+    expect(html).toContain("Clear Key");
     expect(html).toContain("http://localhost:11434");
     expect(html).toContain("••••9876");
     expect(html).not.toContain("sk-live-secret-9876");

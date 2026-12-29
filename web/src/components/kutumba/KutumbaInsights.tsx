@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AiInsightCard } from "../ai/AiInsightCard";
-import { translate } from "../../i18n/i18n";
+import { getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
 import type { Language } from "../../types/contracts";
 import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type SessionStorageLike } from "../../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
@@ -39,7 +39,9 @@ const dSum = (raw: string): number => raw.replace(/\D/g, "").split("").reduce((a
 const moonIdx = (m: KutumbaMemberRecord): number => { const i = RASHI_NAMES.findIndex((r) => r.toLowerCase() === m.fallbackRashi.trim().toLowerCase()); return m.tobUnknown && i >= 0 ? i : (dSum(m.birthDateIso) + (i >= 0 ? i : 0)) % 12; };
 const phaseOf = (moon: number, sat: number): SaturnPhase => { const d = (sat - moon + 12) % 12; return d === 11 ? "SadeSatiRising" : d === 0 ? "SadeSatiPeak" : d === 1 ? "SadeSatiSetting" : d === 7 ? "AshtamaShani" : "None"; };
 const entryExit = (yr: number, ph: SaturnPhase): string => ph === "None" ? "No active Saturn transit window" : `${yr - 1} entry → ${yr + 2} exit (~2.5-yr transit)`;
-const PlainNote = (p: { readonly text: string }) => <p className="ty-ki-plain"><strong>What This Means for Your Family: </strong>{p.text}</p>;
+const PHASE_KEY: Record<SaturnPhase, string> = { SadeSatiRising: "ui.phaseRising", SadeSatiPeak: "ui.phasePeak", SadeSatiSetting: "ui.phaseSetting", AshtamaShani: "ui.phaseAshtama", None: "ui.phaseClear" };
+const WIN_KEY: Record<WindowKind, string> = { Golden: "ui.windowGolden", Balanced: "ui.windowBalanced", Mixed: "ui.windowMixed", Pressure: "ui.windowPressure" };
+const PlainNote = (p: { readonly lang: Language; readonly text: string }) => <p className="ty-ki-plain"><strong>{`${translate("ui.familyMeaningLead", p.lang)} `}</strong>{p.text}</p>;
 
 function buildWindows(members: readonly KutumbaMemberRecord[], cursorDateIso: string): ReadonlyArray<{ readonly year: number; readonly window: WindowKind }> {
   const startYr = Number(cursorDateIso.slice(0, 4)) || 2026;
@@ -72,48 +74,48 @@ function useKutumbaAi(props: KutumbaInsightsProps) {
   };
   return { cacheKey, cached, label, model, configured, state: props.aiState ?? aiState, onGenerate: () => { void run(false); }, onRefresh: () => { void run(true); } };
 }
-function BidirectionalPanel(p: { readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
+function BidirectionalPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const impacts = deriveBidirectionalImpacts(p.members, p.cursorDateIso);
   const active = impacts.find((i) => i.pairKey === selected) ?? impacts[0] ?? null;
   return (
-    <div className="ty-ki-sub" aria-label="Bidirectional impact panel">
-      <strong>Bidirectional Impact (A ↔ B)</strong>
-      {impacts.length === 0 ? <p className="ty-ki-muted">Add two or more family members to map reciprocal houses, orbs, and Dasha ripple effects.</p> : <>
-        <div className="ty-ki-row">{impacts.map((imp) => <button key={imp.pairKey} type="button" className="ty-touch-target ty-ki-btn" aria-pressed={active?.pairKey === imp.pairKey} onClick={() => setSelected(imp.pairKey)}>{`${imp.fromName} (${imp.fromRole}) ↔ ${imp.toName} (${imp.toRole})`}</button>)}</div>
-        {active ? <div className="ty-ki-card" role="status"><strong className="ty-numeric">{`${active.fromName} ↔ ${active.toName} · Orb ${active.orbDeg.toFixed(1)}°`}</strong><p className="ty-ki-prose">{`${active.houseLink}. ${active.dashaRipple}`}</p></div> : null}
+    <div className="ty-ki-sub" aria-label={translate("ui.bidirectionalTitle", p.lang)}>
+      <strong>{translate("ui.bidirectionalTitle", p.lang)}</strong>
+      {impacts.length === 0 ? <p className="ty-ki-muted">{translate("ui.bidirectionalEmpty", p.lang)}</p> : <>
+        <div className="ty-ki-row">{impacts.map((imp) => <button key={imp.pairKey} type="button" className="ty-touch-target ty-ki-btn" aria-pressed={active?.pairKey === imp.pairKey} onClick={() => setSelected(imp.pairKey)}>{`${imp.fromName} (${getRelationLabel(imp.fromRole, p.lang)}) ↔ ${imp.toName} (${getRelationLabel(imp.toRole, p.lang)})`}</button>)}</div>
+        {active ? <div className="ty-ki-card" role="status"><strong className="ty-numeric">{`${active.fromName} ↔ ${active.toName} · ${active.orbDeg.toFixed(1)}°`}</strong>{p.lang === "en" ? <p className="ty-ki-prose">{`${active.houseLink}. ${active.dashaRipple}`}</p> : null}</div> : null}
       </>}
-      <PlainNote text={active ? `Big life shifts for ${active.fromName} often ripple into ${active.toName}'s schedule or household choices — plan shared conversations early.` : "Once two members are added, this shows how one person's timing gently affects the other at home."} />
+      {p.lang === "en" ? <PlainNote lang={p.lang} text={active ? `Big life shifts for ${active.fromName} often ripple into ${active.toName}'s schedule or household choices — plan shared conversations early.` : "Once two members are added, this shows how one person's timing gently affects the other at home."} /> : null}
     </div>
   );
 }
-function SaturnPanel(p: { readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
+function SaturnPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
   const sat = getTransitStateAt("Saturn", p.cursorDateIso); const curYr = Number(p.cursorDateIso.slice(0, 4)) || 2026;
   const rows = p.members.map((m) => ({ m, phase: phaseOf(moonIdx(m), sat.signIndex) }));
   const overlap = rows.filter((r) => r.phase !== "None").length;
   return (
-    <div className="ty-ki-sub" aria-label="Cross-chart Sade Sati and Ashtama Shani">
-      <div className="ty-ki-row" style={{ justifyContent: "space-between" }}><strong>Sade Sati (Rising / Peak / Setting) &amp; Ashtama Shani</strong><span className="ty-ki-pill ty-numeric">{`Saturn in ${sat.signName} · ${formatDDMMYYYY(p.cursorDateIso)}`}</span></div>
-      {rows.map(({ m, phase }) => <p key={m.memberId} className="ty-ki-prose"><span className={phase === "None" ? "ty-ki-pill" : "ty-ki-pill ty-ki-warn"}>{`${m.name} (${m.role}): ${PHASE_META[phase].label}`}</span>{` ${PHASE_META[phase].note} ${entryExit(curYr, phase)}.`}</p>)}
-      <PlainNote text={overlap >= 2 ? "Multiple members share slower, patience-testing years — avoid stacking big loans or stressful moves." : overlap === 1 ? "One member is in a rebuilding phase; predictable rest and steady support help the home stay calm." : "No heavy Saturn pressure cycles overlap right now, supporting steady household routines."} />
+    <div className="ty-ki-sub" aria-label={translate("ui.sadeSatiPanelTitle", p.lang)}>
+      <div className="ty-ki-row" style={{ justifyContent: "space-between" }}><strong>{translate("ui.sadeSatiPanelTitle", p.lang)}</strong><span className="ty-ki-pill ty-numeric">{`${getRashiName(sat.signIndex, p.lang)} · ${formatDDMMYYYY(p.cursorDateIso)}`}</span></div>
+      {rows.map(({ m, phase }) => <p key={m.memberId} className="ty-ki-prose"><span className={phase === "None" ? "ty-ki-pill" : "ty-ki-pill ty-ki-warn"}>{`${m.name} (${getRelationLabel(m.role, p.lang)}): ${translate(PHASE_KEY[phase], p.lang)}`}</span>{p.lang === "en" ? ` ${PHASE_META[phase].note} ${entryExit(curYr, phase)}.` : ""}</p>)}
+      {p.lang === "en" ? <PlainNote lang={p.lang} text={overlap >= 2 ? "Multiple members share slower, patience-testing years — avoid stacking big loans or stressful moves." : overlap === 1 ? "One member is in a rebuilding phase; predictable rest and steady support help the home stay calm." : "No heavy Saturn pressure cycles overlap right now, supporting steady household routines."} /> : null}
     </div>
   );
 }
-function ParentalAndWindowsPanel(p: { readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
+function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string }) {
   const checks = deriveHouseCrossChecks(p.members); const years = buildWindows(p.members, p.cursorDateIso);
   const gCnt = years.filter((y) => y.window === "Golden").length; const pCnt = years.filter((y) => y.window === "Pressure" || y.window === "Mixed").length; const bCnt = years.filter((y) => y.window === "Balanced").length;
   return (
     <>
-      <div className="ty-ki-sub" aria-label="9th and 4th house alignment">
-        <strong>9th House (Pitru) &amp; 4th House (Matru) Alignment</strong>
-        {checks.length > 0 ? checks.map((c) => <p key={c.relation} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${c.house}th · ${c.karaka} · ${c.lineage} (${c.name})`}</span>{` ${c.explanation}`}</p>) : <p className="ty-ki-muted">Add Father for 9th house (Sun / Pitru) and Mother for 4th house (Moon / Matru) checks.</p>}
-        <PlainNote text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security." />
+      <div className="ty-ki-sub" aria-label={translate("ui.parentalTitle", p.lang)}>
+        <strong>{translate("ui.parentalTitle", p.lang)}</strong>
+        {checks.length > 0 ? checks.map((c) => <p key={c.relation} className="ty-ki-prose"><span className="ty-ki-pill ty-ki-ok">{`${c.house} · ${getRelationLabel(c.relation, p.lang)} (${c.name})`}</span>{p.lang === "en" ? ` ${c.explanation}` : ""}</p>) : <p className="ty-ki-muted">{translate("ui.parentalEmpty", p.lang)}</p>}
+        {p.lang === "en" ? <PlainNote lang={p.lang} text="Father's line reflects guidance, values, and luck; Mother's line reflects comfort at home, sleep, and emotional security." /> : null}
       </div>
-      <div className="ty-ki-sub" aria-label="20-year window drivers">
-        <strong>20-Year Window Drivers</strong>
-        <p className="ty-ki-prose ty-numeric">{`Golden: ${gCnt} yrs · Balanced: ${bCnt} yrs · Pressure/Mixed: ${pCnt} yrs`}</p>
-        <div className="ty-ki-hm ty-numeric">{years.map((h) => <div key={h.year} className={h.window === "Golden" ? "ty-ki-cell ty-ki-ok" : h.window === "Pressure" || h.window === "Mixed" ? "ty-ki-cell ty-ki-warn" : "ty-ki-cell"}>{`${h.year}: ${h.window}`}</div>)}</div>
-        <PlainNote text="Golden years suit big milestones; Balanced years favor steady progress; Pressure years call for patience and savings buffers." />
+      <div className="ty-ki-sub" aria-label={translate("ui.windowsTitle", p.lang)}>
+        <strong>{translate("ui.windowsTitle", p.lang)}</strong>
+        <p className="ty-ki-prose ty-numeric">{`${translate("ui.windowGolden", p.lang)}: ${gCnt} · ${translate("ui.windowBalanced", p.lang)}: ${bCnt} · ${translate("ui.windowPressure", p.lang)}: ${pCnt}`}</p>
+        <div className="ty-ki-hm ty-numeric">{years.map((h) => <div key={h.year} className={h.window === "Golden" ? "ty-ki-cell ty-ki-ok" : h.window === "Pressure" || h.window === "Mixed" ? "ty-ki-cell ty-ki-warn" : "ty-ki-cell"}>{`${h.year}: ${translate(WIN_KEY[h.window], p.lang)}`}</div>)}</div>
+        {p.lang === "en" ? <PlainNote lang={p.lang} text="Golden years suit big milestones; Balanced years favor steady progress; Pressure years call for patience and savings buffers." /> : null}
       </div>
     </>
   );
@@ -123,20 +125,20 @@ export function KutumbaInsights(props: KutumbaInsightsProps) {
   const ai = useKutumbaAi(props);
   const lang: Language = props.language ?? "en";
   return (
-    <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" lang={lang} aria-label="Astrologer-ready Kutumba insights">
-      <h3 className="ty-ki-h3">Household Analysis &amp; Explanations</h3>
-      <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title="AI Family Summary" language={lang} configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
-      <BidirectionalPanel members={props.members} cursorDateIso={props.cursorDateIso} />
-      <SaturnPanel members={props.members} cursorDateIso={props.cursorDateIso} />
-      <ParentalAndWindowsPanel members={props.members} cursorDateIso={props.cursorDateIso} />
-      <div className="ty-ki-sub" aria-label="Combined Family Lo Shu balancing">
-        <strong>Combined Family Lo Shu Balancing</strong>
+    <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" lang={lang} aria-label={translate("ui.householdTitle", lang)}>
+      <h3 className="ty-ki-h3">{translate("ui.householdTitle", lang)}</h3>
+      <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title={translate("ai.modules.kutumba", lang)} language={lang} configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
+      <BidirectionalPanel lang={lang} members={props.members} cursorDateIso={props.cursorDateIso} />
+      <SaturnPanel lang={lang} members={props.members} cursorDateIso={props.cursorDateIso} />
+      <ParentalAndWindowsPanel lang={lang} members={props.members} cursorDateIso={props.cursorDateIso} />
+      <div className="ty-ki-sub" aria-label={translate("ui.combinedLoShuTitle", lang)}>
+        <strong>{translate("ui.combinedLoShuTitle", lang)}</strong>
         <div className="ty-ki-grid ty-numeric">{LO_SHU_ORDER.map((d) => <div key={d} className="ty-ki-cell"><strong>{d}</strong>{` ×${loShu.gridCounts[d - 1] ?? 0}`}</div>)}</div>
         <div className="ty-ki-row ty-numeric">
-          {loShu.completedPlanes.map((pl) => <span key={pl} className="ty-ki-pill ty-ki-ok">{`Plane ${pl}`}</span>)}
-          {loShu.missingDigits.length > 0 ? loShu.missingDigits.map((d) => <span key={d} className="ty-ki-pill ty-ki-warn">{`${translate("numerology.missingRemedyLabel", lang, { digit: d })} ${formatDigitRemedy(d, lang)}`}</span>) : <span className="ty-ki-pill ty-ki-ok">All 9 digits balanced</span>}
+          {loShu.completedPlanes.map((pl) => <span key={pl} className="ty-ki-pill ty-ki-ok">{translate("numerology.planeLabel", lang, { id: pl })}</span>)}
+          {loShu.missingDigits.length > 0 ? loShu.missingDigits.map((d) => <span key={d} className="ty-ki-pill ty-ki-warn">{`${translate("numerology.missingRemedyLabel", lang, { digit: d })} ${formatDigitRemedy(d, lang)}`}</span>) : <span className="ty-ki-pill ty-ki-ok">{translate("ui.allBalanced", lang)}</span>}
         </div>
-        <PlainNote text={loShu.missingDigits.length > 0 ? `Family members cover each other's strengths. Only digit(s) ${loShu.missingDigits.join(", ")} are missing from everyone — simple daily habits above round out the home.` : "Every number from 1 to 9 is present across your household, giving a balanced mix of practical, emotional, and planning strengths."} />
+        {lang === "en" ? <PlainNote lang={lang} text={loShu.missingDigits.length > 0 ? `Family members cover each other's strengths. Only digit(s) ${loShu.missingDigits.join(", ")} are missing from everyone — simple daily habits above round out the home.` : "Every number from 1 to 9 is present across your household, giving a balanced mix of practical, emotional, and planning strengths."} /> : null}
       </div>
     </section></>
   );

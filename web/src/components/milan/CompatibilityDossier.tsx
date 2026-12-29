@@ -1,10 +1,12 @@
 import { AiInsightCard } from "../ai/AiInsightCard";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
+import { translate } from "../../i18n/i18n";
 import type { KootaItem, MilanMatchBreakdown, PoruthamItem } from "../../pages/MilanPage";
+import type { Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
 
 export interface CompatibilityDossierProps {
-  readonly match: MilanMatchBreakdown; readonly onClose: () => void;
+  readonly match: MilanMatchBreakdown; readonly language?: Language; readonly onClose: () => void;
   readonly cacheKey?: string | undefined; readonly aiConfigured?: boolean | undefined;
   readonly aiProviderLabel?: string | undefined; readonly aiModelId?: string | undefined;
   readonly aiState?: ByokRequestState | undefined; readonly aiCachedEntry?: AiSummaryCacheEntry | null | undefined;
@@ -38,42 +40,40 @@ function DossierRing(p: { readonly score: number; readonly max: number }) {
     </svg>
   );
 }
-function HeroVerdicts(p: { readonly match: MilanMatchBreakdown }) {
-  const { match: m } = p;
+function HeroVerdicts(p: { readonly match: MilanMatchBreakdown; readonly lang: Language }) {
+  const { match: m, lang } = p;
   return (
     <div className="ty-cd-heroes ty-numeric">
       <article className={`ty-cd-hero ty-card-lift ${m.kujaCompatible ? "ty-cd-hero-ok" : "ty-cd-hero-warn"}`}>
-        <div className="ty-cd-row"><strong>Kuja Dosha</strong><span className={m.kujaCompatible ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{m.kujaCompatible ? "Balanced" : "Mismatch"}</span></div>
-        <p className="ty-cd-sub">{m.kujaDetails.note}</p>
-        <p className="ty-cd-sub">{`Primary: ${m.kujaDetails.primaryActive ? "Active" : "Clear"} · Candidate: ${m.kujaDetails.candidateActive ? "Active" : "Clear"}`}</p>
+        <div className="ty-cd-row"><strong>{translate("ui.kujaDosha", lang)}</strong><span className={m.kujaCompatible ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{translate(m.kujaCompatible ? "ui.balanced" : "ui.mismatch", lang)}</span></div>
+        {lang === "en" ? <><p className="ty-cd-sub">{m.kujaDetails.note}</p><p className="ty-cd-sub">{`Primary: ${m.kujaDetails.primaryActive ? "Active" : "Clear"} · Candidate: ${m.kujaDetails.candidateActive ? "Active" : "Clear"}`}</p></> : null}
       </article>
       <article className={`ty-cd-hero ty-card-lift ${m.papaDetails.balanced ? "ty-cd-hero-ok" : "ty-cd-hero-warn"}`}>
-        <div className="ty-cd-row"><strong>Papa Samya</strong><span className={m.papaDetails.balanced ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{m.papaDetails.balanced ? "Balanced" : "Review"}</span></div>
-        <p className="ty-cd-sub">{`Diff ${m.papaSamyaDiff.toFixed(2)} — ${m.papaDetails.summary}`}</p>
-        <p className="ty-cd-sub">{`Primary ${m.papaDetails.primaryScore.toFixed(2)} vs Candidate ${m.papaDetails.candidateScore.toFixed(2)}`}</p>
+        <div className="ty-cd-row"><strong>{translate("ui.papaSamya", lang)}</strong><span className={m.papaDetails.balanced ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{translate(m.papaDetails.balanced ? "ui.balanced" : "ui.review", lang)}</span></div>
+        <p className="ty-cd-sub">{`${m.papaDetails.primaryScore.toFixed(2)} vs ${m.papaDetails.candidateScore.toFixed(2)} (${m.papaSamyaDiff.toFixed(2)})`}</p>
       </article>
       <article className={`ty-cd-hero ty-card-lift ${m.dashaSandhiOverlap ? "ty-cd-hero-warn" : "ty-cd-hero-ok"}`}>
-        <div className="ty-cd-row"><strong>Dasha Sandhi</strong><span className={m.dashaSandhiOverlap ? "ty-cd-pill ty-cd-warn" : "ty-cd-pill ty-cd-ok"}>{m.dashaSandhiDetails.status}</span></div>
-        <p className="ty-cd-sub">{m.dashaSandhiDetails.note}</p>
+        <div className="ty-cd-row"><strong>{translate("ui.dashaSandhi", lang)}</strong><span className={m.dashaSandhiOverlap ? "ty-cd-pill ty-cd-warn" : "ty-cd-pill ty-cd-ok"}>{translate(m.dashaSandhiOverlap ? "ui.overlap" : "ui.clear", lang)}</span></div>
+        {lang === "en" ? <p className="ty-cd-sub">{m.dashaSandhiDetails.note}</p> : null}
       </article>
     </div>
   );
 }
-function AshtakootaRow(p: { readonly item: KootaItem }) {
-  const { item: k } = p;
+function AshtakootaRow(p: { readonly item: KootaItem; readonly lang: Language }) {
+  const { item: k, lang } = p;
   const ratio = k.maxPoints > 0 ? Math.max(0, Math.min(1, k.adjustedPoints / k.maxPoints)) : 0;
   const fill = ratio >= 0.7 ? "var(--color-success-text)" : ratio >= 0.4 ? "var(--color-warning-text)" : "var(--color-error-text)";
   return (
     <tr data-koota-row={k.name}>
-      <td><strong>{k.name}</strong><div className="ty-cd-sub">{ASHTAKOOTA_MEANINGS[k.name] ?? k.note}</div></td>
+      <td><strong>{k.name}</strong>{lang === "en" ? <div className="ty-cd-sub">{ASHTAKOOTA_MEANINGS[k.name] ?? k.note}</div> : null}</td>
       <td><div className="ty-cd-bar" role="progressbar" aria-label={`${k.name} score`} aria-valuenow={k.adjustedPoints} aria-valuemin={0} aria-valuemax={k.maxPoints}><div className="ty-cd-fill" style={{ transform: `scaleX(${ratio})`, background: fill }} /></div></td>
-      <td className="ty-numeric" style={{ whiteSpace: "nowrap" }}><strong>{`${k.adjustedPoints} / ${k.maxPoints}`}</strong>{k.pariharaApplied ? <div className="ty-cd-sub">{`raw ${k.rawPoints}`}</div> : null}</td>
-      <td>{k.pariharaApplied ? <span className="ty-cd-pill ty-cd-pill-wrap ty-cd-ok">{k.note.startsWith("Parihara") ? k.note : `Parihara: ${k.note}`}</span> : <span className="ty-cd-sub">{k.note}</span>}</td>
+      <td className="ty-numeric" style={{ whiteSpace: "nowrap" }}><strong>{`${k.adjustedPoints} / ${k.maxPoints}`}</strong></td>
+      <td>{k.pariharaApplied ? <span className="ty-cd-pill ty-cd-pill-wrap ty-cd-ok">{lang === "en" ? k.note : translate("ui.balanced", lang)}</span> : (lang === "en" ? <span className="ty-cd-sub">{k.note}</span> : <span className="ty-cd-sub">—</span>)}</td>
     </tr>
   );
 }
-function DashakootaSpotlights(p: { readonly match: MilanMatchBreakdown }) {
-  const { match: m } = p;
+function DashakootaSpotlights(p: { readonly match: MilanMatchBreakdown; readonly lang: Language }) {
+  const { match: m, lang } = p;
   const rajjuItem = m.dashakoota.find((d) => d.name === "Rajju");
   const vedhaItem = m.dashakoota.find((d) => d.name === "Vedha");
   const rajjuTone = m.rajjuSeverity === "Critical" ? "ty-cd-crit" : m.rajjuSeverity === "Warning" ? "ty-cd-warn" : "ty-cd-ok";
@@ -81,60 +81,58 @@ function DashakootaSpotlights(p: { readonly match: MilanMatchBreakdown }) {
   return (
     <div className="ty-cd-dk">
       <div className="ty-cd-spot" data-spotlight="rajju" style={{ borderColor: m.rajjuSeverity === "Critical" ? "var(--color-error-text)" : m.rajjuSeverity === "Warning" ? "var(--color-warning-text)" : "var(--color-success-text)" }}>
-        <div className="ty-cd-row"><strong>Rajju Spotlight</strong><span className={`ty-cd-pill ${rajjuTone}`}>{`${rajjuItem?.passed ? "Pass" : "Fail"} · ${m.rajjuSeverity}`}</span></div>
-        <div className="ty-cd-sub">{`Pair: ${m.girlRajju} / ${m.boyRajju}`}</div>
-        <div className="ty-cd-sub">{`Body part: ${bodyPart}`}</div>
+        <div className="ty-cd-row"><strong>{translate("ui.rajjuSpotlight", lang)}</strong><span className={`ty-cd-pill ${rajjuTone}`}>{translate(rajjuItem?.passed ? "ui.pass" : "ui.fail", lang)}</span></div>
+        <div className="ty-cd-sub">{`${m.girlRajju} / ${m.boyRajju}`}</div>
+        {lang === "en" ? <div className="ty-cd-sub">{`Body part: ${bodyPart}`}</div> : null}
       </div>
       <div className="ty-cd-spot" data-spotlight="vedha" style={{ borderColor: m.vedhaAfflicted ? "var(--color-warning-text)" : "var(--color-success-text)" }}>
-        <div className="ty-cd-row"><strong>Vedha Spotlight</strong><span className={m.vedhaAfflicted ? "ty-cd-pill ty-cd-warn" : "ty-cd-pill ty-cd-ok"}>{vedhaItem?.passed ? "Pass" : "Fail"}</span></div>
-        <div className="ty-cd-sub">{m.vedhaAfflicted ? "Mutually afflicted Nakshatra pair — review exceptions." : "Clear of mutual Vedha affliction."}</div>
+        <div className="ty-cd-row"><strong>{translate("ui.vedhaSpotlight", lang)}</strong><span className={m.vedhaAfflicted ? "ty-cd-pill ty-cd-warn" : "ty-cd-pill ty-cd-ok"}>{translate(vedhaItem?.passed ? "ui.pass" : "ui.fail", lang)}</span></div>
       </div>
     </div>
   );
 }
-function PoruthamTile(p: { readonly item: PoruthamItem }) {
-  const { item: d } = p;
+function PoruthamTile(p: { readonly item: PoruthamItem; readonly lang: Language }) {
+  const { item: d, lang } = p;
   const cls = d.name === "Rajju" && d.critical ? "ty-cd-crit" : d.passed ? "ty-cd-ok" : "ty-cd-warn";
   return (
     <div className="ty-cd-por">
-      <div className="ty-cd-row"><strong>{d.name}</strong><span className={`ty-cd-pill ${cls}`}>{d.passed ? "Pass" : "Fail"}</span></div>
-      <span className="ty-cd-sub">{d.detail}</span>
+      <div className="ty-cd-row"><strong>{d.name}</strong><span className={`ty-cd-pill ${cls}`}>{translate(d.passed ? "ui.pass" : "ui.fail", lang)}</span></div>
+      {lang === "en" ? <span className="ty-cd-sub">{d.detail}</span> : null}
     </div>
   );
 }
 export function CompatibilityDossier(props: CompatibilityDossierProps) {
-  const { match: m } = props;
+  const { match: m } = props; const lang: Language = props.language ?? "en";
   return (
     <><style>{CD_CSS}</style>
-      <section className="ty-cd ty-tab-panel" role="region" aria-label="Compatibility dossier">
+      <section className="ty-cd ty-tab-panel" lang={lang} role="region" aria-label={translate("ui.dossierEyebrow", lang)}>
         <header className="ty-cd-head">
           <div style={{ minWidth: 0 }}>
-            <p className="ty-cd-eyebrow">Compatibility Dossier</p>
+            <p className="ty-cd-eyebrow">{translate("ui.dossierEyebrow", lang)}</p>
             <h3 className="ty-cd-title">{m.candidate.name}</h3>
             <p className="ty-cd-sub ty-numeric">{`${m.candidate.placeLabel} · ${m.candidate.birthDateIso} · ${m.candidate.birthTimeLocal}`}</p>
           </div>
           <div className="ty-cd-row">
             <DossierRing score={m.ashtakootaScore} max={m.maxScore} />
-            <span className="ty-cd-pill ty-numeric">{`Dashakoota ${m.dashakootaPassed}/10`}</span>
-            <button type="button" className="ty-touch-target ty-cd-btn ty-seg-opt" onClick={props.onClose}>Close</button>
+            <span className="ty-cd-pill ty-numeric">{translate("ui.dashakootaTitle", lang, { passed: m.dashakootaPassed })}</span>
+            <button type="button" className="ty-touch-target ty-cd-btn ty-seg-opt" onClick={props.onClose}>{translate("ui.close", lang)}</button>
           </div>
         </header>
-        <HeroVerdicts match={m} />
-        <div data-ai-cache-key={props.cacheKey ?? ""}><AiInsightCard title="Match AI Summary" configured={props.aiConfigured ?? false} state={props.aiState ?? { status: "IDLE" }} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} {...(props.aiCachedEntry !== undefined ? { cachedEntry: props.aiCachedEntry } : {})} {...(props.onGenerateAi ? { onGenerate: props.onGenerateAi } : {})} {...(props.onRefreshAi ? { onRefresh: props.onRefreshAi } : {})} /></div>
+        <HeroVerdicts match={m} lang={lang} />
+        <div data-ai-cache-key={props.cacheKey ?? ""}><AiInsightCard title={translate("ai.modules.milan", lang)} language={lang} configured={props.aiConfigured ?? false} state={props.aiState ?? { status: "IDLE" }} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} {...(props.aiCachedEntry !== undefined ? { cachedEntry: props.aiCachedEntry } : {})} {...(props.onGenerateAi ? { onGenerate: props.onGenerateAi } : {})} {...(props.onRefreshAi ? { onRefresh: props.onRefreshAi } : {})} /></div>
         <div className="ty-cd-sec" data-ashtakoota-matrix="true">
-          <div className="ty-cd-row ty-numeric"><strong>{`Ashtakoota Matrix (${m.ashtakootaScore} / ${m.maxScore})`}</strong><span className="ty-cd-sub">{`Raw: ${m.ashtakootaRaw} · Axis: ${m.rashiRelation}`}</span></div>
+          <div className="ty-cd-row ty-numeric"><strong>{translate("ui.ashtakootaMatrix", lang, { score: m.ashtakootaScore, max: m.maxScore })}</strong><span className="ty-cd-sub">{m.rashiRelation}</span></div>
           <div style={{ overflowX: "auto" }}>
             <table className="ty-cd-tbl"><colgroup><col style={{ width: "36%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /><col style={{ width: "28%" }} /></colgroup>
-              <thead><tr><th>Koota &amp; Meaning</th><th>Balance</th><th>Earned / Max</th><th>Parihara &amp; Note</th></tr></thead>
-              <tbody>{m.ashtakoota.map((k) => <AshtakootaRow key={k.name} item={k} />)}</tbody>
+              <tbody>{m.ashtakoota.map((k) => <AshtakootaRow key={k.name} item={k} lang={lang} />)}</tbody>
             </table>
           </div>
-          {m.pariharaReasons.length > 0 ? <div className="ty-cd-row" style={{ justifyContent: "flex-start" }}>{m.pariharaReasons.map((r) => <span key={r} className="ty-cd-pill ty-cd-pill-wrap ty-cd-ok">{r}</span>)}</div> : null}
+          {lang === "en" && m.pariharaReasons.length > 0 ? <div className="ty-cd-row" style={{ justifyContent: "flex-start" }}>{m.pariharaReasons.map((r) => <span key={r} className="ty-cd-pill ty-cd-pill-wrap ty-cd-ok">{r}</span>)}</div> : null}
         </div>
         <div className="ty-cd-sec" data-dashakoota-grid="true">
-          <div className="ty-cd-row ty-numeric"><strong>{`Dashakoota (${m.dashakootaPassed} / 10)`}</strong><span className="ty-cd-sub">Rajju &amp; Vedha spotlight</span></div>
-          <DashakootaSpotlights match={m} />
-          <div className="ty-cd-dk">{m.dashakoota.map((d) => <PoruthamTile key={d.name} item={d} />)}</div>
+          <div className="ty-cd-row ty-numeric"><strong>{translate("ui.dashakootaTitle", lang, { passed: m.dashakootaPassed })}</strong></div>
+          <DashakootaSpotlights match={m} lang={lang} />
+          <div className="ty-cd-dk">{m.dashakoota.map((d) => <PoruthamTile key={d.name} item={d} lang={lang} />)}</div>
         </div>
       </section>
     </>

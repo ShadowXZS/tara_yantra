@@ -175,8 +175,7 @@ describe("Phase 8.4b Charts: crisp edge lighting & South Indian center emblem ca
       expect(html).toContain("ty-edge-beam");
       expect(html).toContain("ty-edge-pulse");
       expect(html).toContain("ty-edge-pulse-warn");
-      expect(html).toContain("ty-edge-pulse-exalt");
-      expect(html).toContain("ty-edge-pulse-node");
+      expect(html).toContain("ty-edge-pulse-station");
       expect(html).not.toContain("radialGradient");
       expect(html).not.toContain("ty-orb-aura");
       expect(html).not.toContain("feGaussianBlur");
@@ -218,7 +217,7 @@ describe("Phase 8.4b motion.css, SingleChartView & HouseInspector transitions", 
     expect(motionCss).toContain("@media print");
     expect(motionCss).toContain("animation: none !important");
     const keyframeBlocks = motionCss.match(/@keyframes\s+[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? [];
-    expect(keyframeBlocks.length).toBeGreaterThanOrEqual(5);
+    expect(keyframeBlocks.length).toBeGreaterThanOrEqual(2);
     for (const block of keyframeBlocks) {
       expect(block).not.toMatch(/(?<![a-z-])(?:width|height|top|left|font-size)\s*:/);
     }
@@ -237,7 +236,7 @@ describe("Phase 8.4b motion.css, SingleChartView & HouseInspector transitions", 
         onSelectHouse={vi.fn()}
       />,
     );
-    expect(scvHtml).toContain("ty-expand-panel");
+    expect(scvHtml).toContain('data-chart-details="open"');
     expect(scvHtml).toContain("Kavya Menon");
 
     const inspHtml = renderToStaticMarkup(

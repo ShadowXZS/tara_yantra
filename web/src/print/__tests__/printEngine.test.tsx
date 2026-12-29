@@ -163,14 +163,12 @@ describe("PrintReportSheet presets and Kutumba 2-page layout", () => {
       />,
     );
 
-    expect(single).toContain("Single Kundali");
     expect(single).toContain("Clinic Kundali");
-    expect(single).toContain("Drik Ganita • Swiss Ephemeris • Lahiri");
     expect(single).toContain("ty-print-chart-box");
     expect(single).toContain("ty-print-dasha-row");
     expect(single).toContain("ty-numeric");
 
-    expect(match).toContain("Vivaha Milan");
+    expect(match).toContain("Match Sheet");
     expect(match).toContain("28 / 36");
     expect(match).toContain("Rajju clear");
 
@@ -245,7 +243,6 @@ describe("Letterhead toggle, /logo.svg fallback, QR determinism, and trilingual 
     expect(shown).toContain("Pt. Raghavendra");
     expect(shown).toContain("+91 98450 12345");
     expect(shown).toContain("Jayanagar, Bengaluru");
-    expect(shown).toContain("ದೃಕ್ ಗಣಿತ");
     expect(shown).toContain('lang="kn"');
     expect(shown).toContain('aria-pressed="true"');
     expect(shown).toContain("ty-touch-target");
@@ -253,7 +250,6 @@ describe("Letterhead toggle, /logo.svg fallback, QR determinism, and trilingual 
     expect(hidden).not.toContain("Sri Tara Jyotish Clinic");
     expect(hidden).toContain('aria-pressed="false"');
     expect(hidden).toContain('lang="hi"');
-    expect(hidden).toContain("दृक गणित");
   });
 
   it("generates a deterministic QR code SVG matrix for identical payloads", () => {
@@ -321,7 +317,7 @@ describe("ShareActions URL builders and touch targets", () => {
     );
     expect(html).toContain("Share on WhatsApp");
     expect(html).toContain("Copy Magic Setup Link");
-    expect(html).toContain("Print A4");
+    expect(html).toContain("Download PDF");
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html.match(/ty-touch-target/g)?.length).toBeGreaterThanOrEqual(3);
   });

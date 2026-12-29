@@ -174,9 +174,9 @@ describe("Phase 8.6d UI polish, Note relabeling & 10-year timeline sync", () => 
     expect(transitsHtml).not.toContain("2027-06-15");
 
     const summaryHtml = renderInsp(4, "summary", { onOpenAiSettings: vi.fn() });
-    expect(summaryHtml).toContain("AI Insights");
+    expect(summaryHtml).toContain("AI Summaries");
     expect(summaryHtml).toContain('data-action="open-byok-settings"');
-    expect(summaryHtml).toContain("Open BYOK Settings");
+    expect(summaryHtml).toContain("Open API Key Settings");
   });
 
   it("enforces <= 150 LOC ceiling and zero Plain-language or Expand details strings in target UI files", () => {

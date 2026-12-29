@@ -100,7 +100,7 @@ describe("Phase 8.5b HouseInspector house-scoped Planets tab", () => {
     const panelHtml = html.slice(panelStart);
     expect(panelHtml).toContain("Moon");
     expect(panelHtml).toContain("H1");
-    expect(panelHtml).toContain("Plain-language");
+    expect(panelHtml).toContain("Note");
     for (const other of ["Sun", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) {
       expect(panelHtml).not.toContain(`<strong>${other} `);
     }
@@ -122,7 +122,7 @@ describe("Phase 8.5b HouseInspector house-scoped Planets tab", () => {
     expect(panelHtml).toContain("No natal planets placed in House 3");
     expect(panelHtml).toContain("Bhavadhipati: Moon");
     expect(panelHtml).toContain("Saturn (H9) casts 7th Drishti");
-    expect(panelHtml).toContain("Plain-language");
+    expect(panelHtml).toContain("Note");
   });
 
   it("shows exact empty-house message for House 5 with Mercury lord and incoming aspects note", () => {
@@ -144,8 +144,8 @@ describe("Phase 8.5b Offline-first Dasha, Transits & Summary AiInsightCard", () 
     expect(html).toContain("Sookshma (SD)");
     expect(html).toContain("Prana (PrD)");
     expect(html).toContain("House Link");
-    expect(html).toContain("Plain-language");
-    expect(html).toMatch(/\d{4}-\d{2}-\d{2}\s+to\s+\d{4}-\d{2}-\d{2}/);
+    expect(html).toContain("Note");
+    expect(html).toMatch(/\d{2}\/\d{2}\/\d{4}\s+to\s+\d{2}\/\d{2}\/\d{4}/);
     expect(html).not.toContain("—");
   });
 
@@ -158,7 +158,7 @@ describe("Phase 8.5b Offline-first Dasha, Transits & Summary AiInsightCard", () 
     expect(html).toContain("Kakshya");
     expect(html).toContain("Gochara");
     expect(html).toContain("Incoming Aspects on House 4");
-    expect(html).toContain("Plain-language");
+    expect(html).toContain("Note");
     expect(html).not.toContain("Open BYOK Settings");
   });
 
@@ -166,8 +166,8 @@ describe("Phase 8.5b Offline-first Dasha, Transits & Summary AiInsightCard", () 
     const unconfigured = renderInspector(4, "summary");
     expect(unconfigured).toContain("Leo / Simha");
     expect(unconfigured).toContain("Bhavadhipati: Sun");
-    expect(unconfigured).toContain("AI Insights");
-    expect(unconfigured).toContain("Open BYOK Settings");
+    expect(unconfigured).toContain("AI Summaries");
+    expect(unconfigured).toContain("Open API Key Settings");
 
     const configured = renderInspector(4, "summary", {
       aiConfigured: true,
@@ -178,13 +178,13 @@ describe("Phase 8.5b Offline-first Dasha, Transits & Summary AiInsightCard", () 
     });
     expect(configured).toContain("Ollama");
     expect(configured).toContain("qwen2.5:7b");
-    expect(configured).toContain("Generate AI Insight");
+    expect(configured).toContain("Update AI Summary");
   });
 });
 
-describe("Phase 8.5b SingleChartView alignment & Expand details classical + plain-language effects", () => {
-  it("toggles clear classical house-lord/karaka mechanics and plain-language planet-in-house effects", () => {
-    const collapsed = renderToStaticMarkup(
+describe("Phase 8.5b SingleChartView alignment & classical house-lord/karaka effects", () => {
+  it("renders summary strip and classical table when detailsExpanded is set", () => {
+    const view = renderToStaticMarkup(
       <SingleChartView
         chart={CHART_85B}
         language="en"
@@ -196,11 +196,10 @@ describe("Phase 8.5b SingleChartView alignment & Expand details classical + plai
         onSelectHouse={vi.fn()}
       />,
     );
-    expect(collapsed).toContain("Expand details");
-    expect(collapsed).not.toContain('data-chart-details="open"');
-    expect(collapsed).toContain("ty-scv-summary");
-    expect(collapsed).toContain("Taurus");
-    expect(collapsed).toContain("Rohini");
+    expect(view).not.toContain("Expand details");
+    expect(view).toContain("ty-scv-summary");
+    expect(view).toContain("Taurus");
+    expect(view).toContain("Rohini");
 
     const expanded = renderToStaticMarkup(
       <SingleChartView
@@ -214,13 +213,12 @@ describe("Phase 8.5b SingleChartView alignment & Expand details classical + plai
         onSelectHouse={vi.fn()}
       />,
     );
-    expect(expanded).toContain("Collapse details");
     expect(expanded).toContain('data-chart-details="open"');
     expect(expanded).toContain("Classical");
-    expect(expanded).toContain("Plain-language");
+    expect(expanded).toContain("Note");
     expect(expanded).toContain("Karaka:");
     expect(expanded).toContain("Lord:");
-    expect(expanded).toContain("Wisdom, dharma, growth");
+    expect(expanded).toContain("Wisdom, Dharma, Growth");
     expect(expanded).toContain("Jupiter in H4");
     expect(expanded).toContain("Moon in H1");
     expect(expanded).toContain("Home, peace, property");

@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import milanSrc from "../pages/MilanPage.tsx?raw";
 import kutumbaSrc from "../pages/KutumbaPage.tsx?raw";
-import benchSrc from "../workbenches/NumerologyAndKutumbaBench.tsx?raw";
+import insightsSrc from "../components/kutumba/KutumbaInsights.tsx?raw";
 import { KutumbaPage } from "../pages/KutumbaPage";
+import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import {
   MilanPage,
   buildMilanJsonPayload,
@@ -14,16 +15,12 @@ import {
 import {
   consultationReducer,
   createInitialConsultationState,
+  deriveBidirectionalImpacts,
+  deriveFamilyLoShuCoverage,
+  deriveHouseCrossChecks,
   validateAddKutumbaMember,
   type KutumbaMemberRecord,
 } from "../state/consultationStore";
-import {
-  NumerologyAndKutumbaBench,
-  buildCombinedFamilyLoShu,
-  buildHouseholdAnalysis,
-  type KutumbaMemberNode,
-  type MatrixEdgeSummary,
-} from "../workbenches/NumerologyAndKutumbaBench";
 
 const PRIMARY: MilanCandidate = {
   id: "p1", name: "Primary Native", gender: "Male", birthDateIso: "1990-08-15",
@@ -138,21 +135,19 @@ describe("Phase 8.3c Kutumba: Role caps, delete, TOB-unknown fallback & deep hou
     expect(state.familyEdges.some((e) => e.toId === "s1")).toBe(false);
   });
 
-  it("computes bidirectional A↔B impact, 20-yr heatmap, Sade Sati, 9th/4th checks, and Family Lo Shu", () => {
+  it("computes bidirectional A↔B impact, 9th/4th checks, and Family Lo Shu via shared store helpers", () => {
     const members: readonly KutumbaMemberRecord[] = [
       mkMember("f1", "Father", "Ramesh", "1964-02-12", false, "Ashwini", "Aries"),
       mkMember("m1", "Mother", "Lakshmi", "1968-07-04", true, "Rohini", "Taurus"),
       mkMember("w1", "Wife", "Meera", "1993-09-21", false, "Anuradha", "Scorpio"),
       mkMember("s1", "Son", "Arav", "2020-11-18", false, "Shravana", "Capricorn"),
     ];
-    const analysis = buildHouseholdAnalysis(members, "2027-06-15");
-    expect(analysis.heatmap).toHaveLength(20);
-    expect(analysis.heatmap.some((h) => h.window === "Golden" || h.window === "Pressure" || h.window === "Balanced")).toBe(true);
-    expect(analysis.saturnStatuses.some((s) => s.phase === "SadeSatiPeak" || s.phase === "SadeSatiRising")).toBe(true);
-    expect(analysis.parentalChecks.some((c) => c.relation === "Father" && c.house === 9)).toBe(true);
-    expect(analysis.parentalChecks.some((c) => c.relation === "Mother" && c.house === 4)).toBe(true);
-    const loShu = buildCombinedFamilyLoShu(members.map((m) => m.birthDateIso));
-    expect(loShu.totalDigits).toBeGreaterThan(10);
+    const impacts = deriveBidirectionalImpacts(members, "2027-06-15");
+    expect(impacts.length).toBeGreaterThan(0);
+    const checks = deriveHouseCrossChecks(members);
+    expect(checks.some((c) => c.relation === "Father" && c.house === 9)).toBe(true);
+    expect(checks.some((c) => c.relation === "Mother" && c.house === 4)).toBe(true);
+    const loShu = deriveFamilyLoShuCoverage(members);
     expect(loShu.gridCounts).toHaveLength(9);
   });
 
@@ -196,49 +191,25 @@ describe("Phase 8.3c Kutumba: Role caps, delete, TOB-unknown fallback & deep hou
     expect(html).toContain("Delete");
   });
 
-  it("renders full A↔B matrix, 20-yr heatmap, Sade Sati, 9th/4th checks, and Family Lo Shu in NumerologyAndKutumbaBench", () => {
-    const members: readonly KutumbaMemberNode[] = [
-      { clientId: "m-dad", name: "Ramesh", relation: "Father" },
-      { clientId: "m-mom", name: "Lakshmi", relation: "Mother" },
-      { clientId: "m-self", name: "Native", relation: "Son" },
-    ];
-    const matrix: readonly MatrixEdgeSummary[] = [
-      { fromId: "m-dad", toId: "m-self", relation: "Father", score: 8.2, sharedAxis: "Sun-Saturn 1/7" },
-      { fromId: "m-self", toId: "m-dad", relation: "Son", score: 7.5, sharedAxis: "9th lord link" },
-    ];
+  it("renders full A↔B matrix, 20-yr windows, Sade Sati, 9th/4th checks, and Family Lo Shu in KutumbaInsights", () => {
     const html = renderToStaticMarkup(
-      <NumerologyAndKutumbaBench
-        fullName="Native Name"
-        gender="Female"
-        birthDateIso="1992-05-14"
-        birthTimeLocal="06:30:00"
-        numerology={null}
-        members={members}
-        edges={[
-          { edgeId: "e1", fromId: "m-self", toId: "m-dad", relation: "Father" },
-          { edgeId: "e2", fromId: "m-self", toId: "m-mom", relation: "Mother" },
+      <KutumbaInsights
+        members={[
+          mkMember("m-dad", "Father", "Ramesh", "1964-04-12", true, "Rohini", "Taurus"),
+          mkMember("m-mom", "Mother", "Lakshmi", "1968-09-21", true, "Hasta", "Virgo"),
         ]}
-        matrix={matrix}
-        heatmap={[{ year: 2027, window: "Golden" }, { year: 2028, window: "Pressure" }]}
-        saturnStatuses={[{ memberId: "m-mom", name: "Lakshmi", phase: "SadeSatiRising" }]}
         cursorDateIso="2027-06-15"
-        onCursorChange={vi.fn()}
-        onJumpBoundary={vi.fn()}
-        onSelectMatrixEdge={vi.fn()}
-        onAddMemberRole={vi.fn()}
+        language="en"
       />,
     );
     expect(html).toContain("Bidirectional");
     expect(html).toContain("↔");
-    expect(html).toContain("Sun-Saturn 1/7");
     expect(html).toContain("Golden");
     expect(html).toContain("Pressure");
     expect(html).toContain("Sade Sati");
     expect(html).toContain("9th");
     expect(html).toContain("4th");
     expect(html).toContain("Family Lo Shu");
-    expect(html).toContain("2026-01-01");
-    expect(html).toContain("2040-12-31");
   });
 });
 
@@ -247,7 +218,7 @@ describe("Phase 8.3c Static Invariants: <= 150 LOC, zero raw hex, zero Arrow", (
     const files: ReadonlyArray<readonly [string, string]> = [
       ["MilanPage.tsx", milanSrc],
       ["KutumbaPage.tsx", kutumbaSrc],
-      ["NumerologyAndKutumbaBench.tsx", benchSrc],
+      ["KutumbaInsights.tsx", insightsSrc],
     ];
     for (const [name, src] of files) {
       expect(src.split("\n").length, `${name} exceeds 150 LOC`).toBeLessThanOrEqual(150);

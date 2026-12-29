@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { buildManualLocation, geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../../data/geocoder";
 import { formatUtcOffset, searchCityLocations } from "../../data/locations";
+import { translate } from "../../i18n/i18n";
 import type { MilanCandidate } from "../../pages/MilanPage";
+import type { Language } from "../../types/contracts";
 import { to24HourTime, type Meridiem } from "../../utils/timeFormat";
 
 export interface CandidateDraft {
@@ -10,7 +12,7 @@ export interface CandidateDraft {
   readonly placeLabel: string; readonly latitudeDeg: number | null; readonly longitudeDeg: number | null;
   readonly timezoneOffsetMinutes: number; readonly tzRuleNote: string; readonly locationSource: LocationSource;
 }
-export interface CandidateFormProps { readonly onAdd: (c: MilanCandidate) => void; readonly onImportBatch?: (rows: readonly MilanCandidate[]) => void; readonly defaultCsvOpen?: boolean }
+export interface CandidateFormProps { readonly language?: Language; readonly onAdd: (c: MilanCandidate) => void; readonly onImportBatch?: (rows: readonly MilanCandidate[]) => void; readonly defaultCsvOpen?: boolean }
 type LookupState = { readonly status: "idle" | "searching" | "ready"; readonly results: readonly GeocodingResult[]; readonly note: string };
 
 const DEBOUNCE_MS = 280;
@@ -70,11 +72,11 @@ function useCandidatePlaceLookup(dob: string, time24: string, onType: (val: stri
   };
   return { lookup, run, type, clear: (note = ""): void => { cancel(); setLookup({ status: "idle", results: [], note }); } };
 }
-function TobField(p: { readonly draft: CandidateDraft; readonly onPatch: (patch: Partial<CandidateDraft>) => void }) {
+function TobField(p: { readonly draft: CandidateDraft; readonly lang: Language; readonly onPatch: (patch: Partial<CandidateDraft>) => void }) {
   const resolved = resolveSafe24(p.draft);
   return (
     <div className="ty-cf-field ty-cf-full" data-time-24h={resolved}>
-      <label className="ty-cf-lbl" htmlFor="ml-tob-hh">TOB (HH:MM:SS + AM/PM)</label>
+      <label className="ty-cf-lbl" htmlFor="ml-tob-hh">{translate("onboarding.tob", p.lang)}</label>
       <div className="ty-cf-tob">
         <input id="ml-tob-hh" className="ty-touch-target ty-cf-seg ty-numeric" type="text" inputMode="numeric" maxLength={2} aria-label="Candidate birth hour" value={p.draft.hh} onChange={(e) => p.onPatch({ hh: digits2(e.target.value) })} /><span aria-hidden="true">:</span>
         <input id="ml-tob-mm" className="ty-touch-target ty-cf-seg ty-numeric" type="text" inputMode="numeric" maxLength={2} aria-label="Candidate birth minute" value={p.draft.mm} onChange={(e) => p.onPatch({ mm: digits2(e.target.value) })} /><span aria-hidden="true">:</span>
@@ -85,61 +87,63 @@ function TobField(p: { readonly draft: CandidateDraft; readonly onPatch: (patch:
     </div>
   );
 }
-function PlaceField(p: { readonly draft: CandidateDraft; readonly onApply: (res: GeocodingResult) => void; readonly onType: (val: string) => void }) {
+function PlaceField(p: { readonly draft: CandidateDraft; readonly lang: Language; readonly onApply: (res: GeocodingResult) => void; readonly onType: (val: string) => void }) {
   const badge = SRC_BADGE[p.draft.locationSource];
+  const srcKey = p.draft.locationSource === "online" ? "onboarding.srcOnline" : p.draft.locationSource === "manual" ? "onboarding.srcManual" : "onboarding.srcOffline";
   const { lookup, run, type, clear } = useCandidatePlaceLookup(p.draft.dob, resolveSafe24(p.draft, "09:00:00"), p.onType);
   return (
     <div className="ty-cf-field ty-cf-full">
-      <div className="ty-cf-row"><label className="ty-cf-lbl" htmlFor="ml-place">Place of Birth</label><span className="ty-cf-pill" data-location-source={p.draft.locationSource} style={{ color: badge.tone }}>{badge.label}</span></div>
+      <div className="ty-cf-row"><label className="ty-cf-lbl" htmlFor="ml-place">{translate("onboarding.place", p.lang)}</label><span className="ty-cf-pill" data-location-source={p.draft.locationSource} style={{ color: badge.tone }}>{translate(srcKey, p.lang)}</span></div>
       <div style={{ display: "flex", gap: "var(--space-2)" }}>
-        <input id="ml-place" className="ty-touch-target ty-cf-inp" type="text" autoComplete="off" aria-autocomplete="list" aria-expanded={lookup.results.length > 0} aria-controls="ml-place-list" placeholder="Search city (live or offline)" value={p.draft.placeLabel} onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") clear(); }} />
-        <button type="button" className="ty-touch-target ty-cf-btn ty-seg-opt" onClick={() => { void run(p.draft.placeLabel); }}>{lookup.status === "searching" ? "Finding…" : "Lookup"}</button>
+        <input id="ml-place" className="ty-touch-target ty-cf-inp" type="text" autoComplete="off" aria-autocomplete="list" aria-expanded={lookup.results.length > 0} aria-controls="ml-place-list" placeholder={translate("onboarding.placePlaceholder", p.lang)} value={p.draft.placeLabel} onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") clear(); }} />
+        <button type="button" className="ty-touch-target ty-cf-btn ty-seg-opt" onClick={() => { void run(p.draft.placeLabel); }}>{translate(lookup.status === "searching" ? "onboarding.finding" : "onboarding.lookup", p.lang)}</button>
       </div>
       {lookup.note ? <p className="ty-cf-note" role="status">{lookup.note}</p> : null}
-      {lookup.results.length > 0 ? <div id="ml-place-list" role="listbox" aria-label="Candidate place suggestions" className="ty-cf-sugg">{lookup.results.map((r) => <button key={r.id} type="button" role="option" aria-selected={false} className="ty-touch-target ty-cf-opt" onClick={() => { p.onApply(r); clear(`${r.name} selected (${r.source}).`); }}><strong>{r.name}</strong>{r.region || r.country ? ` · ${[r.region, r.country].filter(Boolean).join(", ")}` : ""} · <span className="ty-numeric">{r.tzLabel}</span> ({r.source})</button>)}</div> : null}
+      {lookup.results.length > 0 ? <div id="ml-place-list" role="listbox" aria-label={translate("onboarding.place", p.lang)} className="ty-cf-sugg">{lookup.results.map((r) => <button key={r.id} type="button" role="option" aria-selected={false} className="ty-touch-target ty-cf-opt" onClick={() => { p.onApply(r); clear(translate("onboarding.selected", p.lang, { name: r.name, source: r.source })); }}><strong>{r.name}</strong>{r.region || r.country ? ` · ${[r.region, r.country].filter(Boolean).join(", ")}` : ""} · <span className="ty-numeric">{r.tzLabel}</span> ({r.source})</button>)}</div> : null}
     </div>
   );
 }
-function CsvDrawer(p: { readonly defaultOpen: boolean; readonly onImport?: (rows: readonly MilanCandidate[]) => void }) {
+function CsvDrawer(p: { readonly defaultOpen: boolean; readonly lang: Language; readonly onImport?: (rows: readonly MilanCandidate[]) => void }) {
   const [open, setOpen] = useState(p.defaultOpen); const [csv, setCsv] = useState("");
   const importBatch = (): void => { const parsed = parseCsvCandidates(csv); if (parsed.length > 0 && p.onImport) { p.onImport(parsed); setCsv(""); setOpen(false); } };
   return (
     <div className="ty-cf-csv">
-      <div className="ty-cf-row"><button type="button" className="ty-touch-target ty-cf-btn ty-seg-opt" aria-expanded={open} aria-controls="ml-csv-drawer" onClick={() => setOpen((v) => !v)}>{open ? "Hide CSV Import" : "Bulk CSV Import"}</button><span className="ty-cf-note">Optional batch upload</span></div>
-      {open ? <div id="ml-csv-drawer" className="ty-expand-panel" style={{ display: "grid", gap: "var(--space-2)" }}><textarea className="ty-cf-ta" aria-label="Batch CSV candidates" placeholder="Name,Gender,DOB(YYYY-MM-DD),Place,TOB(HH:MM:SS)" value={csv} onChange={(e) => setCsv(e.target.value)} /><div className="ty-cf-row"><button type="button" className="ty-touch-target ty-cf-btn ty-cf-cta ty-seg-opt" onClick={importBatch}>Import CSV Batch</button></div></div> : null}
+      <div className="ty-cf-row"><button type="button" className="ty-touch-target ty-cf-btn ty-seg-opt" aria-expanded={open} aria-controls="ml-csv-drawer" onClick={() => setOpen((v) => !v)}>{translate(open ? "ui.hideCsv" : "ui.bulkCsv", p.lang)}</button></div>
+      {open ? <div id="ml-csv-drawer" className="ty-expand-panel" style={{ display: "grid", gap: "var(--space-2)" }}><textarea className="ty-cf-ta" aria-label={translate("ui.bulkCsv", p.lang)} placeholder="Name,Gender,DOB(YYYY-MM-DD),Place,TOB(HH:MM:SS)" value={csv} onChange={(e) => setCsv(e.target.value)} /><div className="ty-cf-row"><button type="button" className="ty-touch-target ty-cf-btn ty-cf-cta ty-seg-opt" onClick={importBatch}>{translate("ui.importCsv", p.lang)}</button></div></div> : null}
     </div>
   );
 }
 export function CandidateForm(props: CandidateFormProps) {
+  const lang: Language = props.language ?? "en";
   const [draft, setDraft] = useState<CandidateDraft>(createEmptyCandidateDraft); const [err, setErr] = useState("");
   const patch = (next: Partial<CandidateDraft>): void => { setErr(""); setDraft((prev) => ({ ...prev, ...next })); };
   const handleManual = (latS: string, lonS: string, tzS: string): void => {
     const [lat, lon, pTz] = [parseNum(latS), parseNum(lonS), parseNum(tzS)];
     const tz = pTz !== null ? Math.round(pTz) : draft.timezoneOffsetMinutes;
     const man = lat !== null && lon !== null ? buildManualLocation(draft.placeLabel, lat, lon, tz) : null;
-    patch({ latitudeDeg: lat, longitudeDeg: lon, timezoneOffsetMinutes: tz, tzRuleNote: man ? man.historicalRule : `${formatUtcOffset(tz)} · Manual override`, locationSource: man ? "manual" : draft.locationSource });
+    patch({ latitudeDeg: lat, longitudeDeg: lon, timezoneOffsetMinutes: tz, tzRuleNote: man ? man.historicalRule : formatUtcOffset(tz), locationSource: man ? "manual" : draft.locationSource });
   };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault(); const built = buildCandidateFromDraft(draft);
-    if (!built) { setErr("Enter Name, valid DOB, and TOB (HH 01–12, MM/SS 00–59)."); return; }
+    if (!built) { setErr(translate("onboarding.errFields", lang)); return; }
     props.onAdd(built); setDraft(createEmptyCandidateDraft());
   };
   return (
-    <><style>{CF_CSS}</style><form className="ty-cf" onSubmit={submit} aria-label="Add Vivaha Milan candidate">
-      <div className="ty-cf-row"><h3 className="ty-cf-h3">Add Candidate</h3>{draft.tzRuleNote ? <span className="ty-cf-note ty-numeric">{draft.tzRuleNote}</span> : null}</div>
+    <><style>{CF_CSS}</style><form className="ty-cf" onSubmit={submit} aria-label={translate("ui.addCandidate", lang)}>
+      <div className="ty-cf-row"><h3 className="ty-cf-h3">{translate("ui.addCandidate", lang)}</h3>{draft.tzRuleNote ? <span className="ty-cf-note ty-numeric">{draft.tzRuleNote}</span> : null}</div>
       <div className="ty-cf-grid">
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-name">Name</label><input id="ml-name" className="ty-touch-target ty-cf-inp" type="text" required placeholder="Candidate name" value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></div>
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-gen">Gender</label><select id="ml-gen" className="ty-touch-target ty-cf-inp" value={draft.gender} onChange={(e) => patch({ gender: e.target.value === "Male" ? "Male" : "Female" })}><option value="Female">Female</option><option value="Male">Male</option></select></div>
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-dob">DOB</label><input id="ml-dob" className="ty-touch-target ty-cf-inp ty-numeric" type="date" required value={draft.dob} onChange={(e) => patch({ dob: e.target.value })} /></div>
-        <TobField draft={draft} onPatch={patch} />
-        <PlaceField draft={draft} onApply={(r) => { setErr(""); setDraft((prev) => applyGeoToCandidateDraft(prev, r)); }} onType={(v) => patch({ placeLabel: v })} />
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-lat">Latitude</label><input id="ml-lat" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="0.0001" placeholder="12.9716" value={draft.latitudeDeg ?? ""} onChange={(e) => handleManual(e.target.value, String(draft.longitudeDeg ?? ""), String(draft.timezoneOffsetMinutes))} /></div>
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-lon">Longitude</label><input id="ml-lon" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="0.0001" placeholder="77.5946" value={draft.longitudeDeg ?? ""} onChange={(e) => handleManual(String(draft.latitudeDeg ?? ""), e.target.value, String(draft.timezoneOffsetMinutes))} /></div>
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-tz">TZ Offset (min)</label><input id="ml-tz" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="15" value={draft.timezoneOffsetMinutes} onChange={(e) => handleManual(String(draft.latitudeDeg ?? ""), String(draft.longitudeDeg ?? ""), e.target.value)} /></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-name">{translate("onboarding.name", lang)}</label><input id="ml-name" className="ty-touch-target ty-cf-inp" type="text" required placeholder={translate("onboarding.namePlaceholder", lang)} value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-gen">{translate("onboarding.gender", lang)}</label><select id="ml-gen" className="ty-touch-target ty-cf-inp" value={draft.gender} onChange={(e) => patch({ gender: e.target.value === "Male" ? "Male" : "Female" })}><option value="Female">{translate("onboarding.female", lang)}</option><option value="Male">{translate("onboarding.male", lang)}</option></select></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-dob">{translate("onboarding.dob", lang)}</label><input id="ml-dob" className="ty-touch-target ty-cf-inp ty-numeric" type="date" required value={draft.dob} onChange={(e) => patch({ dob: e.target.value })} /></div>
+        <TobField draft={draft} lang={lang} onPatch={patch} />
+        <PlaceField draft={draft} lang={lang} onApply={(r) => { setErr(""); setDraft((prev) => applyGeoToCandidateDraft(prev, r)); }} onType={(v) => patch({ placeLabel: v })} />
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-lat">{translate("onboarding.latitude", lang)}</label><input id="ml-lat" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="0.0001" placeholder="12.9716" value={draft.latitudeDeg ?? ""} onChange={(e) => handleManual(e.target.value, String(draft.longitudeDeg ?? ""), String(draft.timezoneOffsetMinutes))} /></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-lon">{translate("onboarding.longitude", lang)}</label><input id="ml-lon" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="0.0001" placeholder="77.5946" value={draft.longitudeDeg ?? ""} onChange={(e) => handleManual(String(draft.latitudeDeg ?? ""), e.target.value, String(draft.timezoneOffsetMinutes))} /></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-tz">{translate("onboarding.tzOffset", lang)}</label><input id="ml-tz" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="15" value={draft.timezoneOffsetMinutes} onChange={(e) => handleManual(String(draft.latitudeDeg ?? ""), String(draft.longitudeDeg ?? ""), e.target.value)} /></div>
       </div>
       {err ? <p className="ty-cf-err" role="alert">{err}</p> : null}
-      <div className="ty-cf-row"><button type="submit" className="ty-touch-target ty-cf-btn ty-cf-cta ty-seg-opt">Add Candidate</button></div>
-      <CsvDrawer defaultOpen={props.defaultCsvOpen ?? false} {...(props.onImportBatch ? { onImport: props.onImportBatch } : {})} />
+      <div className="ty-cf-row"><button type="submit" className="ty-touch-target ty-cf-btn ty-cf-cta ty-seg-opt">{translate("ui.addCandidate", lang)}</button></div>
+      <CsvDrawer defaultOpen={props.defaultCsvOpen ?? false} lang={lang} {...(props.onImportBatch ? { onImport: props.onImportBatch } : {})} />
     </form></>
   );
 }

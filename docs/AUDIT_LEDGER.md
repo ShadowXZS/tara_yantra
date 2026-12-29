@@ -132,3 +132,37 @@
 - Test Runner: `cargo test --workspace && npm --prefix web test -- --run`
 - Build / Smoke: `wasm-pack build crates/jyotish-core --target web --out-dir ../../web/src/wasm/pkg && npm --prefix web run build`
 - Deferred to Phase `8.0`: Full end-to-end verification, `PROJECT_SPEC.md` acceptance sign-off, and release packaging.
+
+
+---
+
+## 6. Phase `8.8` — Strict `KN`/`HI` Isolation, Dead-Code Removal & Final Refactoring Audit (`2026-12-29`)
+
+> Enforcing `.antigravity/rules/04-code-auditor.md`, `.antigravity/rules/21-i18n-localization-specialist.md`, and `.antigravity/rules/40-acceptance-readiness-verifier.md`.
+
+### 6.1 Strict `KN` & `HI` Language Isolation (`737/737/737` Keys)
+- Expanded `web/src/i18n/{en,kn,hi}.json` from `379` to **`737` identical keys** (`sidebar.*`, `chartView.*`, `onboarding.*`, `astro.*`, `ui.*`), with **zero** unexpected Latin tokens in `kn.json` or `hi.json` (only `PDF`, `JSON`, `WhatsApp`, `DD`, `MM`, `YYYY`).
+- Added shared astronomical localization helpers to `web/src/i18n/i18n.ts` (`176 LOC`): `getRashiName`, `getRashiShort`, `getNakshatraName`, `getGrahaName`, `getRelationLabel`, `getVaraName`, `getTithiName`, `getYogaName`, `getKaranaName`, `getTaraName`.
+- Wired strict active-locale isolation across `SidebarNav.tsx`, `OnboardingForm.tsx`, `SingleChartView.tsx`, `SouthIndianChart.tsx`, `NorthIndianChart.tsx`, `HouseInspector.tsx`, `HouseTabContent.tsx`, `AiSummariesPage.tsx`, `KutumbaPage.tsx`, `KutumbaInsights.tsx`, `MilanPage.tsx`, `CandidateForm.tsx`, `CompatibilityDossier.tsx`, `NumerologyPage.tsx`, `MilanAndMuhurtaBench.tsx`, `PrashnaAndRectifyBench.tsx`, `VaultAndByokPanel.tsx`, `PrintReportSheet.tsx`, `ShareActions.tsx`, `pdfExport.ts`, and `App.tsx`.
+- Removed stale hardcoded `"gemini-2.0-flash"` cache-key fallback in `App.tsx`.
+
+### 6.2 Dead-Code Removal & Refactoring
+- Deleted **4 confirmed unreferenced legacy production files** (replaced in Phases `8.2`–`8.4d`):
+  - `web/src/components/BirthInputBar.tsx` (replaced by `OnboardingForm.tsx`)
+  - `web/src/components/ConsultationChrome.tsx` (replaced by `SidebarNav.tsx`)
+  - `web/src/storage/multiChartArrowStore.ts` (superseded in Phase `8.4c`; Apache Arrow/DuckDB removed)
+  - `web/src/workbenches/NumerologyAndKutumbaBench.tsx` (replaced by `KutumbaPage.tsx` & `NumerologyPage.tsx`)
+- Removed unused `meta` variable in `App.tsx` and eliminated duplicate local `RASHIS`/`NAKS` tables across `SouthIndianChart.tsx` and `pdfExport.ts`.
+- Refactored functions `> 40 LOC` to strictly `<= 40 LOC`: `ShastricTermHint.tsx` (extracted `InlineHint` / `TooltipHint`), `OnboardingForm.tsx` (extracted `OnboardingGrid`), `ShareActions.tsx` (extracted `triggerPdfExport` / `STATUS_KEYS`), `KutumbaPage.tsx` (`MemberForm` trimmed `<= 40 LOC`).
+- Resolved all **9 `clippy -D warnings` lints** across `crates/jyotish-core/src/` (`jaimini.rs`, `kutumba.rs`, `muhurta.rs`, `panchang.rs`, `rectify.rs`, `vargas.rs`, `varshaphal.rs`, `yogas.rs`); zero inline `#[cfg(test)]` modules inside `src/*.rs`.
+- Reconciled superseded legacy tests and added `web/src/__tests__/polish88Audit.test.tsx` verifying 100% `KN`/`HI` isolation across all 13 UI/print surfaces and `chartToPdfLines`.
+
+### 6.3 Final Size Ceilings & Exit Gate
+- Every active UI file (`*.tsx`): **`<= 150 LOC`** (`PrashnaAndRectifyBench.tsx`: `150`, `PrintReportSheet.tsx`: `150`, `NumerologyPage.tsx`: `150`, `HouseTabContent.tsx`: `149`, `App.tsx`: `146`).
+- Every domain/service/print/style module: **`<= 250 LOC`** (`kutumba.rs`: `250`, `panchang.rs`: `248`, `print.css`: `248`, `pdfExport.ts`: `246`, `i18n.ts`: `176`).
+- Every function in `crates/jyotish-core/src/` and `web/src/`: **`<= 40 LOC`**.
+- `cargo clippy -p jyotish-core --target wasm32-unknown-unknown -- -D warnings`: **`exit 0` (0 warnings)**.
+- `cargo check --target wasm32-unknown-unknown --all-targets && npm --prefix web run typecheck`: **`exit 0`**.
+- `cargo test --workspace && npm --prefix web test -- --run`: **`exit 0`** (`77/77` Rust + **`29/29` test files, `236/236` Vitest tests**).
+- `wasm-pack build crates/jyotish-core --target web --out-dir ../../web/src/wasm/pkg && npm --prefix web run build`: **`exit 0`** (`917.51 kB` WASM / `405.85 kB` gzip).
+- Backend / Telemetry / Secrets / Auth: **`N/A`** (zero-backend, local-first client-side WASM architecture).

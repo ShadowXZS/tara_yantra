@@ -102,7 +102,7 @@ describe("Phase 8.5c Vivaha Milan: Per-match session cache, PDF reuse & tight do
         cacheKey={buildAiSummaryCacheKey(keyInput)}
       />,
     );
-    expect(html).toContain("Match AI Summary");
+    expect(html).toContain("Marriage Match (Vivaha Milan)");
     expect(html).toContain("Cached");
     expect(html).toContain("Cached match note: compatible temperaments.");
     expect(html).toContain("data-ai-cache-key=");
@@ -143,8 +143,8 @@ describe("Phase 8.5c Kutumba: Plain-language 'What This Means for Your Family' &
     );
     const occurrences = html.split("What This Means for Your Family").length - 1;
     expect(occurrences).toBeGreaterThanOrEqual(5);
-    expect(html).toContain("AI Family Summary");
-    expect(html).toContain("Open BYOK Settings");
+    expect(html).toContain("Family Reading (Kutumba)");
+    expect(html).toContain("Open API Key Settings");
     expect(html).not.toContain("synergy");
   });
 
@@ -177,7 +177,7 @@ describe("Phase 8.5c Kutumba: Plain-language 'What This Means for Your Family' &
     );
     expect(html).toContain("Ramesh (Father)");
     expect(html).toContain("What This Means for Your Family");
-    expect(html).toContain("AI Family Summary");
+    expect(html).toContain("Family Reading (Kutumba)");
     expect(html).toContain("Steady household rhythm this year.");
   });
 });

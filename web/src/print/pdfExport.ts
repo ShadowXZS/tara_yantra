@@ -3,7 +3,7 @@
  * Preserves `Inter`, `Noto Sans Kannada`, and `Noto Sans Devanagari` shaping on Canvas export,
  * and emits vector PDF chart geometry with AI Summary & plain-language guides in fallback mode.
  */
-import { getAscendantGlyph, getRetrogradeGlyph, translate } from "../i18n/i18n";
+import { getAscendantGlyph, getGrahaName, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 
@@ -27,9 +27,6 @@ export interface DossierSections {
 export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
 export const PDF_API_KEY_NOT_CONFIGURED = "API key not configured" as const;
 const A4_W = 595.28; const A4_H = 841.89; const CW = 1240; const CH = 1754;
-const SIGN_SHORT = ["Ar", "Ta", "Ge", "Ca", "Le", "Vi", "Li", "Sc", "Sa", "Cp", "Aq", "Pi"] as const;
-const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
-const NAKS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
 const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
@@ -44,11 +41,11 @@ const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArr
   { h: 9, pts: [[400,400],[300,300],[400,200]], cx: 362, cy: 300, sx: 322, sy: 304 }, { h: 10, pts: [[200,200],[300,100],[400,200],[300,300]], cx: 300, cy: 200, sx: 228, sy: 204 },
   { h: 11, pts: [[400,0],[400,200],[300,100]], cx: 362, cy: 100, sx: 322, sy: 104 }, { h: 12, pts: [[200,0],[400,0],[300,100]], cx: 300, cy: 40, sx: 300, sy: 84 },
 ];
-const SECTION_MEANING_GUIDES: Record<PdfPresetKey, readonly string[]> = {
-  single_kundali: ["Natal Chart & Lagna: Rising sign (life lens) and birth planet placements.", "Planetary Table & Houses 1-12: Exact sign, degree, Nakshatra, and house rulers.", "Active Dasha & SAV Bindus: Current chapter and house support (28+ = strong).", "Yogas, Numerology & Remedies: Key patterns, Bhanga, core numbers, safe practices."],
-  vivaha_milan: ["Ashtakoota (36 pts): Emotional harmony, mental pace, family values, and health.", "Dashakoota (10 pts): Rajju (bond stability) and Vedha (mutual friction checks).", "Kuja Dosha & Papa Samya: Mars energy balance and overall chart intensity.", "Dasha Sandhi: Flags overlapping major life-chapter transitions between partners."],
-  kutumba_summary: ["Family Mini-Charts: Side-by-side snapshot of rising sign and guiding Moon star.", "10-Year Dasha Gantt: Overlapping household chapters across the coming decade.", "House Cross-Checks: 9th house (Father/ancestors) and 4th house (Mother/home).", "Shared Remedies (Page 2): Simple joint routines for household steadiness."],
-  muhurta_slip: ["Auspicious Window: Local date and time block favoring the chosen event.", "Tarabala & Chandrabala: Checks day star and Moon alignment with your birth Moon.", "Quality & Filters: Highlights Abhijit hours; excludes Rikta/Vishti/Panchaka/Sankranti."],
+const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = {
+  single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"],
+  vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"],
+  kutumba_summary: ["pdfGuideKutumba1", "pdfGuideKutumba2", "pdfGuideKutumba3", "pdfGuideKutumba4"],
+  muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"],
 };
 const escXml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escPdf = (s: string): string => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 108);
@@ -61,8 +58,8 @@ const root = (n: number): number => { let v = Math.abs(Math.trunc(n)); while (v 
 const fontStack = (lang: Language): string => lang === "kn" ? "'Noto Sans Kannada', 'Inter', system-ui, sans-serif" : lang === "hi" ? "'Noto Sans Devanagari', 'Inter', system-ui, sans-serif" : "'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', system-ui, sans-serif";
 const base64ToBytes = (b64: string): Uint8Array => { const bin = atob(b64); return Uint8Array.from(bin, (_, i) => bin.charCodeAt(i)); };
 
-export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali"): readonly string[] =>
-  SECTION_MEANING_GUIDES[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"];
+export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] =>
+  GUIDE_KEYS[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
 export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && aiSummary && aiSummary.trim().length > 0);
 export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
@@ -90,7 +87,7 @@ function computeSavArray(chart: ChartOutput): number[] {
     return total;
   });
 }
-function computeDashaSummary(chart: ChartOutput): { readonly balance: string; readonly active: string } {
+function computeDashaSummary(chart: ChartOutput, lang: Language): { readonly balance: string; readonly active: string } {
   const moon = chart.grahas.find((g) => g.graha === "Moon"); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
   if (!moon || !m) return { balance: "—", active: "—" };
   const span = 360 / 27; const lon = norm(moon.longitudeDeg); const nak = Math.floor(lon / span); const sIdx = nak % 9;
@@ -99,32 +96,32 @@ function computeDashaSummary(chart: ChartOutput): { readonly balance: string; re
   const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.badge.computedAtIso?.slice(0, 10) ?? "");
   const tMs = Math.max(bMs, cm ? Date.UTC(Number(cm[1]), Number(cm[2]) - 1, Number(cm[3])) : bMs);
   let cur = bMs - el * (VIM_YRS[sIdx] ?? 7) * 365.25 * 86_400_000;
-  const balance = `${VIM_ORDER[sIdx]} · ${Math.floor(balY)}y ${Math.floor((balY % 1) * 12)}m`;
+  const balance = `${getGrahaName(VIM_ORDER[sIdx] ?? "Ketu", lang)} · ${Math.floor(balY)}/${Math.floor((balY % 1) * 12)}`;
   for (let i = 0; i < 18; i += 1) {
     const mi = (sIdx + i) % 9; const dur = (VIM_YRS[mi] ?? 7) * 365.25 * 86_400_000;
-    if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${VIM_ORDER[mi]} MD / ${VIM_ORDER[ai]} AD (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} -> ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } }
+    if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${getGrahaName(VIM_ORDER[mi] ?? "Ketu", lang)} / ${getGrahaName(VIM_ORDER[ai] ?? "Ketu", lang)} (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} – ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } }
     cur += dur;
   }
   return { balance, active: "—" };
 }
-function deriveYogas(chart: ChartOutput): readonly string[] {
+function deriveYogas(chart: ChartOutput, lang: Language): readonly string[] {
   const by = (id: GrahaId): GrahaPosition | undefined => chart.grahas.find((g) => g.graha === id);
   const sun = by("Sun"); const moon = by("Moon"); const mars = by("Mars"); const merc = by("Mercury"); const jup = by("Jupiter"); const out: string[] = [];
-  if (moon && jup && [1, 4, 7, 10].includes(((jup.signIndex - moon.signIndex + 12) % 12) + 1)) out.push("Gaja Kesari Yoga — Moon & Jupiter in mutual Kendra support wisdom and resilience.");
-  if (sun && merc && sun.signIndex === merc.signIndex) out.push(`Budhaditya Yoga — Sun & Mercury conjoined in ${RASHIS[sun.signIndex] ?? ""}.`);
-  if (mars) { const bh = jup && [1, 4, 7, 10].includes(((jup.signIndex - mars.signIndex + 12) % 12) + 1); out.push([1, 2, 4, 7, 8, 12].includes(mars.houseNumber) ? `Kuja Dosha (H${mars.houseNumber}) — Bhanga: ${bh ? "Active Jupiter Kendra cancellation." : "Verify spouse chart balance."}` : `Kuja Dosha: Clear (Mars in H${mars.houseNumber}).`); }
-  return out.length > 0 ? out : ["No acute Dosha flagged; review Bhavadhipati strength and Bhanga factors."];
+  if (moon && jup && [1, 4, 7, 10].includes(((jup.signIndex - moon.signIndex + 12) % 12) + 1)) out.push(translate("ui.pdfGajaKesari", lang));
+  if (sun && merc && sun.signIndex === merc.signIndex) out.push(translate("ui.pdfBudhaditya", lang, { rashi: getRashiName(sun.signIndex, lang) }));
+  if (mars) { const bh = jup && [1, 4, 7, 10].includes(((jup.signIndex - mars.signIndex + 12) % 12) + 1); out.push([1, 2, 4, 7, 8, 12].includes(mars.houseNumber) ? translate("ui.pdfKujaActive", lang, { house: mars.houseNumber, status: translate(bh ? "ui.pdfKujaCancel" : "ui.pdfKujaCheck", lang) }) : translate("ui.pdfKujaClear", lang, { house: mars.houseNumber })); }
+  return out.length > 0 ? out : [translate("ui.pdfNoAcute", lang)];
 }
 export function buildDossierSections(chart: ChartOutput, lang: Language): DossierSections {
-  const asc = ascSignOf(chart); const sav = computeSavArray(chart); const dasha = computeDashaSummary(chart);
-  const planetaryRows = chart.grahas.map((g) => ({ graha: translate(`chart.graha.${g.graha}`, lang), signDeg: `${RASHIS[g.signIndex] ?? ""} ${g.degreeInSign.toFixed(1)}°`, house: g.houseNumber, nakPada: `${NAKS[g.nakshatraIndex] ?? ""} P${g.pada}`, status: [g.isRetrograde ? translate("chart.retrogradeGlyph", lang) : "", g.isCombust ? "C" : ""].filter(Boolean).join("/") || "D" }));
-  const houseRows = Array.from({ length: 12 }, (_, i) => { const sIdx = (asc + i) % 12; const lord = LORDS[sIdx] ?? "Sun"; const lp = chart.grahas.find((g) => g.graha === lord); return { house: i + 1, rashi: RASHIS[sIdx] ?? "", lord: translate(`chart.graha.${lord}`, lang), lordHouse: lp ? `H${lp.houseNumber}` : "—" }; });
+  const asc = ascSignOf(chart); const sav = computeSavArray(chart); const dasha = computeDashaSummary(chart, lang);
+  const planetaryRows = chart.grahas.map((g) => ({ graha: getGrahaName(g.graha, lang), signDeg: `${getRashiName(g.signIndex, lang)} ${g.degreeInSign.toFixed(1)}°`, house: g.houseNumber, nakPada: `${getNakshatraName(g.nakshatraIndex, lang)} P${g.pada}`, status: [g.isRetrograde ? translate("chart.retrogradeGlyph", lang) : "", g.isCombust ? translate("chart.combustLabel", lang) : ""].filter(Boolean).join("/") || translate("chartView.direct", lang) }));
+  const houseRows = Array.from({ length: 12 }, (_, i) => { const sIdx = (asc + i) % 12; const lord = LORDS[sIdx] ?? "Sun"; const lp = chart.grahas.find((g) => g.graha === lord); return { house: i + 1, rashi: getRashiName(sIdx, lang), lord: getGrahaName(lord, lang), lordHouse: lp ? `${lp.houseNumber}` : "—" }; });
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
-  const numerology = dm ? `Mulank ${root(Number(dm[3]))} · Bhagyank ${root(dSum(`${dm[1]}${dm[2]}${dm[3]}`))}` : "—";
+  const numerology = dm ? translate("ui.pdfMulankBhagyank", lang, { m: root(Number(dm[3])), b: root(dSum(`${dm[1]}${dm[2]}${dm[3]}`)) }) : "—";
   const maxIdx = sav.indexOf(Math.max(...sav)); const minIdx = sav.indexOf(Math.min(...sav));
-  const plainNotes = [`Strongest SAV support sits in House ${maxIdx + 1} (${sav[maxIdx] ?? 0} bindus); pace commitments in House ${minIdx + 1} (${sav[minIdx] ?? 0} bindus).`, `Active timing centers on ${dasha.active}; align major decisions with favorable Tarabala and Chandrabala.`];
-  const remedyNote = chart.remedyGuardrails.length > 0 ? chart.remedyGuardrails.map((r) => `${r.graha}: ${r.classification}${r.notes ? ` — ${r.notes}` : ""}`).join(" | ") : "Prefer non-invasive Daana, Mantra, and discipline practices; avoid strengthening gemstones for Maraka/Badhaka/dusthana lords.";
-  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart), numerology, plainNotes, remedyNote };
+  const plainNotes = [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })];
+  const remedyNote = chart.remedyGuardrails.length > 0 ? chart.remedyGuardrails.map((r) => `${getGrahaName(r.graha, lang)}: ${r.classification}${r.notes ? ` — ${r.notes}` : ""}`).join(" | ") : translate("ui.pdfRemedyDefault", lang);
+  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes, remedyNote };
 }
 function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {
   const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0)); let off = 0;
@@ -145,7 +142,7 @@ export function buildChartSvgMarkup(chart: ChartOutput, language: Language, layo
     const gs = chart.grahas.filter((g) => g.signIndex === sign);
     const aEl = sign === ascSign ? `<text x="${x + 92}" y="${y + 16}" text-anchor="end" font-size="11" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : "";
     const txt = gs.slice(0, 6).map((g, i) => `<text x="${x + (i < 4 ? 8 : 54)}" y="${y + 34 + (i % 4) * 14}" font-size="10.5" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join("");
-    return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">H${h} ${SIGN_SHORT[sign] ?? ""}</text>${aEl}${txt}`;
+    return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">${escXml(`${h} ${getRashiShort(sign, language)}`)}</text>${aEl}${txt}`;
   }).join("")}<rect x="100" y="100" width="200" height="200" fill="rgb(248,250,252)" stroke="rgb(203,213,225)" stroke-width="1"/></svg>`;
 }
 function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
@@ -157,7 +154,7 @@ function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
     for (const [sign, r, c] of SOUTH_SLOTS) {
       const x = ox + c * 100 * scale; const y = oy + (3 - r) * 100 * scale; const sz = 100 * scale;
       const gList = chart.grahas.filter((g) => g.signIndex === sign).map((g) => g.graha.slice(0, 2)).join(" ");
-      ops.push(`${x.toFixed(1)} ${y.toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)} re S`, `0.06 0.09 0.16 rg BT /F1 7 Tf ${(x + 4).toFixed(1)} ${(y + sz - 11).toFixed(1)} Td (H${((sign - ascSign + 12) % 12) + 1} ${SIGN_SHORT[sign] ?? ""}${sign === ascSign ? " Asc" : ""}) Tj ET`);
+      ops.push(`${x.toFixed(1)} ${y.toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)} re S`, `0.06 0.09 0.16 rg BT /F1 7 Tf ${(x + 4).toFixed(1)} ${(y + sz - 11).toFixed(1)} Td (H${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, "en")}${sign === ascSign ? " Asc" : ""}) Tj ET`);
       if (gList) ops.push(`BT /F1 7.5 Tf ${(x + 4).toFixed(1)} ${(y + sz - 24).toFixed(1)} Td (${escPdf(gList)}) Tj ET`);
     }
   }
@@ -169,7 +166,7 @@ function buildPdfLinesWithGuides(payload: PdfReportPayload): readonly string[] {
   const remedy = (payload.customRemedyNote ?? "").trim();
   if (remedy && !raw.some((l) => l.includes(`${remH}:`))) raw.push(`${remH}: ${formatIsoDatesInText(remedy)}`);
   if (hasConfiguredAiSummary(payload.aiSummary, payload.aiConfigured) && !raw.some((l) => l.includes(`${aiH}:`))) raw.push(`${aiH}: ${formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured))}`);
-  if (!raw.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) raw.push(`${gH}:`, ...getSectionMeaningGuide(payload.preset).map((g) => `- ${g}`));
+  if (!raw.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) raw.push(`${gH}:`, ...getSectionMeaningGuide(payload.preset, lang).map((g) => `- ${g}`));
   return raw.flatMap((line) => wrapTextLines(line, 92));
 }
 function assemblePdf(objects: readonly Uint8Array[]): Uint8Array {
@@ -203,7 +200,7 @@ function drawCanvasChart(ctx: CanvasRenderingContext2D, chart: ChartOutput, lang
     for (const [sign, r, c] of SOUTH_SLOTS) {
       const x = c * 100 * s; const y = r * 100 * s; const sz = 100 * s;
       ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(x, y, sz, sz); ctx.strokeRect(x, y, sz, sz);
-      ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 15px ${ff}`; ctx.fillText(`H${((sign - ascSign + 12) % 12) + 1} ${SIGN_SHORT[sign] ?? ""}`, x + 10, y + 24);
+      ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 15px ${ff}`; ctx.fillText(`${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, lang)}`, x + 10, y + 24);
       if (sign === ascSign) { ctx.fillStyle = "rgb(29,78,216)"; ctx.font = `700 16px ${ff}`; ctx.fillText(asc, x + sz - 42, y + 24); }
       ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `500 16px ${ff}`; chart.grahas.filter((g) => g.signIndex === sign).slice(0, 6).forEach((g, i) => ctx.fillText(token(g, lang), x + (i < 4 ? 12 : sz / 2 + 4), y + 52 + (i % 4) * 22));
     }
@@ -231,13 +228,13 @@ export function chartToPdfLines(chart: ChartOutput | undefined, summary: string,
   const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
   if (chart) {
     const d = buildDossierSections(chart, lang);
-    lines.push(`DOB: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `Dasha Balance: ${d.dashaBalance} | Active: ${formatIsoDatesInText(d.dashaActive)}`, `Numerology: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `H${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | H${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `Yoga/Dosha: ${y}`), `Remedy Guardrail: ${d.remedyNote}`);
+    lines.push(`${translate("ui.pdfLineDob", lang)}: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `${translate("ui.pdfLineBalance", lang)}: ${d.dashaBalance} | ${translate("ui.pdfLineActive", lang)}: ${formatIsoDatesInText(d.dashaActive)}`, `${translate("ui.pdfLineNumerology", lang)}: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | ${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `${translate("ui.pdfLineYoga", lang)}: ${y}`), `${translate("ui.pdfLineRemedy", lang)}: ${d.remedyNote}`);
   }
   const remedy = (customRemedyNote ?? "").trim();
   if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
   const isConf = aiConfigured ?? Boolean(aiSummary && aiSummary.trim().length > 0);
   if (hasConfiguredAiSummary(aiSummary, isConf)) lines.push(`${translate("print.aiSummaryHeading", lang)}: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, isConf))}`);
-  return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset).map((g) => `- ${g}`)];
+  return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset, lang).map((g) => `- ${g}`)];
 }
 export function downloadReportPdf(payload: PdfReportPayload): boolean {
   if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;

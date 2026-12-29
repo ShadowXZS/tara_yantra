@@ -56,11 +56,11 @@ const resolveCursor = (chart: ChartOutput, exp?: string): string =>
 function HouseControls(p: { readonly house: number; readonly lang: Language; readonly onSelectHouse: (h: number) => void }) {
   return (
     <div className="ty-insp-nav no-print">
-      <button type="button" className="ty-touch-target ty-insp-btn" aria-label="Previous house" onClick={() => p.onSelectHouse(((p.house + 10) % 12) + 1)}>←</button>
-      <select aria-label="Select house" className="ty-touch-target ty-insp-sel ty-numeric" value={p.house} onChange={(e) => p.onSelectHouse(Number(e.target.value))}>
+      <button type="button" className="ty-touch-target ty-insp-btn" aria-label={translate("ui.prevHouse", p.lang)} onClick={() => p.onSelectHouse(((p.house + 10) % 12) + 1)}>←</button>
+      <select aria-label={translate("ui.selectHouse", p.lang)} className="ty-touch-target ty-insp-sel ty-numeric" value={p.house} onChange={(e) => p.onSelectHouse(Number(e.target.value))}>
         {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{translate("chart.houseLabel", p.lang, { house: i + 1 })}</option>)}
       </select>
-      <button type="button" className="ty-touch-target ty-insp-btn" aria-label="Next house" onClick={() => p.onSelectHouse((p.house % 12) + 1)}>→</button>
+      <button type="button" className="ty-touch-target ty-insp-btn" aria-label={translate("ui.nextHouse", p.lang)} onClick={() => p.onSelectHouse((p.house % 12) + 1)}>→</button>
     </div>
   );
 }
@@ -74,7 +74,7 @@ function InspectorTabs(p: { readonly activeTab: InspectorTab; readonly lang: Lan
   };
   const activeIdx = Math.max(0, TABS.indexOf(p.activeTab));
   return (
-    <div role="tablist" aria-label="Inspector sections" className="ty-insp-tabs no-print">
+    <div role="tablist" aria-label={translate("ui.inspectorAria", p.lang)} className="ty-insp-tabs no-print">
       {TABS.map((tab, idx) => (
         <button key={tab} type="button" role="tab" aria-selected={p.activeTab === tab} className="ty-touch-target ty-insp-tab ty-seg-opt" onClick={() => p.onTabChange(tab)} onKeyDown={(e) => onKey(idx, e)}>
           {translate(`inspector.tabs.${tab}`, p.lang)}
@@ -132,8 +132,8 @@ export function HouseInspector(props: HouseInspectorProps) {
   return (
     <><style>{HOUSE_CSS}</style>
       {props.viewportMode === "mobile"
-        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label="Chart details" onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
-        : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} aria-label="Chart details" onKeyDown={onEsc}>{body}</aside>}
+        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
+        : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );
 }

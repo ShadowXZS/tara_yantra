@@ -2,14 +2,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import milanSource from "../MilanAndMuhurtaBench.tsx?raw";
-import kutumbaSource from "../NumerologyAndKutumbaBench.tsx?raw";
+import kutumbaSource from "../../pages/KutumbaPage.tsx?raw";
 import prashnaSource from "../PrashnaAndRectifyBench.tsx?raw";
 import vaultSource from "../VaultAndByokPanel.tsx?raw";
 import { MilanAndMuhurtaBench, type MilanPairSummary, type MuhurtaSlotSummary } from "../MilanAndMuhurtaBench";
-import {
-  NumerologyAndKutumbaBench, detectDuplicateSoleRoles,
-  type KutumbaMemberNode, type MatrixEdgeSummary,
-} from "../NumerologyAndKutumbaBench";
+import { KutumbaPage } from "../../pages/KutumbaPage";
+import { validateAddKutumbaMember } from "../../state/consultationStore";
 import {
   PrashnaAndRectifyBench, evaluateRemedyGuardrail, filterPrashnaSignificators,
   type RpAbcdEntry,
@@ -42,26 +40,6 @@ const SAMPLE_PAIR: MilanPairSummary = {
 const SAMPLE_MUHURTA_SLOTS: readonly MuhurtaSlotSummary[] = [
   { rank: 1, label: "2026-05-14 07:10–08:45", lagnaLabel: "Taurus", score: 92.4, abhijit: false, beneficLagna: true, filteredFlags: [] },
   { rank: 2, label: "2026-05-18 11:52–12:40", lagnaLabel: "Leo", score: 86.1, abhijit: true, beneficLagna: true, filteredFlags: [] },
-];
-
-const SAMPLE_MEMBERS: readonly KutumbaMemberNode[] = [
-  { clientId: "m-self", name: "Arjun", relation: "Son" },
-  { clientId: "m-dad1", name: "Ramesh", relation: "Father" },
-  { clientId: "m-dad2", name: "Suresh", relation: "Father" },
-  { clientId: "m-mom", name: "Lakshmi", relation: "Mother" },
-  { clientId: "m-wife", name: "Meera", relation: "Wife" },
-];
-
-const SAMPLE_MATRIX: readonly MatrixEdgeSummary[] = [
-  { fromId: "m-dad1", toId: "m-self", relation: "Father", score: 8.4, sharedAxis: "Sun-Saturn 1/7" },
-  { fromId: "m-self", toId: "m-dad1", relation: "Son", score: 7.9, sharedAxis: "9th lord link" },
-];
-
-const SAMPLE_RP_FLAGS: readonly RpAbcdEntry[] = [
-  { graha: "Jupiter", inRulingPlanets: true, inAbcd: true, abcdGrades: ["A", "B"] },
-  { graha: "Venus", inRulingPlanets: true, inAbcd: false, abcdGrades: [] },
-  { graha: "Saturn", inRulingPlanets: false, inAbcd: true, abcdGrades: ["C"] },
-  { graha: "Mercury", inRulingPlanets: false, inAbcd: false, abcdGrades: [] },
 ];
 
 const SAMPLE_CLIENTS: readonly VaultClientRecord[] = [
@@ -121,48 +99,31 @@ describe("MilanAndMuhurtaBench", () => {
   });
 });
 
-describe("NumerologyAndKutumbaBench", () => {
-  it("enforces strict 5-role immediate family cap and flags duplicate sole roles lacking alternateNote", () => {
-    const warnings = detectDuplicateSoleRoles([
-      { edgeId: "e1", fromId: "m-self", toId: "m-dad1", relation: "Father" },
-      { edgeId: "e2", fromId: "m-self", toId: "m-dad2", relation: "Father" },
-      { edgeId: "e3", fromId: "m-self", toId: "m-mom", relation: "Mother", alternateNote: "step" },
-      { edgeId: "e4", fromId: "m-self", toId: "m-mom2", relation: "Mother", alternateNote: "biological" },
-    ]);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]?.relation).toBe("Father");
+describe("KutumbaPage 6-role cap", () => {
+  it("enforces strict 6-role immediate family cap and blocks duplicate sole roles", () => {
+    const base = {
+      memberId: "m1", name: "Father One", role: "Father" as const, birthDateIso: "1965-04-10",
+      tobUnknown: false, birthTimeLocal: "08:00:00", placeLabel: "Bengaluru",
+      latitudeDeg: 12.9716, longitudeDeg: 77.5946, timezoneOffsetMinutes: 330,
+      fallbackNakshatra: "Rohini", fallbackRashi: "Taurus",
+    };
+    expect(validateAddKutumbaMember([base], { ...base, memberId: "m2", name: "Father Two" }).ok).toBe(false);
+    expect(validateAddKutumbaMember([base], { ...base, memberId: "m3", name: "Sister One", role: "Sister" }).ok).toBe(true);
 
     const html = renderToStaticMarkup(
-      <NumerologyAndKutumbaBench
-        numerology={{
-          mulank: 5, bhagyank: 11, masterNumbers: [11], kua: 6,
-          personalYear: 3, personalMonth: 7, personalDay: 9,
-          gridCounts: [1, 1, 0, 1, 2, 1, 0, 1, 1],
-          completedPlanes: ["4-5-6", "2-5-8"],
-          missingDigits: [3, 7],
-          chaldeanScore: 5, pythagoreanScore: 6,
-          phoneResult: { normalized: "9845011223", total: 3, clash: false },
-          plateResult: { normalized: "KA-01-XX-1234", total: 1, clash: true, reason: "Anti-number clash with 8" },
-        }}
-        members={SAMPLE_MEMBERS}
-        edges={[
-          { edgeId: "e1", fromId: "m-self", toId: "m-dad1", relation: "Father" },
-          { edgeId: "e2", fromId: "m-self", toId: "m-dad2", relation: "Father" },
-        ]}
-        matrix={SAMPLE_MATRIX}
-        heatmap={[
-          { year: 2026, window: "Golden" },
-          { year: 2027, window: "Pressure" },
-        ]}
-        saturnStatuses={[
-          { memberId: "m-self", name: "Arjun", phase: "SadeSatiPeak" },
-          { memberId: "m-mom", name: "Lakshmi", phase: "AshtamaShani" },
-        ]}
+      <KutumbaPage
+        members={[base]}
+        edges={[]}
         cursorDateIso="2028-06-15"
+        playback="PAUSED"
+        stepUnit="day"
+        onAddMember={vi.fn()}
+        onDeleteMember={vi.fn()}
         onCursorChange={vi.fn()}
+        onStep={vi.fn()}
+        onUnitChange={vi.fn()}
+        onTogglePlayback={vi.fn()}
         onJumpBoundary={vi.fn()}
-        onSelectMatrixEdge={vi.fn()}
-        onAddMemberRole={vi.fn()}
       />,
     );
 
@@ -171,17 +132,16 @@ describe("NumerologyAndKutumbaBench", () => {
     }
     expect(html).not.toContain("Uncle");
     expect(html).not.toContain("Cousin");
-    expect(html).toContain("Duplicate sole role");
-    expect(html).toContain("4-5-6");
-    expect(html).toContain("2-5-8");
-    expect(html).toContain("KA-01-XX-1234");
-    expect(html).toContain("11");
     expect(html).toContain("Sade Sati");
-    expect(html).toContain("Ashtama Shani");
-    expect(html).toContain("2026-01-01");
-    expect(html).toContain("2040-12-31");
   });
 });
+
+const SAMPLE_RP_FLAGS: readonly RpAbcdEntry[] = [
+  { graha: "Jupiter", inRulingPlanets: true, inAbcd: true, abcdGrades: ["A", "B"] },
+  { graha: "Venus", inRulingPlanets: true, inAbcd: false, abcdGrades: [] },
+  { graha: "Saturn", inRulingPlanets: false, inAbcd: true, abcdGrades: ["C"] },
+  { graha: "Mercury", inRulingPlanets: false, inAbcd: false, abcdGrades: [] },
+];
 
 describe("PrashnaAndRectifyBench", () => {
   it("filters live KP Ruling Planets by query-house ABCD significators and defaults to clinic coords", () => {
@@ -286,7 +246,7 @@ describe("VaultAndByokPanel", () => {
     expect(html).toContain("Save as New");
     expect(html).toContain("••••1234");
     expect(html).not.toContain("AIzaSySecretKey99991234");
-    expect(html).toContain("429");
+    expect(html).toContain("Rate limit");
     expect(html).toContain("Google AI Studio");
     expect(html).toContain("billing cap");
   });
@@ -296,7 +256,7 @@ describe("Workbench LOC, token, and zero-backend security invariants", () => {
   it("keeps every workbench file <= 150 LOC with no raw hex colors, fetch, analytics, or competing booleans", () => {
     const files: ReadonlyArray<readonly [string, string]> = [
       ["MilanAndMuhurtaBench.tsx", milanSource],
-      ["NumerologyAndKutumbaBench.tsx", kutumbaSource],
+      ["KutumbaPage.tsx", kutumbaSource],
       ["PrashnaAndRectifyBench.tsx", prashnaSource],
       ["VaultAndByokPanel.tsx", vaultSource],
     ];

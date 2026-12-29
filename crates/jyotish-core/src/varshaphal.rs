@@ -182,7 +182,7 @@ fn select_varshesh(adhikaris: &[PanchaAdhikariEntry], fallback: GrahaId) -> Grah
     let mut best: Option<(GrahaId, usize)> = None;
     for entry in adhikaris.iter().filter(|e| e.aspects_varsha_lagna) {
         let count = adhikaris.iter().filter(|e| e.graha == entry.graha).count();
-        if best.map_or(true, |(_, c)| count > c) {
+        if best.is_none_or(|(_, c)| count > c) {
             best = Some((entry.graha, count));
         }
     }

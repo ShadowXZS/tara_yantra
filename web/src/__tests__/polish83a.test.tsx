@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import chromeSrc from "../components/ConsultationChrome.tsx?raw";
+import sidebarSrc from "../components/SidebarNav.tsx?raw";
 import onboardingSrc from "../components/OnboardingForm.tsx?raw";
 import timelineSrc from "../components/GocharaDashaTimeline.tsx?raw";
 import geocoderSrc from "../data/geocoder.ts?raw";
 import timeTravelSrc from "../state/timeTravel.ts?raw";
-import { ConsultationChrome } from "../components/ConsultationChrome";
+import { SidebarNav } from "../components/SidebarNav";
 import { GocharaDashaTimeline, computeActiveDashaLabel, computeLiveGocharaSnapshot } from "../components/GocharaDashaTimeline";
 import { OnboardingForm } from "../components/OnboardingForm";
 import { buildManualLocation, geocodePlace, geocodePlaceWithStatus } from "../data/geocoder";
@@ -88,14 +88,14 @@ describe("Phase 8.3a Geocoder: online suggestions, privacy, timeout & offline fa
   });
 });
 
-describe("Phase 8.3a ConsultationChrome: no Reduce motion button or Drik Ganita subtitle", () => {
+describe("Phase 8.3a SidebarNav: no Reduce motion button or Drik Ganita subtitle", () => {
   it("renders /logo.svg + Tara Yantra title without Reduce motion button or subtitle badge", () => {
     const html = renderToStaticMarkup(
-      <ConsultationChrome
-        ayanamsha="Lahiri"
+      <SidebarNav
+        activePage="chart"
         language="en"
         reduceMotion="no-preference"
-        onReduceMotionChange={vi.fn()}
+        onNavigatePage={vi.fn()}
       />,
     );
     expect(html).toContain('<img src="/logo.svg"');
@@ -103,8 +103,6 @@ describe("Phase 8.3a ConsultationChrome: no Reduce motion button or Drik Ganita 
     expect(html).not.toContain("Reduce motion");
     expect(html).not.toContain("Resume motion");
     expect(html).not.toContain("Drik Ganita");
-    expect(html).toContain("prefers-reduced-motion: reduce");
-    expect(html).toContain("@media print");
   });
 });
 
@@ -249,7 +247,7 @@ describe("Phase 8.3a GocharaDashaTimeline: exact snapshot, boundary notice & LOC
 
   it("enforces strict LOC ceilings (<= 150 UI, <= 250 data/state) and zero raw hex in UI", () => {
     const uiFiles: ReadonlyArray<readonly [string, string]> = [
-      ["ConsultationChrome.tsx", chromeSrc],
+      ["SidebarNav.tsx", sidebarSrc],
       ["OnboardingForm.tsx", onboardingSrc],
       ["GocharaDashaTimeline.tsx", timelineSrc],
     ];

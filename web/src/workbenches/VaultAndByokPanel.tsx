@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { LLM_PROVIDERS, validateLlmConfig, type LlmModelMode, type LlmProviderId } from "../ai/llmClient";
+import { translate } from "../i18n/i18n";
 import { getExportPreviewFallback, getExportToastMessage } from "../prompts/buildExportBundle";
 import { hydrateVerifiedJyotishPrompt, type JyotishClientJsonInput } from "../prompts/masterJyotishPrompt";
 import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
@@ -47,7 +48,7 @@ const VP_CSS = `
 .ty-vp-pre{margin:0;padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-base);font-size:var(--text-caption);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
 .ty-vp-list{margin:0;padding-inline-start:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}.ty-vp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}.ty-vp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 `;
-const formatClientCount = (n: number): string => (n === 1 ? "1 client in local vault." : `${n} clients in local vault.`);
+const formatClientCount = (n: number, lang: Language): string => (n === 1 ? translate("ui.clientCountOne", lang) : translate("ui.clientCountMany", lang, { count: n }));
 const parseProvider = (val: string): ByokProvider => PROVIDER_LIST.find((p) => p === val) ?? "Gemini";
 const buildExportInput = (p: VaultAndByokPanelProps): JyotishClientJsonInput | null => {
   const fb = p.candidateClient ?? p.clients[0] ?? null;
@@ -55,46 +56,47 @@ const buildExportInput = (p: VaultAndByokPanelProps): JyotishClientJsonInput | n
   return p.clientJson.client || !fb ? p.clientJson : { ...p.clientJson, client: fb };
 };
 
-function DuplicatePrompt(p: { readonly matches: readonly DuplicateMatch[]; readonly onResolve: VaultAndByokPanelProps["onResolveDuplicate"] }) {
+function DuplicatePrompt(p: { readonly lang: Language; readonly matches: readonly DuplicateMatch[]; readonly onResolve: VaultAndByokPanelProps["onResolveDuplicate"] }) {
   const first = p.matches[0];
   if (!first) return null;
   return (
-    <div className="ty-vp-card" role="alert" aria-label="Duplicate client prompt">
-      <p className="ty-vp-pill ty-vp-warn">Matching record found ({first.reason}): {first.client.displayName} · {first.client.birthDateIso}</p>
+    <div className="ty-vp-card" role="alert" aria-label={translate("ui.updateExisting", p.lang)}>
+      <p className="ty-vp-pill ty-vp-warn">{translate("ui.duplicateFound", p.lang, { reason: first.reason, name: first.client.displayName, dob: first.client.birthDateIso })}</p>
       <div className="ty-vp-row">
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => p.onResolve("update_existing", first.client.clientId)}>Update Existing</button>
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => p.onResolve("save_as_new")}>Save as New</button>
+        <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => p.onResolve("update_existing", first.client.clientId)}>{translate("ui.updateExisting", p.lang)}</button>
+        <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => p.onResolve("save_as_new")}>{translate("ui.saveAsNew", p.lang)}</button>
       </div>
     </div>
   );
 }
-function ByokStatusBanner(p: { readonly state: ByokRequestState }) {
-  const { state } = p;
-  if (state.status === "IDLE") return <p className="ty-vp-muted">Optional. On Validate &amp; Save, the app discovers whatever text/chat model your key or endpoint allows.</p>;
-  if (state.status === "INITIALIZING" || state.status === "PROCESSING") return <p className="ty-vp-pill" role="status">Discovering allowed model from endpoint…</p>;
-  if (state.status === "SUCCESS") return <p className="ty-vp-pill ty-vp-ok" role="status">Validated · {state.data.modelId}</p>;
+function ByokStatusBanner(p: { readonly state: ByokRequestState; readonly lang: Language }) {
+  const { state, lang } = p;
+  if (state.status === "IDLE") return <p className="ty-vp-muted">{translate("ui.byokIdle", lang)}</p>;
+  if (state.status === "INITIALIZING" || state.status === "PROCESSING") return <p className="ty-vp-pill" role="status">{translate("ui.byokLoading", lang)}</p>;
+  if (state.status === "SUCCESS") return <p className="ty-vp-pill ty-vp-ok" role="status">{translate("ui.byokValid", lang, { model: state.data.modelId })}</p>;
   const is429 = state.error.code === "RateLimited" || state.error.message.includes("429");
-  return <p className="ty-vp-pill ty-vp-err" role="alert">{is429 ? "HTTP 429 rate limit reached — wait 60 seconds, lower request frequency, or review quota. " : `${state.error.message} `}{state.recoveryHint}</p>;
+  return <p className="ty-vp-pill ty-vp-err" role="alert">{is429 ? `${translate("ui.byok429", lang)} ` : `${state.error.message} `}{state.recoveryHint}</p>;
 }
 function VaultSection(props: VaultAndByokPanelProps) {
+  const lang: Language = props.language ?? props.clientJson?.language ?? "en";
   const query = props.searchQuery.trim().toLowerCase();
   const filtered = query ? props.clients.filter((c) => `${c.displayName} ${c.birthDateIso} ${c.phone ?? ""}`.toLowerCase().includes(query)) : props.clients;
   const duplicates = props.candidateClient ? findDuplicateClients(props.candidateClient, props.clients) : [];
   const fs = props.fsSupport ?? detectFileSystemSupport();
   const onFilePicked = (e: ChangeEvent<HTMLInputElement>): void => { const file = e.target.files?.[0]; if (file) props.onImportFile(file); };
   return (
-    <section className="ty-vp-card" aria-label="Client Vault and File Explorer">
-      <h2 className="ty-vp-title">Client Vault &amp; Snapshots</h2>
-      <div className="ty-vp-row"><input className="ty-touch-target ty-vp-input" type="search" aria-label="Search saved clients" placeholder="Search by name, birth date, or phone" value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} /></div>
-      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>Save Client</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>Save Snapshot</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : "Download JSON"}</button><label className="ty-touch-target ty-vp-btn">Import JSON<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label></div>
-      <DuplicatePrompt matches={duplicates} onResolve={props.onResolveDuplicate} />
-      <p className="ty-vp-muted ty-numeric">{formatClientCount(filtered.length)}</p>
-      {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {s.createdAtIso}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>Restore</button></div>)}
+    <section className="ty-vp-card" lang={lang} aria-label={translate("ui.vaultTitle", lang)}>
+      <h2 className="ty-vp-title">{translate("ui.vaultTitle", lang)}</h2>
+      <div className="ty-vp-row"><input className="ty-touch-target ty-vp-input" type="search" aria-label={translate("ui.searchClients", lang)} placeholder={translate("ui.searchClients", lang)} value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} /></div>
+      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>{translate("ui.saveClient", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>{translate("ui.saveSnapshot", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : translate("ui.exportJson", lang)}</button><label className="ty-touch-target ty-vp-btn">{translate("ui.importJson", lang)}<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label></div>
+      <DuplicatePrompt lang={lang} matches={duplicates} onResolve={props.onResolveDuplicate} />
+      <p className="ty-vp-muted ty-numeric">{formatClientCount(filtered.length, lang)}</p>
+      {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {s.createdAtIso}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>{translate("ui.restore", lang)}</button></div>)}
     </section>
   );
 }
 function ByokFormFields(p: {
-  readonly provider: ByokProvider; readonly endpointUrl: string; readonly draftKey: string; readonly masked: string;
+  readonly lang: Language; readonly provider: ByokProvider; readonly endpointUrl: string; readonly draftKey: string; readonly masked: string;
   readonly onProvider: (e: ChangeEvent<HTMLSelectElement>) => void; readonly onEndpoint: (v: string) => void;
   readonly onDraftKey: (v: string) => void; readonly onSave: () => void; readonly onClear: () => void;
 }) {
@@ -102,8 +104,8 @@ function ByokFormFields(p: {
   return (
     <>
       <div className="ty-vp-row"><select className="ty-touch-target ty-vp-input" style={{ flex: "0 0 190px", minWidth: 160 }} aria-label="BYOK provider" value={p.provider} onChange={p.onProvider}>{PROVIDER_LIST.map((x) => <option key={x} value={x}>{LLM_PROVIDERS[PROVIDER_MAP[x]].label}</option>)}</select><input className="ty-touch-target ty-vp-input" type="url" aria-label="BYOK endpoint URL" placeholder={meta.defaultEndpoint} value={p.endpointUrl} onChange={(e) => p.onEndpoint(e.target.value)} /></div>
-      <div className="ty-vp-row"><input className="ty-touch-target ty-vp-input" type="password" autoComplete="off" aria-label="BYOK API key" placeholder={meta.requiresApiKey ? "Paste API key" : "Optional key / proxy token"} value={p.draftKey} onChange={(e) => p.onDraftKey(e.target.value)} /></div>
-      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn ty-vp-btn-primary" onClick={p.onSave}>Validate &amp; Save</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={p.onClear}>Clear Key</button>{p.masked ? <span className="ty-vp-pill ty-numeric" aria-label="Masked API key">Active key: {p.masked}</span> : null}</div>
+      <div className="ty-vp-row"><input className="ty-touch-target ty-vp-input" type="password" autoComplete="off" aria-label="BYOK API key" placeholder={translate(meta.requiresApiKey ? "ui.pasteKey" : "ui.optionalKey", p.lang)} value={p.draftKey} onChange={(e) => p.onDraftKey(e.target.value)} /></div>
+      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn ty-vp-btn-primary" onClick={p.onSave}>{translate("ui.validateSave", p.lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={p.onClear}>{translate("ui.clearKey", p.lang)}</button>{p.masked ? <span className="ty-vp-pill ty-numeric" aria-label="Masked API key">{translate("ui.activeKey", p.lang, { masked: p.masked })}</span> : null}</div>
     </>
   );
 }
@@ -130,15 +132,15 @@ function ByokSection(props: VaultAndByokPanelProps) {
     void validateLlmConfig({ provider: PROVIDER_MAP[provider], endpointUrl: ep, apiKey: key }).then((res) => { setLocalState(res); if (res.status === "SUCCESS") { props.onSaveByok(provider, key, { modelId: res.data.modelId, endpointUrl: ep }); setDraftKey(""); } });
   };
   return (
-    <section id="byok-settings-panel" tabIndex={-1} className="ty-vp-card" aria-label="Interpretation and Optional AI Key">
-      <h2 className="ty-vp-title">Interpretation &amp; Optional AI Key</h2>
-      {props.offlineSummary ? <p className="ty-vp-pill ty-vp-ok">Local Rule Summary: {props.offlineSummary}</p> : null}
-      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={onCopy}>Copy JSON + Prompt</button><span className="ty-vp-muted">{toast.status === "IDLE" ? "Excludes API keys and backups." : ""}</span></div>
+    <section id="byok-settings-panel" tabIndex={-1} className="ty-vp-card" lang={lang} aria-label={translate("ui.byokTitle", lang)}>
+      <h2 className="ty-vp-title">{translate("ui.byokTitle", lang)}</h2>
+      {props.offlineSummary ? <p className="ty-vp-pill ty-vp-ok">{props.offlineSummary}</p> : null}
+      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={onCopy}>{translate("ui.copyJsonPrompt", lang)}</button><span className="ty-vp-muted">{toast.status === "IDLE" ? translate("ui.excludeSecrets", lang) : ""}</span></div>
       {toast.status !== "IDLE" ? <p className={`ty-vp-pill ${toast.status === "WARNING" ? "ty-vp-warn" : "ty-vp-ok"}`} data-export-toast={toast.status} role={toast.status === "WARNING" ? "alert" : "status"} aria-live={toast.status === "WARNING" ? "assertive" : "polite"}>{toast.message}</p> : null}
-      <details><summary className="ty-vp-muted" style={{ cursor: "pointer" }}>Master Analytical Jyotish &amp; Numerology Engine</summary><pre className="ty-vp-pre">{previewText}</pre></details>
-      <ol className="ty-vp-list" aria-label="BYOK setup guide">{AI_STUDIO_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
-      <ByokFormFields provider={provider} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} onProvider={onProvider} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onSave={onSave} onClear={() => { setLocalState(null); props.onClearByok(); }} />
-      <ByokStatusBanner state={localState ?? props.byokState} />
+      <details><summary className="ty-vp-muted" style={{ cursor: "pointer" }}>{translate("ui.promptTitle", lang)}</summary><pre className="ty-vp-pre">{previewText}</pre></details>
+      {lang === "en" ? <ol className="ty-vp-list" aria-label="BYOK setup guide">{AI_STUDIO_STEPS.map((s) => <li key={s}>{s}</li>)}</ol> : null}
+      <ByokFormFields lang={lang} provider={provider} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} onProvider={onProvider} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onSave={onSave} onClear={() => { setLocalState(null); props.onClearByok(); }} />
+      <ByokStatusBanner lang={lang} state={localState ?? props.byokState} />
     </section>
   );
 }

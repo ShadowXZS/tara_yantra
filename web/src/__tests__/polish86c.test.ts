@@ -350,7 +350,8 @@ describe("Phase 8.6c masterJyotishPrompt & VaultAndByokPanel integration", () =>
     expect(blankHtml).not.toContain("&quot;client&quot;: null");
     expect(blankHtml).not.toMatch(/not provided/i);
     expect(blankHtml).not.toContain("{{");
-    expect(blankHtml).toContain("Master Analytical Jyotish &amp; Numerology Engine");
+    expect(blankHtml).toContain("ಜ್ಯೋತಿಷ್ಯ ಮತ್ತು ಸಂಖ್ಯಾಶಾಸ್ತ್ರ ವಿಶ್ಲೇಷಣಾ ಸೂಚನೆ");
+    expect(blankHtml).not.toContain("Master Analytical Jyotish");
   });
 });
 

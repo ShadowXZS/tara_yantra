@@ -175,7 +175,7 @@ fn evaluate_day_windows(
             is_abhijit, is_benefic_lagna: benefic_lagna, is_rikta: ctx.is_rikta,
             score: score_slot(req.event, ctx.vara, is_abhijit, benefic_lagna, ctx.is_rikta, ctx.family_bonus),
         };
-        if best.map_or(true, |b| cand.score > b.score) { best = Some(cand); }
+        if best.is_none_or(|b| cand.score > b.score) { best = Some(cand); }
     }
     if let Some(b) = best { out.push(b); }
     Ok(())

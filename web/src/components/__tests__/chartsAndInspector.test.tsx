@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import southSource from "../SouthIndianChart.tsx?raw";
 import northSource from "../NorthIndianChart.tsx?raw";
 import inspectorSource from "../HouseInspector.tsx?raw";
-import chromeSource from "../ConsultationChrome.tsx?raw";
+import sidebarSource from "../SidebarNav.tsx?raw";
 import { SouthIndianChart } from "../SouthIndianChart";
 import { NorthIndianChart } from "../NorthIndianChart";
 import { HouseInspector } from "../HouseInspector";
-import { ConsultationChrome } from "../ConsultationChrome";
+import { SidebarNav } from "../SidebarNav";
 import type { ChartOutput, ImmediateRelation, GrahaId } from "../../types/contracts";
 import type { StorageLike } from "../../storage/localPrefs";
 
@@ -127,7 +127,7 @@ describe("SouthIndianChart and NorthIndianChart", () => {
     for (const html of [southHtml, northHtml]) {
       expect(html).toContain('data-conjunction="true"');
       expect(html).toContain("±5°");
-      expect(html).toContain("radialGradient");
+      expect(html).toContain("ty-edge-beam");
       expect(html).toContain('data-chalit-shift="true"');
       expect(html).toContain("⇆");
       expect(html).toContain('data-sandhi="true"');
@@ -187,7 +187,7 @@ describe("HouseInspector responsive layout & deep details", () => {
       <HouseInspector
         chart={SAMPLE_CHART}
         language="en"
-        selectedHouseNumber={1}
+        selectedHouseNumber={12}
         selectedGraha={null}
         activeTab="planets"
         sheetDetent="full"
@@ -203,33 +203,30 @@ describe("HouseInspector responsive layout & deep details", () => {
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain('data-detent="full"');
     expect(html).toContain('aria-selected="true"');
-    expect(html).toContain("Collapse details");
+    expect(html).toContain("House 12");
     expect(html).toContain("Gandanta");
   });
 });
 
-describe("ConsultationChrome single-source logo, motion toggle, and print/reduced-motion safety", () => {
-  it("renders /logo.svg without duplicate inline SVG logos and shows Drik Ganita badge", () => {
+describe("SidebarNav single-source logo and clean chrome", () => {
+  it("renders /logo.svg without duplicate inline SVG logos", () => {
     const storage = createMemoryStorage();
     const html = renderToStaticMarkup(
-      <ConsultationChrome
-        ayanamsha="Lahiri"
+      <SidebarNav
+        activePage="chart"
         language="en"
         reduceMotion="reduce"
-        birthTimeApproximate
-        onReduceMotionChange={vi.fn()}
+        onNavigatePage={vi.fn()}
         storage={storage}
       />,
     );
 
     expect(html).toContain('<img src="/logo.svg"');
     expect(html).not.toContain("<svg");
-    expect(html).toContain("Drik Ganita • Swiss Ephemeris • Lahiri");
-    expect(html).toContain("Approximate birth time");
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("Tara Yantra");
     expect(html).toContain("ty-touch-target");
-    expect(html).toContain("prefers-reduced-motion: reduce");
-    expect(html).toContain("@media print");
+    expect(html).not.toContain("Drik Ganita");
+    expect(html).not.toContain("Reduce motion");
   });
 
   it("keeps all component files <= 150 LOC and free of raw hex colors or fetch/analytics calls", () => {
@@ -237,7 +234,7 @@ describe("ConsultationChrome single-source logo, motion toggle, and print/reduce
       ["SouthIndianChart.tsx", southSource],
       ["NorthIndianChart.tsx", northSource],
       ["HouseInspector.tsx", inspectorSource],
-      ["ConsultationChrome.tsx", chromeSource],
+      ["SidebarNav.tsx", sidebarSource],
     ];
     for (const [file, content] of sources) {
       const lines = content.split("\n").length;

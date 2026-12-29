@@ -210,7 +210,7 @@ fn is_kendra_dist(d: u8) -> bool { matches!(d, 0 | 3 | 6 | 9) }
 fn is_dusthana(h: u8) -> bool { matches!(h, 6 | 8 | 12) }
 fn arc_sep(a: f64, b: f64) -> f64 { let d = normalize_deg(a - b); if d > 180.0 { 360.0 - d } else { d } }
 fn find(gs: &[GrahaPosition], g: GrahaId) -> Option<&GrahaPosition> { gs.iter().find(|p| p.graha == g) }
-fn req<'a>(gs: &'a [GrahaPosition], g: GrahaId) -> Result<&'a GrahaPosition, DomainError> {
+fn req(gs: &[GrahaPosition], g: GrahaId) -> Result<&GrahaPosition, DomainError> {
     find(gs, g).ok_or_else(|| invalid_err("required graha missing from chart", "grahas"))
 }
 fn finding(kind: YogaKind, name: &str, category: FindingCategory, involved_grahas: Vec<GrahaId>, raw_present: bool, cancellation_reasons: Vec<String>, summary: &str) -> YogaFinding {

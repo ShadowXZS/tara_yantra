@@ -285,8 +285,8 @@ describe("Phase 8.6e Client-scoped persistence, Clear Family Records guard & Mil
     );
     expect(html).toContain("Save Family Member");
     expect(html).toContain("Clear Family Records");
-    expect(kutumbaSrc).toContain("Confirm Clear");
-    expect(kutumbaSrc).toContain("Cancel");
+    expect(kutumbaSrc).toContain("ui.confirmClear");
+    expect(kutumbaSrc).toContain("ui.cancel");
     expect(html).toContain("12/02/1964");
     expect(html).toContain("24/08/1996");
 
@@ -307,7 +307,7 @@ describe("Phase 8.6e Client-scoped persistence, Clear Family Records guard & Mil
         aiModelId="gemini-2.0-flash"
       />,
     );
-    expect(html).toContain("AI Family Summary");
+    expect(html).toContain("Family Reading (Kutumba)");
     expect(html).toContain("Update AI Summary");
     expect(html).toContain("What This Means for Your Family");
     expect(insightsSrc).toContain("generateLlmInsight");

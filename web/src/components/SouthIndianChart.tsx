@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import { formatCompactRelationGraha, getAscendantGlyph, getRetrogradeGlyph, translate } from "../i18n/i18n";
+import { formatCompactRelationGraha, getAscendantGlyph, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, ImmediateRelation, Language } from "../types/contracts";
 
 export interface FamilyChartMarker { readonly relation: ImmediateRelation; readonly graha: GrahaId; readonly signIndex: number; }
@@ -17,9 +17,6 @@ const SIGN_SLOTS: ReadonlyArray<{ readonly sign: number; readonly r: number; rea
   { sign: 10, r: 1, c: 0 }, { sign: 3, r: 1, c: 3 }, { sign: 9, r: 2, c: 0 }, { sign: 4, r: 2, c: 3 },
   { sign: 8, r: 3, c: 0 }, { sign: 7, r: 3, c: 1 }, { sign: 6, r: 3, c: 2 }, { sign: 5, r: 3, c: 3 },
 ];
-const SIGN_SHORT = ["Ar", "Ta", "Ge", "Ca", "Le", "Vi", "Li", "Sc", "Sa", "Cp", "Aq", "Pi"] as const;
-const RASHI_NAMES = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
-const NAK_NAMES = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
 
 export function hasTightConjunction(grahas: readonly GrahaPosition[]): boolean {
   for (let i = 0; i < grahas.length; i += 1) {
@@ -56,33 +53,34 @@ function moveGridFocus(current: number, key: string): number | null {
   return target >= 0 ? target : null;
 }
 function cellLabel(house: number, sign: string, asc: string | null, ev: ChartEventFlags, chalit: boolean, lang: Language): string {
-  return `${translate("chart.houseLabel", lang, { house })} ${sign}${asc ? ` ${asc}` : ""}${ev.conjunction ? " ±5°" : ""}${chalit ? " Chalit shift" : ""}${ev.sandhi ? " Sandhi" : ""}${ev.timelineShift ? " Shift" : ""}`;
+  return `${translate("chart.houseLabel", lang, { house })} ${sign}${asc ? ` ${asc}` : ""}${ev.conjunction ? " ±5°" : ""}${chalit ? ` ${translate("chartView.chalitShiftCue", lang)}` : ""}${ev.sandhi ? ` ${translate("chartView.sandhiCue", lang)}` : ""}${ev.timelineShift ? ` ${translate("chartView.shiftCue", lang)}` : ""}`;
 }
-function resolveClientDisplay(clientName: string | undefined, clientId: string): string {
+function resolveClientDisplay(clientName: string | undefined, clientId: string, lang: Language): string {
   const explicit = clientName?.trim();
   if (explicit) return explicit.length > 22 ? `${explicit.slice(0, 21)}…` : explicit;
   const clean = clientId.trim();
-  if (!clean || clean === "primary" || /^c-?\d+$/i.test(clean)) return "Natal Chart";
+  if (!clean || clean === "primary" || /^c-?\d+$/i.test(clean)) return translate("chartView.natalChart", lang);
   const titled = clean.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return titled.length > 22 ? `${titled.slice(0, 21)}…` : titled;
 }
-function SouthCenterEmblem(p: { readonly chart: ChartOutput; readonly ascSign: number; readonly clientName?: string | undefined }) {
+function SouthCenterEmblem(p: { readonly chart: ChartOutput; readonly ascSign: number; readonly lang: Language; readonly clientName?: string | undefined }) {
   const moon = p.chart.grahas.find((g) => g.graha === "Moon"); const lagnaDeg = (((p.chart.ascendantDeg % 30) + 30) % 30).toFixed(1);
-  const lagnaName = RASHI_NAMES[p.ascSign] ?? "Aries"; const moonSign = moon ? (RASHI_NAMES[moon.signIndex] ?? "Aries") : "Pending";
-  const nakText = moon ? `${NAK_NAMES[moon.nakshatraIndex] ?? "Ashwini"} · Pada ${moon.pada}` : "Pending"; const name = resolveClientDisplay(p.clientName, p.chart.input.clientId);
+  const lagnaName = getRashiName(p.ascSign, p.lang); const moonSign = moon ? getRashiName(moon.signIndex, p.lang) : translate("chartView.pending", p.lang);
+  const nakText = moon ? `${getNakshatraName(moon.nakshatraIndex, p.lang)} · ${translate("chartView.padaLabel", p.lang, { pada: moon.pada })}` : translate("chartView.pending", p.lang);
+  const name = resolveClientDisplay(p.clientName, p.chart.input.clientId, p.lang);
   return (
-    <g data-center-emblem="true" aria-label={`${name}, Lagna ${lagnaName}, Moon ${moonSign}, ${nakText}`}>
+    <g data-center-emblem="true" aria-label={`${name}, ${translate("chartView.lagna", p.lang)} ${lagnaName}, ${translate("chartView.moonSign", p.lang)} ${moonSign}, ${nakText}`}>
       <rect x={100} y={100} width={200} height={200} fill="var(--color-surface-base)" stroke="var(--color-border-standard)" strokeWidth={1} />
       <rect x={110} y={110} width={180} height={180} rx={8} fill="var(--color-surface-elevated)" stroke="var(--color-border-subtle)" strokeWidth={1} />
       <line x1={142} y1={110} x2={258} y2={110} stroke="var(--color-border-accent)" strokeWidth={2} />
       <image href="/logo.svg" x={186} y={118} width={28} height={28} />
       <text x={200} y={162} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--color-text-primary)">{name}</text>
       <line x1={128} y1={172} x2={272} y2={172} stroke="var(--color-border-subtle)" strokeWidth={1} />
-      <text x={200} y={190} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">LAGNA</text>
+      <text x={200} y={190} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">{translate("chartView.lagna", p.lang)}</text>
       <text x={200} y={206} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-text-accent)" className="ty-numeric">{`${lagnaName} · ${lagnaDeg}°`}</text>
-      <text x={200} y={226} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">MOON SIGN</text>
+      <text x={200} y={226} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">{translate("chartView.moonSign", p.lang)}</text>
       <text x={200} y={242} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-text-primary)">{moonSign}</text>
-      <text x={200} y={262} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">NAKSHATRA</text>
+      <text x={200} y={262} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-text-muted)">{translate("chartView.nakshatra", p.lang)}</text>
       <text x={200} y={278} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--color-text-primary)" className="ty-numeric">{nakText}</text>
     </g>
   );
@@ -97,7 +95,7 @@ function SouthCell(props: {
   const x = props.slot.c * 100; const y = props.slot.r * 100;
   const ev = getChartEventFlags(props.grahas, props.chart, props.isSelected, props.timelineShift);
   const chalit = props.grahas.some((g) => isGrahaChalitShifted(g, props.chart, props.chalitMap));
-  const asc = props.isAsc ? getAscendantGlyph(props.language) : null; const signCode = SIGN_SHORT[props.slot.sign] ?? "";
+  const asc = props.isAsc ? getAscendantGlyph(props.language) : null; const signCode = getRashiShort(props.slot.sign, props.language);
   return (
     <g role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={cellLabel(props.houseNumber, signCode, asc, ev, chalit, props.language)} aria-pressed={props.isSelected}
       data-house={props.houseNumber} data-sign-index={props.slot.sign} data-conjunction={ev.conjunction ? "true" : "false"}
@@ -136,7 +134,7 @@ export function SouthIndianChart(props: ChartCommonProps) {
           const houseNumber = ((slot.sign - ascSign + 12) % 12) + 1;
           return <SouthCell key={slot.sign} slot={slot} houseNumber={houseNumber} isAsc={slot.sign === ascSign} isSelected={props.selectedHouseNumber === houseNumber} isFocused={focusIdx === idx} timelineShift={Boolean(props.timelineShiftHouses?.includes(houseNumber))} grahas={props.chart.grahas.filter((g) => g.signIndex === slot.sign)} markers={(props.familyMarkers ?? []).filter((m) => m.signIndex === slot.sign)} chart={props.chart} language={props.language} chalitMap={props.chalitSignByGraha ?? {}} onSelect={() => { setFocusIdx(idx); props.onSelectHouse(houseNumber); }} onKeyDown={(e) => handleKey(idx, houseNumber, e)} />;
         })}
-        <SouthCenterEmblem chart={props.chart} ascSign={ascSign} clientName={props.clientName} />
+        <SouthCenterEmblem chart={props.chart} ascSign={ascSign} lang={props.language} clientName={props.clientName} />
       </svg>
     </section>
   );

@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import { formatCompactRelationGraha, getAscendantGlyph, translate } from "../i18n/i18n";
+import { formatCompactRelationGraha, getAscendantGlyph, getRashiName, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
 import {
   formatGrahaToken,
@@ -33,8 +33,8 @@ const DIAMOND_SLOTS: readonly DiamondSlot[] = [
 ];
 
 function diamondLabel(slot: DiamondSlot, signIndex: number, ascGlyph: string | null, ev: ChartEventFlags, chalit: boolean, lang: Language): string {
-  const base = `${translate("chart.houseLabel", lang, { house: slot.house })} sign ${signIndex + 1}`;
-  return `${base}${ascGlyph ? ` ${ascGlyph}` : ""}${ev.conjunction ? " ±5°" : ""}${chalit ? " Chalit shift" : ""}${ev.sandhi ? " Sandhi" : ""}${ev.timelineShift ? " Shift" : ""}`;
+  const base = `${translate("chart.houseLabel", lang, { house: slot.house })} ${getRashiName(signIndex, lang)}`;
+  return `${base}${ascGlyph ? ` ${ascGlyph}` : ""}${ev.conjunction ? " ±5°" : ""}${chalit ? ` ${translate("chartView.chalitShiftCue", lang)}` : ""}${ev.sandhi ? ` ${translate("chartView.sandhiCue", lang)}` : ""}${ev.timelineShift ? ` ${translate("chartView.shiftCue", lang)}` : ""}`;
 }
 
 function NorthCell(props: {

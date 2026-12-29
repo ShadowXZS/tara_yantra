@@ -259,6 +259,9 @@ describe("Phase 8.5a LLM Client routing, Ollama, timeouts & 429 handling", () =>
       expect(String(url)).not.toContain("AIzaSecret9999");
       const headers = new Headers(init?.headers);
       expect(headers.get("x-goog-api-key")).toBe("AIzaSecret9999");
+      if (String(url).endsWith("/models")) {
+        return new Response(JSON.stringify({ models: [{ name: "models/test-gen", supportedGenerationMethods: ["generateContent"] }] }), { status: 200 });
+      }
       return new Response(
         JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gemini insight." }] } }] }),
         { status: 200 },
@@ -270,7 +273,10 @@ describe("Phase 8.5a LLM Client routing, Ollama, timeouts & 429 handling", () =>
     );
     expect(gemRes.status).toBe("SUCCESS");
 
-    const rateFetch = vi.fn<typeof fetch>(async () => new Response("Too many requests", { status: 429 }));
+    const rateFetch = vi.fn<typeof fetch>(async (url) => {
+      if (String(url).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "test-chat" }] }), { status: 200 });
+      return new Response("Too many requests", { status: 429 });
+    });
     const rateRes = await generateLlmInsight(
       { config: { provider: "openai", apiKey: "sk-test-1234" }, userPrompt: "Hi" },
       rateFetch,
@@ -283,12 +289,14 @@ describe("Phase 8.5a LLM Client routing, Ollama, timeouts & 429 handling", () =>
     }
 
     const abortFetch = vi.fn<typeof fetch>(
-      async (_url, init) =>
-        new Promise<Response>((_resolve, reject) => {
+      async (url, init) => {
+        if (String(url).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "test-claude" }] }), { status: 200 });
+        return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => {
             reject(new DOMException("Aborted", "AbortError"));
           });
-        }),
+        });
+      },
     );
     const timeoutRes = await generateLlmInsight(
       { config: { provider: "anthropic", apiKey: "sk-ant-1234", timeoutMs: 15 }, userPrompt: "Hi" },
@@ -343,8 +351,7 @@ describe("Phase 8.5a AiInsightCard & VaultAndByokPanel UI", () => {
       />,
     );
     expect(unconfHtml.toLowerCase()).toContain("api key");
-    expect(unconfHtml.toLowerCase()).toContain("ollama");
-    expect(unconfHtml).toContain("BYOK");
+    expect(unconfHtml).toContain("Open API Key Settings");
 
     const okHtml = renderToStaticMarkup(
       <AiInsightCard

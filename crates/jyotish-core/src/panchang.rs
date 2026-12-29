@@ -133,33 +133,33 @@ fn collect_decade_transits(eph: &Ephemeris, start_jd: f64, end_jd: f64, moon_sig
     for (g, b) in DECADE_BODIES {
         let init = eph.calc_ut(start_jd, b, SID_FLAGS).map_err(swe_err)?;
         let (mut prev_s, mut prev_rx, mut jd) = (sign_index(init.data[0]), init.data[3] < 0.0, start_jd);
-        if g == GrahaId::Saturn { push_saturn_phase(prev_s, moon_sign, a_iso, a_iso, e_iso, &mut out); }
+        if g == GrahaId::Saturn { push_saturn_phase(prev_s, moon_sign, a_iso, (a_iso, e_iso), &mut out); }
         while jd < end_jd {
             let next_jd = (jd + 10.0).min(end_jd); let cur = eph.calc_ut(next_jd, b, SID_FLAGS).map_err(swe_err)?;
             let (s, rx) = (sign_index(cur.data[0]), cur.data[3] < 0.0);
             if s != prev_s {
                 let t_iso = jd_to_iso_date(bisect_crossing(eph, b, jd, next_jd, s, true)?);
-                push_tl_ev(TimelineBoundaryKind::TransitShift, t_iso.clone(), Some(g), Some(s), format!("{g:?} Enters {}", SIGN_NAMES[usize::from(s)]), a_iso, e_iso, &mut out);
-                if g == GrahaId::Saturn { push_saturn_phase(s, moon_sign, &t_iso, a_iso, e_iso, &mut out); }
+                push_tl_ev(TimelineBoundaryKind::TransitShift, t_iso.clone(), Some(g), Some(s), format!("{g:?} Enters {}", SIGN_NAMES[usize::from(s)]), (a_iso, e_iso), &mut out);
+                if g == GrahaId::Saturn { push_saturn_phase(s, moon_sign, &t_iso, (a_iso, e_iso), &mut out); }
             }
             if rx != prev_rx {
                 let t_iso = jd_to_iso_date(bisect_crossing(eph, b, jd, next_jd, 0, false)?);
-                push_tl_ev(TimelineBoundaryKind::RetrogradeStation, t_iso, Some(g), Some(s), format!("{g:?} {}", if rx { "Retrograde" } else { "Direct" }), a_iso, e_iso, &mut out);
+                push_tl_ev(TimelineBoundaryKind::RetrogradeStation, t_iso, Some(g), Some(s), format!("{g:?} {}", if rx { "Retrograde" } else { "Direct" }), (a_iso, e_iso), &mut out);
             }
             (jd, prev_s, prev_rx) = (next_jd, s, rx);
         }
     }
     Ok(out)
 }
-fn push_saturn_phase(sat_sign: u8, moon_sign: u8, iso: &str, a_iso: &str, e_iso: &str, out: &mut Vec<TimelineBoundaryEvent>) {
+fn push_saturn_phase(sat_sign: u8, moon_sign: u8, iso: &str, bounds: (&str, &str), out: &mut Vec<TimelineBoundaryEvent>) {
     let hit = match (i32::from(sat_sign) - i32::from(moon_sign)).rem_euclid(12) {
         11 => Some((TimelineBoundaryKind::SadeSatiPhase, "Sade Sati: Rising")), 0 => Some((TimelineBoundaryKind::SadeSatiPhase, "Sade Sati: Peak")),
         1 => Some((TimelineBoundaryKind::SadeSatiPhase, "Sade Sati: Setting")), 7 => Some((TimelineBoundaryKind::AshtamaShaniPhase, "Ashtama Shani")), _ => None,
     };
-    if let Some((kind, lbl)) = hit { push_tl_ev(kind, iso.to_string(), Some(GrahaId::Saturn), Some(sat_sign), lbl.to_string(), a_iso, e_iso, out); }
+    if let Some((kind, lbl)) = hit { push_tl_ev(kind, iso.to_string(), Some(GrahaId::Saturn), Some(sat_sign), lbl.to_string(), bounds, out); }
 }
-fn push_tl_ev(kind: TimelineBoundaryKind, iso_date: String, graha: Option<GrahaId>, sign_index: Option<u8>, label: String, a_iso: &str, e_iso: &str, out: &mut Vec<TimelineBoundaryEvent>) {
-    if iso_date.as_str() >= a_iso && iso_date.as_str() <= e_iso { let display_date = format_display_date(&iso_date); out.push(TimelineBoundaryEvent { kind, iso_date, display_date, label, graha, sign_index }); }
+fn push_tl_ev(kind: TimelineBoundaryKind, iso_date: String, graha: Option<GrahaId>, sign_index: Option<u8>, label: String, bounds: (&str, &str), out: &mut Vec<TimelineBoundaryEvent>) {
+    if iso_date.as_str() >= bounds.0 && iso_date.as_str() <= bounds.1 { let display_date = format_display_date(&iso_date); out.push(TimelineBoundaryEvent { kind, iso_date, display_date, label, graha, sign_index }); }
 }
 fn collect_eclipses(eph: &Ephemeris, start: f64, end: f64, out: &mut Vec<TimelineMarker>) -> Result<(), DomainError> {
     for (is_solar, kind, label) in [(true, TimelineMarkerKind::SolarEclipse, "Solar Eclipse"), (false, TimelineMarkerKind::LunarEclipse, "Lunar Eclipse")] {

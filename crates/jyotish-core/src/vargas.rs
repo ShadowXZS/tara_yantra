@@ -86,7 +86,7 @@ pub fn compute_all_vargas(asc_deg: f64, grahas: &[GrahaPosition]) -> Result<Vec<
 }
 
 fn map_varga_inner(varga: VargaId, s: u8, d: f64) -> (u8, f64) {
-    let odd = s % 2 == 0; // Aries(0) is 1st (odd) sign; Taurus(1) is 2nd (even) sign.
+    let odd = s.is_multiple_of(2); // Aries(0) is 1st (odd) sign; Taurus(1) is 2nd (even) sign.
     match varga {
         VargaId::D1 => (s, d),
         VargaId::D2 => uniform(d, 2, |p| match (odd, p) { (true, 0) | (false, 1) => 4, _ => 3 }),

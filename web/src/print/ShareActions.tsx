@@ -54,6 +54,20 @@ async function writeClipboard(url: string, handler?: (url: string) => void | Pro
   return false;
 }
 
+const STATUS_KEYS: Record<Exclude<ActionStatus, "idle">, string> = {
+  copied: "print.linkCopied", pdf_done: "print.pdfDownloaded", failed: "print.actionFailed",
+};
+
+function triggerPdfExport(props: ShareActionsProps, layout: ChartLayout): boolean {
+  if (props.onDownloadPdf) { props.onDownloadPdf(); return true; }
+  return downloadReportPdf({
+    title: props.title, subtitle: props.presetLabel, language: props.language,
+    clinicLine: props.letterhead.clinicName || translate("app.name", props.language),
+    lines: chartToPdfLines(props.chart, props.summary, props.language),
+    ...(props.chart ? { chart: props.chart, chartLayout: layout, chartSvg: buildChartSvgMarkup(props.chart, props.language, layout) } : {}),
+  });
+}
+
 export function ShareActions(props: ShareActionsProps) {
   const [status, setStatus] = useState<ActionStatus>("idle");
   const lang = props.language;
@@ -63,36 +77,18 @@ export function ShareActions(props: ShareActionsProps) {
     ...(props.recipientPhone ? { phone: props.recipientPhone } : {}),
     title: props.title, presetLabel: props.presetLabel, summary: props.summary, shareUrl: magicUrl,
   });
-  const handleCopy = async (): Promise<void> => {
-    setStatus((await writeClipboard(magicUrl, props.onCopyMagicLink)) ? "copied" : "failed");
-  };
-  const handleDownloadPdf = (): void => {
-    if (props.onDownloadPdf) { props.onDownloadPdf(); setStatus("pdf_done"); return; }
-    const ok = downloadReportPdf({
-      title: props.title, subtitle: props.presetLabel, language: lang,
-      clinicLine: props.letterhead.clinicName || "Tara Yantra",
-      lines: chartToPdfLines(props.chart, props.summary),
-      ...(props.chart ? { chart: props.chart, chartLayout: layout, chartSvg: buildChartSvgMarkup(props.chart, lang, layout) } : {}),
-    });
-    setStatus(ok ? "pdf_done" : "failed");
-  };
-  const statusMsg = status === "copied"
-    ? translate("print.linkCopied", lang)
-    : status === "pdf_done"
-      ? translate("print.pdfDownloaded", lang)
-      : translate("print.actionFailed", lang);
   return (
     <div className="ty-share-bar no-print" role="group" aria-label={translate("print.shareGroup", lang)} lang={lang}>
-      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={handleDownloadPdf}>
+      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" onClick={() => setStatus(triggerPdfExport(props, layout) ? "pdf_done" : "failed")}>
         {translate("print.downloadPdf", lang)}
       </button>
       <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">
         {translate("print.shareWhatsapp", lang)}
       </a>
-      <button type="button" className="ty-touch-target ty-share-btn" onClick={() => { void handleCopy(); }}>
+      <button type="button" className="ty-touch-target ty-share-btn" onClick={() => { void writeClipboard(magicUrl, props.onCopyMagicLink).then((ok) => setStatus(ok ? "copied" : "failed")); }}>
         {translate("print.copyMagicLink", lang)}
       </button>
-      {status !== "idle" ? <p className="ty-share-status" role="status" aria-live="polite">{statusMsg}</p> : null}
+      {status !== "idle" ? <p className="ty-share-status" role="status" aria-live="polite">{translate(STATUS_KEYS[status], lang)}</p> : null}
     </div>
   );
 }

@@ -114,6 +114,53 @@ export function formatLocalizedNumber(
   return new Intl.NumberFormat(getLocaleTag(lang), options).format(value);
 }
 
+const RASHI_KEYS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
+
+export function getRashiName(signIndex: number, lang: Language): string {
+  const key = RASHI_KEYS[((Math.trunc(signIndex) % 12) + 12) % 12] ?? "Aries";
+  return translate(`timeTravel.rashi.${key}`, lang);
+}
+
+export function getRashiShort(signIndex: number, lang: Language): string {
+  const idx = ((Math.trunc(signIndex) % 12) + 12) % 12;
+  return translate(`astro.rashiShort.${idx}`, lang);
+}
+
+export function getNakshatraName(nakIndex: number, lang: Language): string {
+  const idx = ((Math.trunc(nakIndex) % 27) + 27) % 27;
+  return translate(`astro.nakshatra.${idx}`, lang);
+}
+
+export function getGrahaName(graha: GrahaId, lang: Language): string {
+  return translate(`chart.graha.${graha}`, lang);
+}
+
+export function getRelationLabel(relation: ImmediateRelation, lang: Language): string {
+  return translate(`family.relation.${relation}`, lang);
+}
+
+export function getVaraName(varaIndex: number, lang: Language): string {
+  return translate(`astro.vara.${((Math.trunc(varaIndex) % 7) + 7) % 7}`, lang);
+}
+
+export function getTithiName(tithiIndex: number, lang: Language): string {
+  const idx = Math.max(1, Math.min(30, Math.trunc(tithiIndex)));
+  const paksha = translate(idx <= 15 ? "astro.shukla" : "astro.krishna", lang);
+  return `${paksha} ${translate(`astro.tithi.${(idx - 1) % 15}`, lang)}`;
+}
+
+export function getYogaName(yogaIndex: number, lang: Language): string {
+  return translate(`astro.yoga.${((Math.trunc(yogaIndex) % 27) + 27) % 27}`, lang);
+}
+
+export function getKaranaName(karanaIndex: number, lang: Language): string {
+  return translate(`astro.karana.${((Math.trunc(karanaIndex) % 11) + 11) % 11}`, lang);
+}
+
+export function getTaraName(taraIndex: number, lang: Language): string {
+  return translate(`astro.tara.${((Math.trunc(taraIndex) % 9) + 9) % 9}`, lang);
+}
+
 export function formatLocalizedDate(
   isoDate: string,
   lang: Language,

@@ -127,12 +127,12 @@ describe("E2E WASM Moshier engine & Shastric invariants", () => {
     expect(() => compute_chart({ ...SAMPLE_INPUT, backend: "Se1Memory" })).toThrow();
   });
 
-  it("enforces strict 5-role ImmediateRelation cap across Rust WASM and TypeScript", () => {
-    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife"]);
+  it("enforces strict 6-role ImmediateRelation cap across Rust WASM and TypeScript", () => {
+    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife", "Sister"]);
     for (const rel of IMMEDIATE_RELATIONS) {
       expect(parse_immediate_relation(rel)).toBe(rel);
     }
-    for (const rejected of ["Brother", "Sister", "Husband", "Uncle", "Friend", ""]) {
+    for (const rejected of ["Brother", "Husband", "Uncle", "Friend", ""]) {
       expect(() => parse_immediate_relation(rejected)).toThrow();
     }
   });
@@ -206,56 +206,44 @@ describe("E2E App shell, Cooper 5 states, magic-link hydration & chart UX", () =
     store.dispatch({ type: "SELECT_HOUSE", houseNumber: 1 });
 
     const enHtml = renderToStaticMarkup(
-      <App initialState={store.getState()} storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
+      <App initialState={store.getState()} initialPage="chart" storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
     );
     expect(enHtml).not.toContain("Workspace bootstrap ready.");
-    expect(enHtml).toContain("Drik Ganita • Swiss Ephemeris • Lahiri");
     expect(enHtml).toContain('<img src="/logo.svg"');
-    expect(enHtml).toContain('aria-label="Primary views"');
+    expect(enHtml).toContain('aria-label="Primary navigation"');
     expect(enHtml).toContain('data-layout="desktop-rail"');
     expect(enHtml).toContain(">Asc<");
     expect(enHtml).toContain("South Indian");
     expect(enHtml).toContain("North Indian");
-    expect(enHtml).toContain("Vivaha Milan Pro");
-    expect(enHtml).toContain("Numerology &amp; Lo Shu");
-    expect(enHtml).toContain("1-Click Prashna");
     expect(enHtml).toContain("ty-touch-target");
     expect(enHtml).toContain("ty-numeric");
-    expect(enHtml).toContain("Birth time marked approximate.");
+    expect(enHtml).toContain("Birth time is marked approximate.");
 
     store.dispatch({ type: "SET_LANGUAGE", language: "kn" });
     const knHtml = renderToStaticMarkup(
-      <App initialState={store.getState()} storage={createMemoryStorage()} viewportMode="mobile" baseUrl="https://tarayantra.local" />,
+      <App initialState={store.getState()} initialPage="chart" storage={createMemoryStorage()} viewportMode="mobile" baseUrl="https://tarayantra.local" />,
     );
     expect(knHtml).toContain(">ಲ<");
     expect(knHtml).toContain('data-layout="mobile-sheet"');
 
     store.dispatch({ type: "SET_LANGUAGE", language: "hi" });
-    store.dispatch({ type: "SET_VIEW", activeView: "library" });
-    const libHtml = renderToStaticMarkup(
-      <App initialState={store.getState()} storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
+    const hiVaultHtml = renderToStaticMarkup(
+      <App initialState={store.getState()} initialPage="vault" storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
     );
-    expect(libHtml).toContain("Client Vault &amp; Snapshots");
-    expect(libHtml).toContain("3-Tier Interpretation &amp; Opt-In BYOK");
-
-    store.dispatch({ type: "SET_VIEW", activeView: "settings" });
-    const hiPrintHtml = renderToStaticMarkup(
-      <App initialState={store.getState()} storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
-    );
-    expect(hiPrintHtml).toContain("ty-print-sheet");
-    expect(hiPrintHtml).toContain("WhatsApp पर साझा करें");
-    expect(hiPrintHtml).toContain("मैजिक सेटअप लिंक कॉपी करें");
+    expect(hiVaultHtml).toContain("ty-print-sheet");
+    expect(hiVaultHtml).toContain("WhatsApp पर साझा करें");
+    expect(hiVaultHtml).toContain('lang="hi"');
 
     store.dispatch({ type: "SET_LANGUAGE", language: "en" });
     const enPrintHtml = renderToStaticMarkup(
-      <App initialState={store.getState()} storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
+      <App initialState={store.getState()} initialPage="vault" storage={createMemoryStorage()} viewportMode="desktop" baseUrl="https://tarayantra.local" />,
     );
     expect(enPrintHtml).toContain("Share on WhatsApp");
     expect(enPrintHtml).toContain("Copy Magic Setup Link");
   });
 
   it("surfaces IDLE, INITIALIZING, and FAILURE states cleanly with accessible live regions", () => {
-    const idleHtml = renderToStaticMarkup(<App initialState={createInitialConsultationState()} storage={createMemoryStorage()} />);
+    const idleHtml = renderToStaticMarkup(<App initialState={createInitialConsultationState()} initialPage="chart" storage={createMemoryStorage()} />);
     expect(idleHtml).toContain("No chart open yet.");
     expect(idleHtml).toContain('role="status"');
 
@@ -267,7 +255,7 @@ describe("E2E App shell, Cooper 5 states, magic-link hydration & chart UX", () =
       recoveryHint: "Use a year between 1900 and 2100.",
       failedAtMs: 2,
     });
-    const failHtml = renderToStaticMarkup(<App initialState={failStore.getState()} storage={createMemoryStorage()} />);
+    const failHtml = renderToStaticMarkup(<App initialState={failStore.getState()} initialPage="chart" storage={createMemoryStorage()} />);
     expect(failHtml).toContain('role="alert"');
     expect(failHtml).toContain("Date outside supported range.");
   });

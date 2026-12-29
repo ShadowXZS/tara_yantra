@@ -3,6 +3,7 @@ import { useState } from "react";
 import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
+import { translate } from "../i18n/i18n";
 import { hydrateJyotishPrompt } from "../prompts/masterJyotishPrompt";
 import type { ActiveClientProfile, KutumbaMemberRecord } from "../state/consultationStore";
 import { getMaskedByokConfig, type StorageLike } from "../storage/localPrefs";
@@ -66,17 +67,18 @@ const buildModulePrompt = (mod: AiSummaryModuleMeta, p: AiSummariesPageProps): s
   return `${hydrateJyotishPrompt(ctx, p.cursorDateIso)}\n\nFocus strictly on: ${mod.title} — ${mod.scopeNote}. Provide a concise plain-language summary.`;
 };
 function ModuleBlock(p: {
-  readonly mod: AiSummaryModuleMeta; readonly spanFull: boolean; readonly configured: boolean;
+  readonly mod: AiSummaryModuleMeta; readonly lang: Language; readonly spanFull: boolean; readonly configured: boolean;
   readonly providerLabel: string; readonly modelId: string; readonly state: ByokRequestState;
   readonly cached: AiSummaryCacheEntry | null; readonly onGenerate: () => void; readonly onOpenSettings: () => void;
 }) {
+  const title = translate(`ai.modules.${p.mod.id}`, p.lang);
   return (
     <div className={p.spanFull ? "ty-ais-block ty-ais-span" : "ty-ais-block"} data-ai-module={p.mod.id} data-ai-cache-key={p.cached?.key ?? ""}>
       <div className="ty-ais-meta">
-        <p className="ty-ais-note">{p.mod.scopeNote}</p>
-        {!p.configured && !p.cached ? <span className="ty-ais-badge">API key not configured</span> : null}
+        {p.lang === "en" ? <p className="ty-ais-note">{p.mod.scopeNote}</p> : <span />}
+        {!p.configured && !p.cached ? <span className="ty-ais-badge">{translate("ui.aiNotConfiguredShort", p.lang)}</span> : null}
       </div>
-      <AiInsightCard title={p.mod.title} configured={p.configured} providerLabel={p.providerLabel} modelId={p.modelId} state={p.state} cachedEntry={p.cached} onGenerate={p.onGenerate} onRefresh={p.onGenerate} onOpenSettings={p.onOpenSettings} />
+      <AiInsightCard title={title} language={p.lang} configured={p.configured} providerLabel={p.providerLabel} modelId={p.modelId} state={p.state} cachedEntry={p.cached} onGenerate={p.onGenerate} onRefresh={p.onGenerate} onOpenSettings={p.onOpenSettings} />
     </div>
   );
 }
@@ -106,22 +108,22 @@ export function AiSummariesPage(props: AiSummariesPageProps) {
     if (res.status === "SUCCESS") { writeCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), res.data.content, props.sessionStorage); setCacheRev((v) => v + 1); }
     setStates((prev) => ({ ...prev, [mod.id]: res }));
   };
-  const clearCache = (): void => { setStates({}); setCacheRev((v) => v + 1); setNotice(`Cleared ${clearAiSummaryCache(props.sessionStorage)} cached summary item(s).`); };
+  const clearCache = (): void => { setStates({}); setCacheRev((v) => v + 1); setNotice(translate("ui.cacheCleared", props.language, { count: clearAiSummaryCache(props.sessionStorage) })); };
   return (
-    <section className="ty-ais-wrap" lang={props.language} aria-label="AI Summaries" data-cache-rev={cacheRev}>
+    <section className="ty-ais-wrap" lang={props.language} aria-label={translate("ai.title", props.language)} data-cache-rev={cacheRev}>
       <style>{HUB_CSS}</style>
       <header className="ty-ais-head">
-        <div><h2 className="ty-ais-title">AI Summaries</h2><p className="ty-ais-sub">Five separate module briefings cached in this session and embedded in downloaded A4 PDFs.</p></div>
+        <div><h2 className="ty-ais-title">{translate("ai.title", props.language)}</h2><p className="ty-ais-sub">{translate("ui.aiHubDesc", props.language)}</p></div>
         <div className="ty-ais-actions">
-          <span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label} · ${modelId}` : "API key not configured"}</span>
-          <button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>Clear Session Cache</button>
-          <button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>BYOK Settings</button>
+          <span className={configured ? "ty-ais-badge ty-ais-ok" : "ty-ais-badge"}>{configured ? `${meta.label} · ${modelId}` : translate("ui.aiNotConfiguredShort", props.language)}</span>
+          <button type="button" className="ty-touch-target ty-ais-btn" onClick={clearCache}>{translate("ai.clearCache", props.language)}</button>
+          <button type="button" className="ty-touch-target ty-ais-btn" onClick={props.onOpenSettings}>{translate("ai.byokSettings", props.language)}</button>
         </div>
       </header>
       {notice ? <p className="ty-ais-note" role="status">{notice}</p> : null}
       <div className="ty-ais-grid">
         {AI_SUMMARY_MODULES.map((mod, idx) => (
-          <ModuleBlock key={mod.id} mod={mod} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={states[mod.id] ?? IDLE} cached={readCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), props.sessionStorage)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />
+          <ModuleBlock key={mod.id} mod={mod} lang={props.language} spanFull={idx === 4} configured={configured} providerLabel={meta.label} modelId={modelId} state={states[mod.id] ?? IDLE} cached={readCachedAiSummary(buildModuleCacheKeyInput(mod.id, ctx), props.sessionStorage)} onGenerate={() => { void runModule(mod); }} onOpenSettings={props.onOpenSettings} />
         ))}
       </div>
     </section>

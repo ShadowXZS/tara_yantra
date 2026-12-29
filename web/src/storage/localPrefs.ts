@@ -1,8 +1,9 @@
-/** Local-first `localStorage` preferences, masked BYOK config, and magic setup links. */
+/** Local-first `localStorage` preferences, masked multi-provider BYOK config, and magic links. */
 import type { Language } from "../types/contracts";
 import { LOCAL_STORAGE_KEYS, LOCAL_STORAGE_RETENTION, type ReduceMotionPreference } from "../types/storage";
 
 export type LetterheadEmblem = "om" | "swastika" | "ganesha" | "custom";
+export type ByokProviderId = "gemini" | "openai" | "anthropic" | "openrouter" | "ollama";
 export interface ClinicLetterheadPrefs {
   readonly clinicName: string; readonly titleQualifications: string; readonly phoneWhatsapp: string;
   readonly addressCity: string; readonly emblem: LetterheadEmblem; readonly customEmblemDataUrl?: string;
@@ -10,12 +11,14 @@ export interface ClinicLetterheadPrefs {
 }
 export type ClinicLetterheadInput = Omit<ClinicLetterheadPrefs, "logoPath" | "updatedAtIso">;
 export interface ByokConfigInput {
-  readonly enabled: boolean; readonly providerLabel?: string; readonly modelId?: string;
-  readonly baseUrl?: string; readonly apiKey?: string; readonly persistLocally: boolean;
+  readonly enabled: boolean; readonly provider?: ByokProviderId; readonly providerLabel?: string;
+  readonly modelId?: string; readonly baseUrl?: string; readonly endpointUrl?: string;
+  readonly apiKey?: string; readonly persistLocally: boolean;
 }
 export interface MaskedByokConfig {
-  readonly enabled: boolean; readonly providerLabel?: string; readonly modelId?: string;
-  readonly baseUrl?: string; readonly keyHint?: string; readonly hasKey: boolean; readonly persistLocally: boolean;
+  readonly enabled: boolean; readonly provider?: ByokProviderId; readonly providerLabel?: string;
+  readonly modelId?: string; readonly baseUrl?: string; readonly endpointUrl?: string;
+  readonly keyHint?: string; readonly hasKey: boolean; readonly persistLocally: boolean;
 }
 export interface MagicSetupParams {
   readonly clinic?: string; readonly title?: string; readonly phone?: string;
@@ -38,20 +41,17 @@ export interface HistoryLike {
 const VALID_LANGUAGES: readonly Language[] = ["en", "kn", "hi"];
 const VALID_EMBLEMS: readonly LetterheadEmblem[] = ["om", "swastika", "ganesha", "custom"];
 const VALID_MOTIONS: readonly ReduceMotionPreference[] = ["system", "reduce", "no-preference"];
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const MAGIC_PARAM_KEYS = ["clinic", "title", "phone", "city", "lang", "emblem"] as const;
 const MAX_FIELD_LEN = 160;
 const MAX_CUSTOM_DATA_URL_LEN = 262_144;
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isLanguage = (v: unknown): v is Language =>
-  typeof v === "string" && VALID_LANGUAGES.some((x) => x === v);
-const isEmblem = (v: unknown): v is LetterheadEmblem =>
-  typeof v === "string" && VALID_EMBLEMS.some((x) => x === v);
-const isReduceMotion = (v: unknown): v is ReduceMotionPreference =>
-  typeof v === "string" && VALID_MOTIONS.some((x) => x === v);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isLanguage = (v: unknown): v is Language => typeof v === "string" && VALID_LANGUAGES.some((x) => x === v);
+const isEmblem = (v: unknown): v is LetterheadEmblem => typeof v === "string" && VALID_EMBLEMS.some((x) => x === v);
+const isReduceMotion = (v: unknown): v is ReduceMotionPreference => typeof v === "string" && VALID_MOTIONS.some((x) => x === v);
 const sanitizeText = (v: unknown, maxLen = MAX_FIELD_LEN): string =>
   typeof v === "string" ? v.replace(CONTROL_CHAR_RE, "").trim().slice(0, maxLen) : "";
 const defaultStorage = (): StorageLike | null => {
@@ -70,19 +70,32 @@ const removeKey = (key: string, storage: StorageLike | null): boolean => {
   try { storage.removeItem(key); return true; } catch { return false; }
 };
 
-function sanitizeHttpsUrl(value: unknown): string | undefined {
+function normalizeProviderId(value: unknown): ByokProviderId | undefined {
+  if (typeof value !== "string") return undefined;
+  const low = value.trim().toLowerCase();
+  if (low.includes("gemini")) return "gemini";
+  if (low.includes("anthropic") || low.includes("claude")) return "anthropic";
+  if (low.includes("openrouter") || low.includes("compatible")) return "openrouter";
+  if (low.includes("ollama")) return "ollama";
+  if (low.includes("openai")) return "openai";
+  return undefined;
+}
+
+function sanitizeEndpointUrl(value: unknown, provider?: ByokProviderId): string | undefined {
   if (typeof value !== "string" || value.trim().length === 0) return undefined;
   try {
     const parsed = new URL(value.trim());
-    return parsed.protocol === "https:" ? parsed.origin + parsed.pathname : undefined;
+    const isHttps = parsed.protocol === "https:";
+    const isLocalHttp = parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname) && (provider === "ollama" || provider === "openrouter");
+    if (!isHttps && !isLocalHttp) return undefined;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
   } catch { return undefined; }
 }
 
 function sanitizeCustomEmblem(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
-  return trimmed.length > 0 && trimmed.length <= MAX_CUSTOM_DATA_URL_LEN && SAFE_DATA_IMAGE_RE.test(trimmed)
-    ? trimmed : undefined;
+  return trimmed.length > 0 && trimmed.length <= MAX_CUSTOM_DATA_URL_LEN && SAFE_DATA_IMAGE_RE.test(trimmed) ? trimmed : undefined;
 }
 
 export function maskApiKey(rawKey?: string): string {
@@ -93,8 +106,7 @@ export function maskApiKey(rawKey?: string): string {
 
 export const resolveEmblemSrc = (letterhead: ClinicLetterheadPrefs): string =>
   letterhead.emblem === "custom" && letterhead.customEmblemDataUrl
-    ? sanitizeCustomEmblem(letterhead.customEmblemDataUrl) ?? "/logo.svg"
-    : "/logo.svg";
+    ? sanitizeCustomEmblem(letterhead.customEmblemDataUrl) ?? "/logo.svg" : "/logo.svg";
 
 export function getClinicLetterhead(storage: StorageLike | null = defaultStorage()): ClinicLetterheadPrefs {
   const raw = readJson(LOCAL_STORAGE_KEYS.clinicLetterhead, storage);
@@ -109,8 +121,7 @@ export function getClinicLetterhead(storage: StorageLike | null = defaultStorage
     addressCity: sanitizeText(raw["addressCity"] ?? raw["addressLine"]),
     emblem: isEmblem(raw["emblem"]) ? raw["emblem"] : "om",
     ...(custom !== undefined ? { customEmblemDataUrl: custom } : {}),
-    logoPath: "/logo.svg",
-    updatedAtIso: sanitizeText(raw["updatedAtIso"], 40),
+    logoPath: "/logo.svg", updatedAtIso: sanitizeText(raw["updatedAtIso"], 40),
   };
 }
 
@@ -144,30 +155,32 @@ export const saveReduceMotionPreference = (pref: ReduceMotionPreference, storage
 export function getMaskedByokConfig(storage: StorageLike | null = defaultStorage()): MaskedByokConfig {
   const raw = readJson(LOCAL_STORAGE_KEYS.byokConfig, storage);
   if (!isRecord(raw)) return { enabled: false, hasKey: false, persistLocally: false };
+  const provider = normalizeProviderId(raw["provider"] ?? raw["providerLabel"]);
   const providerLabel = sanitizeText(raw["providerLabel"], 64);
-  const modelId = sanitizeText(raw["modelId"], 64);
-  const baseUrl = sanitizeHttpsUrl(raw["baseUrl"]);
+  const modelId = sanitizeText(raw["modelId"], 96);
+  const endpointUrl = sanitizeEndpointUrl(raw["endpointUrl"] ?? raw["baseUrl"], provider);
   const storedKey = typeof raw["apiKey"] === "string" ? raw["apiKey"] : "";
   const keyHint = storedKey.length > 0 ? maskApiKey(storedKey) : sanitizeText(raw["keyHint"], 16);
   return {
     enabled: raw["enabled"] === true, persistLocally: raw["persistLocally"] === true,
-    ...(providerLabel ? { providerLabel } : {}), ...(modelId ? { modelId } : {}),
-    ...(baseUrl !== undefined ? { baseUrl } : {}), ...(keyHint ? { keyHint } : {}),
-    hasKey: storedKey.trim().length > 0 || keyHint.length > 0,
+    ...(provider ? { provider } : {}), ...(providerLabel ? { providerLabel } : {}),
+    ...(modelId ? { modelId } : {}), ...(endpointUrl !== undefined ? { baseUrl: endpointUrl, endpointUrl } : {}),
+    ...(keyHint ? { keyHint } : {}), hasKey: storedKey.trim().length > 0 || keyHint.length > 0,
   };
 }
 
 export function saveByokConfig(input: ByokConfigInput, storage: StorageLike | null = defaultStorage()): MaskedByokConfig {
   const trimmedKey = (input.apiKey ?? "").trim();
   const keyHint = maskApiKey(trimmedKey);
+  const provider = normalizeProviderId(input.provider ?? input.providerLabel);
   const providerLabel = sanitizeText(input.providerLabel, 64);
-  const modelId = sanitizeText(input.modelId, 64);
-  const baseUrl = sanitizeHttpsUrl(input.baseUrl);
+  const modelId = sanitizeText(input.modelId, 96);
+  const endpointUrl = sanitizeEndpointUrl(input.endpointUrl ?? input.baseUrl, provider);
   writeJson(LOCAL_STORAGE_KEYS.byokConfig, {
     enabled: input.enabled === true, persistLocally: input.persistLocally === true,
-    ...(providerLabel ? { providerLabel } : {}), ...(modelId ? { modelId } : {}),
-    ...(baseUrl !== undefined ? { baseUrl } : {}), ...(keyHint ? { keyHint } : {}),
-    ...(input.persistLocally && trimmedKey ? { apiKey: trimmedKey } : {}),
+    ...(provider ? { provider } : {}), ...(providerLabel ? { providerLabel } : {}),
+    ...(modelId ? { modelId } : {}), ...(endpointUrl !== undefined ? { baseUrl: endpointUrl, endpointUrl } : {}),
+    ...(keyHint ? { keyHint } : {}), ...(input.persistLocally && trimmedKey ? { apiKey: trimmedKey } : {}),
   }, storage);
   return getMaskedByokConfig(storage);
 }

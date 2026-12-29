@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from "react";
-import { LLM_PROVIDERS, type LlmProviderId } from "../ai/llmClient";
+import { LLM_PROVIDERS, discoverAvailableModels, type LlmModelMode, type LlmProviderId } from "../ai/llmClient";
 import { hydrateJyotishPrompt, type JyotishClientJsonInput } from "../prompts/masterJyotishPrompt";
 import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
 import { maskApiKey } from "../storage/localPrefs";
@@ -7,13 +7,13 @@ import { findDuplicateClients, type DuplicateMatch, type VaultClientRecord } fro
 import type { ByokRequestState } from "../types/state";
 
 export type ByokProvider = "Gemini" | "OpenAI" | "Anthropic" | "OpenRouter" | "Ollama";
-export interface ByokSaveOptions { readonly modelId?: string; readonly endpointUrl?: string; }
+export interface ByokSaveOptions { readonly modelId?: string; readonly modelMode?: LlmModelMode; readonly endpointUrl?: string; }
 export interface SnapshotItem { readonly snapshotId: string; readonly label: string; readonly createdAtIso: string; }
 export interface VaultAndByokPanelProps {
   readonly clients: readonly VaultClientRecord[]; readonly searchQuery: string;
   readonly candidateClient?: VaultClientRecord | null; readonly snapshots?: readonly SnapshotItem[];
   readonly fsSupport?: FileSystemSupport; readonly offlineSummary: string;
-  readonly byokProvider: ByokProvider; readonly byokModelId?: string; readonly byokEndpointUrl?: string;
+  readonly byokProvider: ByokProvider; readonly byokModelMode?: LlmModelMode; readonly byokModelId?: string; readonly byokEndpointUrl?: string;
   readonly byokMaskedKey: string; readonly byokState: ByokRequestState;
   readonly clientJson?: JyotishClientJsonInput | null; readonly activeDate?: string;
   readonly onSearchChange: (q: string) => void; readonly onSaveClient: () => void;
@@ -32,10 +32,12 @@ const VP_CSS = `
 .ty-vp{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary);min-width:0}
 @media (min-width:900px){.ty-vp{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .ty-vp-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}
+.ty-vp-card:focus-visible{outline:2px solid var(--color-brand-primary);outline-offset:2px}
 .ty-vp-title{margin:0;font-size:var(--text-h3);font-weight:600}.ty-vp-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .ty-vp-pill{display:inline-flex;align-items:center;padding-block:var(--space-1);padding-inline:var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
 .ty-vp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}.ty-vp-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}.ty-vp-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}
 .ty-vp-btn{display:inline-flex;align-items:center;justify-content:center;padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}.ty-vp-btn:hover{border-color:var(--color-border-accent)}
+.ty-vp-btn[aria-pressed="true"]{border-color:var(--color-brand-primary);background:var(--color-brand-primary);color:var(--color-brand-on-primary)}
 .ty-vp-input{padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);min-width:180px;flex:1 1 180px}
 .ty-vp-pre{margin:0;padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-base);font-size:var(--text-caption);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
 .ty-vp-list{margin:0;padding-inline-start:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}.ty-vp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}.ty-vp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -85,54 +87,54 @@ function VaultSection(props: VaultAndByokPanelProps) {
 }
 
 function ByokFormFields(props: {
-  readonly provider: ByokProvider; readonly modelId: string; readonly endpointUrl: string; readonly draftKey: string;
-  readonly masked: string; readonly onProvider: (e: ChangeEvent<HTMLSelectElement>) => void;
+  readonly provider: ByokProvider; readonly modelMode: LlmModelMode; readonly modelId: string; readonly endpointUrl: string;
+  readonly draftKey: string; readonly masked: string; readonly detectNote: string;
+  readonly onProvider: (e: ChangeEvent<HTMLSelectElement>) => void; readonly onToggleMode: () => void;
   readonly onModel: (v: string) => void; readonly onEndpoint: (v: string) => void; readonly onDraftKey: (v: string) => void;
-  readonly onSave: () => void; readonly onClear: () => void;
+  readonly onDetect: () => void; readonly onSave: () => void; readonly onClear: () => void;
 }) {
   const meta = LLM_PROVIDERS[PROVIDER_MAP[props.provider]];
   return (
     <>
       <div className="ty-vp-row">
         <select className="ty-touch-target ty-vp-input" style={{ flex: "0 0 190px", minWidth: 160 }} aria-label="BYOK provider" value={props.provider} onChange={props.onProvider}>{PROVIDER_LIST.map((p) => <option key={p} value={p}>{LLM_PROVIDERS[PROVIDER_MAP[p]].label}</option>)}</select>
-        <input className="ty-touch-target ty-vp-input" type="text" aria-label="BYOK model" placeholder={meta.defaultModel} value={props.modelId} onChange={(e) => props.onModel(e.target.value)} />
+        <button type="button" className="ty-touch-target ty-vp-btn" aria-pressed={props.modelMode === "auto"} onClick={props.onToggleMode}>Model-Agnostic (Auto)</button>
+        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onDetect}>Auto-Detect</button>
       </div>
       <div className="ty-vp-row">
+        <input className="ty-touch-target ty-vp-input" type="text" aria-label="BYOK model" placeholder={props.modelMode === "auto" ? `Optional override (auto: ${meta.defaultModel})` : meta.defaultModel} value={props.modelId} onChange={(e) => props.onModel(e.target.value)} />
         <input className="ty-touch-target ty-vp-input" type="url" aria-label="BYOK endpoint URL" placeholder={meta.defaultEndpoint} value={props.endpointUrl} onChange={(e) => props.onEndpoint(e.target.value)} />
         <input className="ty-touch-target ty-vp-input" type="password" autoComplete="off" aria-label="BYOK API key" placeholder={meta.requiresApiKey ? "Paste API key" : "Optional key / proxy token"} value={props.draftKey} onChange={(e) => props.onDraftKey(e.target.value)} />
       </div>
-      <div className="ty-vp-row">
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSave}>Validate &amp; Save</button>
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onClear}>Clear Key</button>
-        {props.masked ? <span className="ty-vp-pill ty-numeric" aria-label="Masked API key">Active key: {props.masked}</span> : null}
-      </div>
+      <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSave}>Validate &amp; Save</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onClear}>Clear Key</button>{props.masked ? <span className="ty-vp-pill ty-numeric" aria-label="Masked API key">Active key: {props.masked}</span> : null}</div>
+      {props.detectNote ? <p className="ty-vp-pill ty-vp-ok" role="status">{props.detectNote}</p> : null}
     </>
   );
 }
 
 function ByokSection(props: VaultAndByokPanelProps) {
   const [provider, setProvider] = useState<ByokProvider>(props.byokProvider);
+  const [modelMode, setModelMode] = useState<LlmModelMode>(props.byokModelMode ?? "auto");
   const meta = LLM_PROVIDERS[PROVIDER_MAP[provider]];
   const [draftKey, setDraftKey] = useState("");
-  const [modelId, setModelId] = useState(props.byokModelId ?? meta.defaultModel);
+  const [modelId, setModelId] = useState(props.byokModelId ?? (props.byokModelMode === "manual" ? meta.defaultModel : ""));
   const [endpointUrl, setEndpointUrl] = useState(props.byokEndpointUrl ?? meta.defaultEndpoint);
+  const [detectNote, setDetectNote] = useState("");
   const [promptCopied, setPromptCopied] = useState(false);
   const hydratedPrompt = hydrateJyotishPrompt(props.clientJson ?? { client: props.candidateClient ?? props.clients[0] ?? null }, props.activeDate);
-  const onProvider = (e: ChangeEvent<HTMLSelectElement>): void => {
-    const next = parseProvider(e.target.value); const nextMeta = LLM_PROVIDERS[PROVIDER_MAP[next]];
-    setProvider(next); setModelId(nextMeta.defaultModel); setEndpointUrl(nextMeta.defaultEndpoint);
-  };
+  const onProvider = (e: ChangeEvent<HTMLSelectElement>): void => { const next = parseProvider(e.target.value); const nextMeta = LLM_PROVIDERS[PROVIDER_MAP[next]]; setProvider(next); setModelId(modelMode === "manual" ? nextMeta.defaultModel : ""); setEndpointUrl(nextMeta.defaultEndpoint); setDetectNote(""); };
+  const onDetect = (): void => { void discoverAvailableModels({ provider: PROVIDER_MAP[provider], endpointUrl: endpointUrl.trim(), apiKey: draftKey.trim(), modelMode: "auto" }).then((res) => { setModelId(res.selectedModel); setDetectNote(res.source === "discovered" ? `Detected: ${res.selectedModel} (${res.models.length} model(s))` : `Using fallback: ${res.selectedModel}`); }); };
   const onCopy = (): void => { props.onCopyPrompt(); void navigator?.clipboard?.writeText(hydratedPrompt); setPromptCopied(true); };
-  const onSave = (): void => { props.onSaveByok(provider, draftKey, { modelId: modelId.trim(), endpointUrl: endpointUrl.trim() }); setDraftKey(""); };
+  const onSave = (): void => { props.onSaveByok(provider, draftKey, { modelId: modelId.trim(), modelMode, endpointUrl: endpointUrl.trim() }); setDraftKey(""); };
   return (
-    <section className="ty-vp-card" aria-label="Interpretation and Optional AI Key">
+    <section id="byok-settings-panel" tabIndex={-1} className="ty-vp-card" aria-label="Interpretation and Optional AI Key">
       <h2 className="ty-vp-title">Interpretation &amp; Optional AI Key</h2>
       {props.offlineSummary ? <p className="ty-vp-pill ty-vp-ok">Local Rule Summary: {props.offlineSummary}</p> : null}
       <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={onCopy}>Copy JSON + Prompt</button><span className="ty-vp-muted">{promptCopied ? "Master prompt hydrated & copied." : "Excludes API keys and backups."}</span></div>
       <details><summary className="ty-vp-muted" style={{ cursor: "pointer" }}>Master Analytical Jyotish &amp; Numerology Engine</summary><pre className="ty-vp-pre">{hydratedPrompt}</pre></details>
       <ol className="ty-vp-list" aria-label="Google AI Studio setup guide">{AI_STUDIO_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       <p className="ty-vp-pill ty-vp-warn">Set a monthly billing cap in your provider console before using a cloud API key.</p>
-      <ByokFormFields provider={provider} modelId={modelId} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} onProvider={onProvider} onModel={setModelId} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onSave={onSave} onClear={props.onClearByok} />
+      <ByokFormFields provider={provider} modelMode={modelMode} modelId={modelId} endpointUrl={endpointUrl} draftKey={draftKey} masked={maskApiKey(props.byokMaskedKey)} detectNote={detectNote} onProvider={onProvider} onToggleMode={() => setModelMode((m) => (m === "auto" ? "manual" : "auto"))} onModel={setModelId} onEndpoint={setEndpointUrl} onDraftKey={setDraftKey} onDetect={onDetect} onSave={onSave} onClear={props.onClearByok} />
       <ByokStatusBanner state={props.byokState} />
     </section>
   );

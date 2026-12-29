@@ -17,12 +17,12 @@ import {
   type ActiveClientProfile, type ConsultationAction, type ConsultationState, type ConsultationStore,
 } from "./state/consultationStore";
 import { openTaraYantraJson, saveTaraYantraJson } from "./storage/fileExplorer";
-import { clearByokConfig, getClinicLetterhead, saveByokConfig, type StorageLike } from "./storage/localPrefs";
+import { clearByokConfig, getClinicLetterhead, getMaskedByokConfig, saveByokConfig, type StorageLike } from "./storage/localPrefs";
 import type { VaultClientRecord } from "./storage/vaultDb";
 import type { ChartInput } from "./types/contracts";
 import { MilanAndMuhurtaBench, type MuhurtaEvent } from "./workbenches/MilanAndMuhurtaBench";
 import { PrashnaAndRectifyBench, captureLivePrashnaSnapshot, type HoraryScheme, type LivePrashnaSnapshot, type RemedyActionKind, type SignificatorFilterMode } from "./workbenches/PrashnaAndRectifyBench";
-import { VaultAndByokPanel, type SnapshotItem } from "./workbenches/VaultAndByokPanel";
+import { VaultAndByokPanel, type ByokProvider, type SnapshotItem } from "./workbenches/VaultAndByokPanel";
 
 export interface AppProps {
   readonly store?: ConsultationStore; readonly initialState?: ConsultationState;
@@ -32,6 +32,8 @@ export interface AppProps {
 }
 
 const NUDGE = { MinusOneMinute: -60, MinusFiveSeconds: -5, PlusFiveSeconds: 5, PlusOneMinute: 60 } as const;
+const BYOK_TO_ID = { Gemini: "gemini", OpenAI: "openai", Anthropic: "anthropic", OpenRouter: "openrouter", Ollama: "ollama" } as const;
+const ID_TO_BYOK: Record<string, ByokProvider> = { gemini: "Gemini", openai: "OpenAI", anthropic: "Anthropic", openrouter: "OpenRouter", ollama: "Ollama" };
 const APP_CSS = `.ty-app{min-height:100dvh;background:var(--color-surface-base);color:var(--color-text-primary);font-family:var(--font-sans);display:flex;flex-direction:column}@media (min-width:768px){.ty-app{flex-direction:row}.ty-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--size-inspector-rail);gap:var(--space-4);align-items:start}.ty-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}}.ty-main{flex:1;min-width:0;padding:var(--space-4);display:grid;gap:var(--space-4);align-content:start;max-width:var(--size-container-max);margin-inline:auto;width:100%}.ty-col{display:grid;gap:var(--space-4);min-width:0}.ty-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);margin:0}.ty-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-btn{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-label);cursor:pointer}.ty-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-err{border-color:var(--color-error-text);color:var(--color-error-text)}`;
 
 function useViewportMode(override?: "desktop" | "mobile"): "desktop" | "mobile" {
@@ -43,18 +45,13 @@ function useViewportMode(override?: "desktop" | "mobile"): "desktop" | "mobile" 
   }, [override]);
   return override ?? mode;
 }
-
 function toMilanPrimary(profile: ActiveClientProfile, moonLon?: number): MilanCandidate {
   const sign = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / 30) : 0;
   const nak = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) : 0;
-  return {
-    id: "primary", name: profile.fullName || "Client", gender: profile.gender === "Female" ? "Female" : "Male",
-    birthDateIso: profile.birthDateIso, birthTimeLocal: profile.birthTimeLocal, placeLabel: profile.placeLabel, latitudeDeg: profile.latitudeDeg ?? 0, longitudeDeg: profile.longitudeDeg ?? 0, timezoneOffsetMinutes: profile.timezoneOffsetMinutes, moonSignIndex: sign, moonNakshatraIndex: nak, moonPada: (nak % 4) + 1, marsHouse: 1,
-  };
+  return { id: "primary", name: profile.fullName || "Client", gender: profile.gender === "Female" ? "Female" : "Male", birthDateIso: profile.birthDateIso, birthTimeLocal: profile.birthTimeLocal, placeLabel: profile.placeLabel, latitudeDeg: profile.latitudeDeg ?? 0, longitudeDeg: profile.longitudeDeg ?? 0, timezoneOffsetMinutes: profile.timezoneOffsetMinutes, moonSignIndex: sign, moonNakshatraIndex: nak, moonPada: (nak % 4) + 1, marsHouse: 1 };
 }
-
-function ChartPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly viewport: "desktop" | "mobile"; readonly dispatch: (a: ConsultationAction) => void }) {
-  const { chart, wasm, activeClient, timeTravel } = p.state;
+function ChartPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly viewport: "desktop" | "mobile"; readonly dispatch: (a: ConsultationAction) => void; readonly aiConfigured: boolean; readonly onOpenByokSettings: () => void }) {
+  const { chart, wasm, activeClient, timeTravel, byokMasked: byok } = p.state;
   const data = chart.status === "SUCCESS" ? chart.data : null;
   const moonLon = data?.grahas.find((g) => g.graha === "Moon")?.longitudeDeg;
   const house = p.state.selectedHouseNumber ?? 1;
@@ -69,17 +66,18 @@ function ChartPane(p: { readonly state: ConsultationState; readonly layout: Char
         {data ? <SingleChartView chart={data} language={p.state.language} layout={p.layout} selectedHouseNumber={house} detailsExpanded={p.state.chartDetailsExpanded} onToggleDetails={(exp) => p.dispatch({ type: "SET_CHART_DETAILS_EXPANDED", expanded: exp })} onLayoutChange={p.setLayout} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} motionReduced={p.state.reduceMotion === "reduce"} /> : null}
         <GocharaDashaTimeline cursorDateIso={timeTravel.cursorDateIso} playback={timeTravel.playback} stepUnit={timeTravel.stepUnit} birthDateIso={activeClient.birthDateIso} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onCursorChange={(d) => p.dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => p.dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => p.dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={togglePlay} onTick={() => p.dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => p.dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} />
       </div>
-      {data ? <HouseInspector chart={data} language={p.state.language} selectedHouseNumber={house} selectedGraha={p.state.selectedGraha} activeTab={p.state.activeInspectorTab} sheetDetent={p.state.sheetDetent} viewportMode={p.viewport} cursorDateIso={timeTravel.cursorDateIso} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} onSelectGraha={(g) => p.dispatch({ type: "SELECT_GRAHA", graha: g })} onTabChange={(t) => p.dispatch({ type: "SET_INSPECTOR_TAB", tab: t })} onDetentChange={(d) => p.dispatch({ type: "SET_SHEET_DETENT", detent: d })} /> : null}
+      {data ? <HouseInspector chart={data} language={p.state.language} selectedHouseNumber={house} selectedGraha={p.state.selectedGraha} activeTab={p.state.activeInspectorTab} sheetDetent={p.state.sheetDetent} viewportMode={p.viewport} cursorDateIso={timeTravel.cursorDateIso} aiConfigured={p.aiConfigured} {...(byok?.providerLabel ? { aiProviderLabel: byok.providerLabel } : {})} {...(byok?.modelId ? { aiModelId: byok.modelId } : {})} onOpenAiSettings={p.onOpenByokSettings} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} onSelectGraha={(g) => p.dispatch({ type: "SELECT_GRAHA", graha: g })} onTabChange={(t) => p.dispatch({ type: "SET_INSPECTOR_TAB", tab: t })} onDetentChange={(d) => p.dispatch({ type: "SET_SHEET_DETENT", detent: d })} /> : null}
     </div>
   );
 }
-
-function VaultPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly storage?: StorageLike | null; readonly baseUrl: string }) {
+function VaultPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly storage?: StorageLike | null; readonly baseUrl: string; readonly dispatch: (a: ConsultationAction) => void }) {
   const [search, setSearch] = useState(""); const [preset, setPreset] = useState<PrintPresetId>("single_kundali"); const [showLh, setShowLh] = useState(true);
   const [clients, setClients] = useState<readonly VaultClientRecord[]>([]); const [snapshots, setSnapshots] = useState<readonly SnapshotItem[]>([]); const [notice, setNotice] = useState("");
   const lh = p.state.clinicLetterhead ?? getClinicLetterhead(p.storage);
   const chart = p.state.chart.status === "SUCCESS" ? p.state.chart.data : undefined;
   const meta = PRINT_PRESETS.find((x) => x.id === preset) ?? { id: "single_kundali", label: "Clinic Kundali", heading: "Single Kundali" };
+  const byok = p.state.byokMasked;
+  const hydrate = (): void => p.dispatch({ type: "HYDRATE_PREFS", prefs: { language: p.state.language, reduceMotion: p.state.reduceMotion, clinicLetterhead: lh, byokMasked: getMaskedByokConfig(p.storage) } });
   const saveCurrent = (): void => {
     const c = p.state.activeClient; const now = new Date().toISOString();
     setClients((prev) => [...prev, { clientId: `cl-${Date.now()}`, displayName: c.fullName || "Client", birthDateIso: c.birthDateIso, birthTimeLocal: c.birthTimeLocal, timezoneOffsetMinutes: c.timezoneOffsetMinutes, latitudeDeg: c.latitudeDeg ?? 0, longitudeDeg: c.longitudeDeg ?? 0, placeLabel: c.placeLabel, birthTimeApproximate: c.birthTimeApproximate, createdAtIso: now, updatedAtIso: now }]);
@@ -88,12 +86,11 @@ function VaultPane(p: { readonly state: ConsultationState; readonly layout: Char
   const copyPrompt = (): void => { void navigator?.clipboard?.writeText(JSON.stringify({ client: p.state.activeClient, chart }, null, 2)); setNotice("Chart JSON prompt copied."); };
   const onExport = (): void => { void saveTaraYantraJson({ schema: "tara-yantra-vault-backup", schemaVersion: 1, exportedAtIso: new Date().toISOString(), clients: [...clients], familyLinks: [], consultationSnapshots: [], remedyNotes: [] }, "tara-yantra-vault"); };
   const title = p.state.activeClient.fullName || lh.clinicName || "Tara Yantra";
-  const byok = p.state.byokMasked;
   const modMap: Record<PrintPresetId, AiSummaryModuleId> = { single_kundali: "kundali", vivaha_milan: "milan", kutumba_summary: "kutumba", muhurta_slip: "panchang" };
   const cachedAi = readCachedAiSummary(buildModuleCacheKeyInput(modMap[preset], { primaryId: chart?.chartId || p.state.activeClient.fullName || "primary", clientName: p.state.activeClient.fullName || "Client", birthDateIso: p.state.activeClient.birthDateIso, placeLabel: p.state.activeClient.placeLabel, kutumbaCount: p.state.kutumbaMembers.length, cursorDateIso: p.state.timeTravel.cursorDateIso, provider: byok?.provider ?? "gemini", model: byok?.modelId ?? "gemini-2.0-flash" }));
   return (
     <div className="ty-col">
-      <VaultAndByokPanel clients={clients} snapshots={snapshots} searchQuery={search} offlineSummary="Local rule summary ready." byokProvider={p.state.byokMasked?.providerLabel === "OpenAI" ? "OpenAI" : "Gemini"} byokMaskedKey={p.state.byokMasked?.keyHint ?? ""} byokState={p.state.byok} onSearchChange={setSearch} onSaveClient={saveCurrent} onResolveDuplicate={(mode) => setNotice(`Duplicate resolved: ${mode}`)} onSaveSnapshot={() => setSnapshots((prev) => [...prev, { snapshotId: `sn-${Date.now()}`, label: meta.label, createdAtIso: new Date().toISOString() }])} onRestoreSnapshot={(id) => setNotice(`Snapshot ${id} restored.`)} onExportFile={onExport} onImportFile={() => { void openTaraYantraJson(); }} onCopyPrompt={copyPrompt} onSaveByok={(prov, key) => { saveByokConfig({ enabled: true, providerLabel: prov, apiKey: key, persistLocally: false }, p.storage); setNotice("BYOK saved."); }} onClearByok={() => { clearByokConfig(p.storage); setNotice("BYOK cleared."); }} />
+      <VaultAndByokPanel clients={clients} snapshots={snapshots} searchQuery={search} offlineSummary="Local rule summary ready." byokProvider={byok?.provider ? (ID_TO_BYOK[byok.provider] ?? "Gemini") : "Gemini"} byokModelMode="auto" {...(byok?.modelId ? { byokModelId: byok.modelId } : {})} {...(byok?.endpointUrl ? { byokEndpointUrl: byok.endpointUrl } : {})} byokMaskedKey={byok?.keyHint ?? ""} byokState={p.state.byok} onSearchChange={setSearch} onSaveClient={saveCurrent} onResolveDuplicate={(mode) => setNotice(`Duplicate resolved: ${mode}`)} onSaveSnapshot={() => setSnapshots((prev) => [...prev, { snapshotId: `sn-${Date.now()}`, label: meta.label, createdAtIso: new Date().toISOString() }])} onRestoreSnapshot={(id) => setNotice(`Snapshot ${id} restored.`)} onExportFile={onExport} onImportFile={() => { void openTaraYantraJson(); }} onCopyPrompt={copyPrompt} onSaveByok={(prov, key, opts) => { saveByokConfig({ enabled: true, provider: BYOK_TO_ID[prov], providerLabel: prov, apiKey: key, persistLocally: false, ...(opts?.modelId ? { modelId: opts.modelId } : {}), ...(opts?.endpointUrl ? { endpointUrl: opts.endpointUrl } : {}) }, p.storage); hydrate(); setNotice("BYOK saved."); }} onClearByok={() => { clearByokConfig(p.storage); hydrate(); setNotice("BYOK cleared."); }} />
       {notice ? <p className="ty-card" role="status">{notice}</p> : null}
       <div className="ty-row no-print" role="group" aria-label="Report presets">
         {PRINT_PRESETS.map((it) => <button key={it.id} type="button" className="ty-touch-target ty-btn" aria-pressed={preset === it.id} onClick={() => setPreset(it.id)}>{it.label}</button>)}
@@ -105,7 +102,6 @@ function VaultPane(p: { readonly state: ConsultationState; readonly layout: Char
     </div>
   );
 }
-
 function PrashnaPane(p: { readonly state: ConsultationState }) {
   const lat = p.state.activeClient.latitudeDeg ?? 12.9716; const lon = p.state.activeClient.longitudeDeg ?? 77.5946;
   const [scheme, setScheme] = useState<HoraryScheme>("Kp249"); const [seed, setSeed] = useState(108);
@@ -115,19 +111,21 @@ function PrashnaPane(p: { readonly state: ConsultationState }) {
   const [snap, setSnap] = useState<LivePrashnaSnapshot>(() => captureLivePrashnaSnapshot(new Date(), lat, lon, "Kp249", 108, 7));
   return <PrashnaAndRectifyBench clinicLat={lat} clinicLon={lon} horaryScheme={scheme} horarySeed={seed} queryHouse={house} significatorFilter={filter} capturedAtIso={snap.capturedAtIso} arudhaSignLabel={snap.arudhaSignLabel} applyingAspect={snap.applyingAspect} rpFlags={snap.rpFlags} rulingPlanets={snap.rulingPlanets} rectifyScanMs={scanMs} rectifyOffsetSec={offsetSec} candidates={scanMs !== null ? [{ offsetMinutes: Math.round(offsetSec / 60), score: 84.5, d9: "Taurus", d10: "Capricorn" }] : []} selectedGraha={p.state.selectedGraha ?? "Saturn"} remedyClass="Yogakaraka" housesRuled={[9, 10]} requestedRemedyKind={remedy} onHoraryChange={(s, n, h) => { setScheme(s); setSeed(n); setHouse(h); }} onCaptureLivePrashna={setSnap} onFilterChange={setFilter} onNudge={(st) => setOffsetSec((v) => v + NUDGE[st])} onRunBacktest={() => setScanMs(1.2)} onRemedyChange={setRemedy} />;
 }
-
 export function App(props: AppProps) {
   const [state, setState] = useState<ConsultationState>(() => props.store ? props.store.getState() : (props.initialState ?? createInitialConsultationState()));
-  const [page, setPage] = useState<SidebarPageId>(props.initialPage ?? "chart");
+  const [page, setPage] = useState<SidebarPageId>(props.initialPage ?? "chart"); const [byokFocusTick, setByokFocusTick] = useState(0);
   const [chartLayout, setChartLayout] = useState<ChartLayoutStyle>("south"); const [event, setEvent] = useState<MuhurtaEvent>("GrihaPravesh"); const [allowRikta, setAllowRikta] = useState(false);
   useEffect(() => { if (!props.store) return; setState(props.store.getState()); return props.store.subscribe(() => setState(props.store!.getState())); }, [props.store]);
+  useEffect(() => { if (page !== "vault" || byokFocusTick === 0 || typeof document === "undefined") return; const el = document.getElementById("byok-settings-panel"); el?.scrollIntoView?.({ behavior: "smooth", block: "start" }); el?.focus?.({ preventScroll: true }); }, [page, byokFocusTick]);
   const dispatch = (a: ConsultationAction): void => { if (props.store) { props.store.dispatch(a); return; } setState((prev) => consultationReducer(prev, a)); };
+  const openByokSettings = (): void => { setPage("vault"); setByokFocusTick((t) => t + 1); };
   const viewport = useViewportMode(props.viewportMode);
   const baseUrl = props.baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://tarayantra.local");
   const moonLon = state.chart.status === "SUCCESS" ? state.chart.data.grahas.find((g) => g.graha === "Moon")?.longitudeDeg : undefined;
   const moonSign = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / 30) : 2;
   const moonNak = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) : 4;
-
+  const byok = state.byokMasked;
+  const aiConfigured = Boolean(byok?.enabled && (byok.provider === "ollama" || byok.hasKey));
   if (!state.onboardingComplete && !props.initialPage) {
     return <><style>{APP_CSS}</style><OnboardingForm profile={state.activeClient} language={state.language} onChange={(profile) => dispatch({ type: "SET_ACTIVE_CLIENT", profile })} onSubmit={(input, profile) => { dispatch({ type: "COMPLETE_ONBOARDING", profile }); props.onComputeChart?.(input); }} /></>;
   }
@@ -135,14 +133,14 @@ export function App(props: AppProps) {
     <div className="ty-app" lang={state.language}><style>{APP_CSS}</style>
       <SidebarNav activePage={page} language={state.language} reduceMotion={state.reduceMotion} clientName={state.activeClient.fullName} {...(props.storage !== undefined ? { storage: props.storage } : {})} onNavigatePage={setPage} onReduceMotionChange={(m) => dispatch({ type: "SET_REDUCE_MOTION", reduceMotion: m })} onLanguageChange={(l) => dispatch({ type: "SET_LANGUAGE", language: l })} onEditClient={() => dispatch({ type: "RESET_ONBOARDING" })} />
       <main className="ty-main">
-        {page === "chart" ? <ChartPane state={state} layout={chartLayout} setLayout={setChartLayout} viewport={viewport} dispatch={dispatch} /> : null}
-        {page === "milan" ? <MilanPage primary={toMilanPrimary(state.activeClient, moonLon)} /> : null}
-        {page === "kutumba" ? <KutumbaPage members={state.kutumbaMembers} edges={state.familyEdges} kutumbaError={state.kutumbaError} cursorDateIso={state.timeTravel.cursorDateIso} playback={state.timeTravel.playback} stepUnit={state.timeTravel.stepUnit} birthDateIso={state.activeClient.birthDateIso} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onAddMember={(m) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member: m })} onDeleteMember={(id) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId: id })} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={() => dispatch({ type: "TIME_SET_PLAYBACK", playback: state.timeTravel.playback === "PLAYING" ? "PAUSED" : "PLAYING" })} onTick={() => dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} /> : null}
-        {page === "numerology" ? <NumerologyPage fullName={state.activeClient.fullName} gender={state.activeClient.gender === "Female" ? "Female" : "Male"} birthDateIso={state.activeClient.birthDateIso} cursorDateIso={state.timeTravel.cursorDateIso} familyMembers={state.kutumbaMembers} familyLoShuCoverage={props.store ? props.store.familyLoShuCoverage : deriveFamilyLoShuCoverage(state.kutumbaMembers, state.activeClient.birthDateIso)} bidirectionalImpacts={props.store ? props.store.bidirectionalImpacts : deriveBidirectionalImpacts(state.kutumbaMembers, state.timeTravel.cursorDateIso)} houseCrossChecks={props.store ? props.store.houseCrossChecks : deriveHouseCrossChecks(state.kutumbaMembers)} onIdentityChange={(fullName, gender) => { const next = { ...state.activeClient, fullName, gender }; dispatch({ type: "SET_ACTIVE_CLIENT", profile: next }); props.onComputeChart?.(activeProfileToChartInput(next, state.language)); }} onNavigateKutumba={() => setPage("kutumba")} /> : null}
-        {page === "panchang" ? <MilanAndMuhurtaBench pair={null} batchRankings={[]} muhurtaEvent={event} allowRikta={allowRikta} slots={[]} metrics={null} markers={[]} anchorDateIso={state.timeTravel.cursorDateIso} latitudeDeg={state.activeClient.latitudeDeg ?? 12.9716} longitudeDeg={state.activeClient.longitudeDeg ?? 77.5946} timezoneOffsetMinutes={state.activeClient.timezoneOffsetMinutes} natalMoonSignIndex={moonSign} natalMoonNakshatraIndex={moonNak} onEventChange={setEvent} onToggleRikta={setAllowRikta} onSelectCandidate={() => setPage("milan")} /> : null}
+        {page === "chart" ? <ChartPane state={state} layout={chartLayout} setLayout={setChartLayout} viewport={viewport} dispatch={dispatch} aiConfigured={aiConfigured} onOpenByokSettings={openByokSettings} /> : null}
+        {page === "milan" ? <MilanPage primary={toMilanPrimary(state.activeClient, moonLon)} aiConfigured={aiConfigured} {...(byok?.provider ? { aiProvider: byok.provider } : {})} {...(byok?.providerLabel ? { aiProviderLabel: byok.providerLabel } : {})} {...(byok?.modelId ? { aiModelId: byok.modelId } : {})} onOpenAiSettings={openByokSettings} /> : null}
+        {page === "kutumba" ? <KutumbaPage members={state.kutumbaMembers} edges={state.familyEdges} kutumbaError={state.kutumbaError} cursorDateIso={state.timeTravel.cursorDateIso} playback={state.timeTravel.playback} stepUnit={state.timeTravel.stepUnit} birthDateIso={state.activeClient.birthDateIso} aiConfigured={aiConfigured} {...(byok?.providerLabel ? { aiProviderLabel: byok.providerLabel } : {})} {...(byok?.modelId ? { aiModelId: byok.modelId } : {})} onOpenAiSettings={openByokSettings} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onAddMember={(m) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member: m })} onDeleteMember={(id) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId: id })} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={() => dispatch({ type: "TIME_SET_PLAYBACK", playback: state.timeTravel.playback === "PLAYING" ? "PAUSED" : "PLAYING" })} onTick={() => dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} /> : null}
+        {page === "numerology" ? <NumerologyPage language={state.language} fullName={state.activeClient.fullName} gender={state.activeClient.gender === "Female" ? "Female" : "Male"} birthDateIso={state.activeClient.birthDateIso} cursorDateIso={state.timeTravel.cursorDateIso} familyMembers={state.kutumbaMembers} familyLoShuCoverage={props.store ? props.store.familyLoShuCoverage : deriveFamilyLoShuCoverage(state.kutumbaMembers, state.activeClient.birthDateIso)} bidirectionalImpacts={props.store ? props.store.bidirectionalImpacts : deriveBidirectionalImpacts(state.kutumbaMembers, state.timeTravel.cursorDateIso)} houseCrossChecks={props.store ? props.store.houseCrossChecks : deriveHouseCrossChecks(state.kutumbaMembers)} onIdentityChange={(fullName, gender) => { const next = { ...state.activeClient, fullName, gender }; dispatch({ type: "SET_ACTIVE_CLIENT", profile: next }); props.onComputeChart?.(activeProfileToChartInput(next, state.language)); }} onNavigateKutumba={() => setPage("kutumba")} /> : null}
+        {page === "panchang" ? <MilanAndMuhurtaBench language={state.language} pair={null} batchRankings={[]} muhurtaEvent={event} allowRikta={allowRikta} slots={[]} metrics={null} markers={[]} anchorDateIso={state.timeTravel.cursorDateIso} latitudeDeg={state.activeClient.latitudeDeg ?? 12.9716} longitudeDeg={state.activeClient.longitudeDeg ?? 77.5946} timezoneOffsetMinutes={state.activeClient.timezoneOffsetMinutes} natalMoonSignIndex={moonSign} natalMoonNakshatraIndex={moonNak} onEventChange={setEvent} onToggleRikta={setAllowRikta} onSelectCandidate={() => setPage("milan")} /> : null}
         {page === "prashna" ? <PrashnaPane state={state} /> : null}
-        {page === "ai_summaries" ? <AiSummariesPage activeClient={state.activeClient} chart={state.chart.status === "SUCCESS" ? state.chart.data : null} cursorDateIso={state.timeTravel.cursorDateIso} language={state.language} kutumbaMembers={state.kutumbaMembers} {...(props.storage !== undefined ? { storage: props.storage } : {})} onOpenSettings={() => setPage("vault")} /> : null}
-        {page === "vault" ? <VaultPane state={state} layout={chartLayout} setLayout={setChartLayout} {...(props.storage !== undefined ? { storage: props.storage } : {})} baseUrl={baseUrl} /> : null}
+        {page === "ai_summaries" ? <AiSummariesPage activeClient={state.activeClient} chart={state.chart.status === "SUCCESS" ? state.chart.data : null} cursorDateIso={state.timeTravel.cursorDateIso} language={state.language} kutumbaMembers={state.kutumbaMembers} aiConfigured={aiConfigured} {...(byok?.provider ? { aiProvider: byok.provider } : {})} {...(byok?.modelId ? { aiModelId: byok.modelId } : {})} {...(props.storage !== undefined ? { storage: props.storage } : {})} onOpenSettings={openByokSettings} /> : null}
+        {page === "vault" ? <VaultPane state={state} layout={chartLayout} setLayout={setChartLayout} {...(props.storage !== undefined ? { storage: props.storage } : {})} baseUrl={baseUrl} dispatch={dispatch} /> : null}
       </main>
     </div>
   );

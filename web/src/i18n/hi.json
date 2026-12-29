@@ -55,7 +55,8 @@
     "benefic": "शुभ",
     "exportSlip": "मुहूर्त पर्ची चुनें व निर्यात करें",
     "slotExported": "मुहूर्त पर्ची निर्यात कर वॉल्ट में सहेजी गई।",
-    "daysScanned": "{{days}} दिन · {{ms}} मि.से."
+    "daysScanned": "{{days}} दिन · {{ms}} मि.से.",
+    "familyScanActive": "कुटुंब खोज सक्रिय: {{count}} सदस्य"
   },
   "print": {
     "clinicKundali": "क्लिनिक कुंडली",
@@ -731,6 +732,10 @@
     "kutumbaDesc": "केवल सक्रिय जातक तक सीमित। पिता, माता और पत्नी अधिकतम 1; पुत्र, पुत्री और बहन की अनेक प्रविष्टियां संभव हैं।",
     "addFamilyMember": "परिजन जोड़ें",
     "saveFamilyMember": "परिजन सहेजें",
+    "scanFamilyMuhurta": "कुटुंब मुहूर्त खोजें",
+    "memberKundaliFallback": "वैकल्पिक",
+    "memberLagna": "लग्न",
+    "simultaneousAlert": "संयुक्त शनि प्रभाव चेतावनी",
     "clearFamilyRecords": "परिवार रिकॉर्ड हटाएं",
     "confirmClear": "हटाने की पुष्टि करें",
     "confirmClearMsg": "क्या केवल इस जातक के सभी सहेजे गए परिजन हटाएं?",

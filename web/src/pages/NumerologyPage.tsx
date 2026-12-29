@@ -58,7 +58,7 @@ export function suggestNameLetters(currentChaldeanRoot: number, mulankRoot: numb
 }
 
 function RemedyChipsRow(p: { readonly digits: readonly number[]; readonly lang: Language }) {
-  return <div className="ty-np-row">{p.digits.map((d) => <span key={d} className="ty-np-row" style={{ gap: "var(--space-1)" }}><span className="ty-np-pill ty-np-warn">{tNum("missingRemedyLabel", p.lang, { digit: d })}</span>{remedyChips(d, p.lang).map((chip) => <span key={`${d}-${chip}`} className="ty-np-pill ty-np-warn">{chip}</span>)}</span>)}</div>;
+  return <div className="ty-np-row">{p.digits.length === 0 ? <span className="ty-np-pill ty-np-ok">{translate("ui.allBalanced", p.lang)}</span> : p.digits.map((d) => <span key={d} className="ty-np-row" style={{ gap: "var(--space-1)" }}><span className="ty-np-pill ty-np-warn">{tNum("missingRemedyLabel", p.lang, { digit: d })}</span>{remedyChips(d, p.lang).map((chip) => <span key={`${d}-${chip}`} className="ty-np-pill ty-np-warn">{chip}</span>)}</span>)}</div>;
 }
 function CoreNumbersCard(p: { readonly lang: Language; readonly mRoot: number; readonly bRoot: number; readonly masters: readonly number[]; readonly kua: number; readonly py: number; readonly pm: number; readonly pd: number }) {
   const { lang } = p; const kuaDir = tNum(`kuaDirs.${p.kua}`, lang);

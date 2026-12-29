@@ -5,7 +5,7 @@ import { GocharaDashaTimeline } from "../components/GocharaDashaTimeline";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { getNakshatraName, getRashiName, getRelationLabel, translate } from "../i18n/i18n";
-import { SOLE_KUTUMBA_ROLES, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord } from "../state/consultationStore";
+import { SOLE_KUTUMBA_ROLES, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
 import { IMMEDIATE_RELATIONS, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -22,7 +22,7 @@ export interface KutumbaPageProps {
   readonly sessionStorage?: SessionStorageLike | null;
   readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
   readonly onAddMember: (entry: KutumbaMemberRecord) => void; readonly onDeleteMember: (memberId: string) => void;
-  readonly onClearMembers?: () => void; readonly onCursorChange: (dateIso: string) => void;
+  readonly onClearMembers?: () => void; readonly onScanFamilyMuhurta?: (members: readonly MuhurtaMemberSeed[]) => void; readonly onCursorChange: (dateIso: string) => void;
   readonly onStep: (delta: number) => void; readonly onUnitChange: (unit: TimeStepUnit) => void;
   readonly onTogglePlayback: () => void; readonly onTick?: () => void; readonly onJumpBoundary: (kind: TransitBoundaryKind) => void;
 }
@@ -117,23 +117,24 @@ function useLiveKutumba(props: KutumbaPageProps) {
 }
 
 export function KutumbaPage(props: KutumbaPageProps) {
-  const live = useLiveKutumba(props); const lang: Language = props.language ?? "en";
+  const live = useLiveKutumba(props); const lang: Language = props.language ?? "en"; const kundalis = deriveMemberKundalis(live.members);
+  const handleScan = (): void => { const seeds = props.store ? props.store.scanFamilyMuhurta() : deriveMuhurtaSeeds(live.members); props.onScanFamilyMuhurta?.(seeds); };
   return (
     <><style>{KT_CSS}</style><div className="ty-kt" lang={lang}>
       <div className="ty-kt-card">
-        <h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2>
+        <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2><button type="button" className="ty-touch-target ty-kt-btn ty-kt-cta" disabled={live.members.length === 0} onClick={handleScan}>{translate("ui.scanFamilyMuhurta", lang)}</button></div>
         <p className="ty-kt-muted">{translate("ui.kutumbaDesc", lang)}</p>
         {live.error ? <p className="ty-kt-err" role="alert">{live.error}</p> : null}
       </div>
       <MemberForm members={live.members} lang={lang} onAdd={live.addMember} onClearAll={live.clearMembers} />
       <section className="ty-kt-card" aria-label={translate("ui.savedFamilyTitle", lang, { count: live.members.length })}>
         <h3 className="ty-kt-h3">{translate("ui.savedFamilyTitle", lang, { count: live.members.length })}</h3>
-        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m) => (
+        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m, idx) => { const k = kundalis[idx]; const lLbl = k?.lagnaSignName ? `${translate("ui.memberLagna", lang)}: ${k.lagnaSignName}` : translate("ui.memberKundaliFallback", lang); return (
           <div key={m.memberId} className="ty-kt-item">
-            <div><strong>{`${m.name} (${getRelationLabel(m.role, lang)})`}</strong><p className="ty-kt-muted ty-numeric">{`${formatDDMMYYYY(m.birthDateIso)} · ${m.tobUnknown ? `${m.fallbackNakshatra} / ${m.fallbackRashi}` : (m.birthTimeLocal || "—")} · ${m.placeLabel || "—"}`}</p></div>
+            <div><strong>{`${m.name} (${getRelationLabel(m.role, lang)})`}</strong><p className="ty-kt-muted ty-numeric">{`${formatDDMMYYYY(m.birthDateIso)} · ${m.tobUnknown ? `${m.fallbackNakshatra} / ${m.fallbackRashi}` : (m.birthTimeLocal || "—")} · ${m.placeLabel || "—"}`}</p><p className="ty-kt-muted">{`${lLbl} · ${k?.moonSignName ?? m.fallbackRashi} / ${k?.moonNakshatra ?? m.fallbackNakshatra}`}</p></div>
             <button type="button" className="ty-touch-target ty-kt-btn" onClick={() => live.deleteMember(m.memberId)}>{translate("ui.delete", lang)}</button>
           </div>
-        ))}
+        ); })}
       </section>
       {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} language={lang} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
       <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} language={lang} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />

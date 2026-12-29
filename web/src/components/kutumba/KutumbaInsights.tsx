@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AiInsightCard } from "../ai/AiInsightCard";
 import { getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
 import type { Language } from "../../types/contracts";
-import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type SessionStorageLike } from "../../ai/aiSummaryCache";
+import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
 import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type KutumbaMemberRecord } from "../../state/consultationStore";
 import { RASHI_NAMES, getTransitStateAt } from "../../state/timeTravel";
@@ -59,7 +59,7 @@ function useKutumbaAi(props: KutumbaInsightsProps) {
   const label = props.aiProviderLabel ?? masked.providerLabel ?? LLM_PROVIDERS[provider].label;
   const configured = props.aiConfigured ?? Boolean(masked.enabled && (provider === "ollama" || masked.hasKey || props.aiApiKey));
   const memberSig = props.members.map((m) => m.memberId).sort().join(",");
-  const ki = { module: "kutumba", primaryId: props.primaryId || "primary", secondaryId: memberSig || "none", scoreOrDate: props.cursorDateIso, provider: provider.toLowerCase(), model };
+  const ki: AiSummaryCacheKeyInput = { module: "kutumba", primaryId: props.primaryId || "primary", secondaryId: memberSig || "none", scoreOrDate: props.cursorDateIso, language: props.language ?? "en", provider: provider.toLowerCase(), model, ...(props.primaryBirthDateIso ? { chartSignature: { birthDateIso: props.primaryBirthDateIso, birthTimeLocal: "", latitudeDeg: null, longitudeDeg: null, timezoneOffsetMinutes: 330, tobUnknown: true } } : {}) };
   const cacheKey = buildAiSummaryCacheKey(ki);
   const cached = props.aiCachedEntry !== undefined ? props.aiCachedEntry : readCachedAiSummary(ki, props.sessionStorage);
   const [aiState, setAiState] = useState<ByokRequestState>({ status: "IDLE" });
@@ -95,7 +95,7 @@ function SaturnPanel(p: { readonly lang: Language; readonly members: readonly Ku
   const overlap = rows.filter((r) => r.phase !== "None").length;
   return (
     <div className="ty-ki-sub" aria-label={translate("ui.sadeSatiPanelTitle", p.lang)}>
-      <div className="ty-ki-row" style={{ justifyContent: "space-between" }}><strong>{translate("ui.sadeSatiPanelTitle", p.lang)}</strong><span className="ty-ki-pill ty-numeric">{`${getRashiName(sat.signIndex, p.lang)} · ${formatDDMMYYYY(p.cursorDateIso)}`}</span></div>
+      <div className="ty-ki-row" style={{ justifyContent: "space-between" }}><strong>{translate("ui.sadeSatiPanelTitle", p.lang)}</strong><div className="ty-ki-row">{overlap >= 2 ? <span className="ty-ki-pill ty-ki-warn" role="alert">{translate("ui.simultaneousAlert", p.lang)}</span> : null}<span className="ty-ki-pill ty-numeric">{`${getRashiName(sat.signIndex, p.lang)} · ${formatDDMMYYYY(p.cursorDateIso)}`}</span></div></div>
       {rows.map(({ m, phase }) => <p key={m.memberId} className="ty-ki-prose"><span className={phase === "None" ? "ty-ki-pill" : "ty-ki-pill ty-ki-warn"}>{`${m.name} (${getRelationLabel(m.role, p.lang)}): ${translate(PHASE_KEY[phase], p.lang)}`}</span>{p.lang === "en" ? ` ${PHASE_META[phase].note} ${entryExit(curYr, phase)}.` : ""}</p>)}
       {p.lang === "en" ? <PlainNote lang={p.lang} text={overlap >= 2 ? "Multiple members share slower, patience-testing years — avoid stacking big loans or stressful moves." : overlap === 1 ? "One member is in a rebuilding phase; predictable rest and steady support help the home stay calm." : "No heavy Saturn pressure cycles overlap right now, supporting steady household routines."} /> : null}
     </div>

@@ -26,13 +26,15 @@ export interface BidirectionalImpactItem { readonly pairKey: string; readonly fr
 export interface HouseCrossCheckItem { readonly relation: "Father" | "Mother"; readonly name: string; readonly house: 9 | 4; readonly karaka: "Sun" | "Moon"; readonly lineage: "Pitru" | "Matru"; readonly rashiLabel: string; readonly status: string; readonly explanation: string; }
 export interface SisterCrossCheckItem { readonly memberId: string; readonly name: string; readonly relation: "Sister"; readonly houses: readonly [3, 11]; readonly karakas: readonly ["Mars", "Mercury"]; readonly rashiLabel: string; readonly nakshatraLabel: string; readonly lagnaAware: boolean; readonly status: string; readonly explanation: string; }
 export interface SaturnOverlapWindow { readonly year: number; readonly startDateIso: string; readonly endDateIso: string; readonly saturnSignIndex: number; readonly saturnSignName: string; readonly affectedMembers: ReadonlyArray<{ readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly moonSignIndex: number; readonly phase: Exclude<SaturnPhaseName, "None"> }>; readonly isSimultaneousAlert: true; }
+export interface MuhurtaMemberSeed { readonly memberId: string; readonly name: string; readonly role: ImmediateRelation; readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly tobUnknown: boolean; }
+export interface MuhurtaHandoffState { readonly prePopulated: boolean; readonly members: readonly MuhurtaMemberSeed[]; readonly requestedAtIso: string; }
 export interface HydratedPreferences { readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly clinicLetterhead: ClinicLetterheadPrefs; readonly byokMasked: MaskedByokConfig; readonly kutumbaMembers?: readonly KutumbaMemberRecord[]; readonly milanState?: PersistedMilanState; readonly customRemedyNote?: string; }
 export interface ConsultationState {
   readonly wasm: WasmInitState; readonly chart: ChartComputeState; readonly muhurta: MuhurtaScanState; readonly backtest: EventBacktestState; readonly filePicker: FilePickerState; readonly byok: ByokRequestState;
   readonly language: Language; readonly reduceMotion: ReduceMotionPreference; readonly activeView: WorkspaceView; readonly activeInspectorTab: InspectorTab; readonly sheetDetent: SheetDetent;
   readonly selectedHouseNumber: number | null; readonly selectedGraha: GrahaId | null; readonly chartDetailsExpanded: boolean; readonly onboardingComplete: boolean;
   readonly primaryProfileId: string; readonly activeClient: ActiveClientProfile; readonly focusId: string | null; readonly overlayIds: readonly string[];
-  readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null; readonly milanState: PersistedMilanState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
+  readonly kutumbaMembers: readonly KutumbaMemberRecord[]; readonly kutumbaError: string | null; readonly milanState: PersistedMilanState; readonly muhurtaHandoff: MuhurtaHandoffState; readonly customRemedyNote: string; readonly familyEdges: readonly FamilyImpactEdge[];
   readonly timeTravel: TimeTravelState; readonly boundaryEvents: readonly BoundaryEvent[]; readonly activeAyanamsha: Ayanamsha; readonly activeNodeMode: NodeMode;
   readonly activeHouseSystem: HouseSystem; readonly activeBackend: EphemerisBackend; readonly clinicLetterhead?: ClinicLetterheadPrefs; readonly byokMasked?: MaskedByokConfig;
 }
@@ -43,17 +45,16 @@ export type ConsultationAction =
   | { readonly type: "SET_ACTIVE_CLIENT"; readonly profile: ActiveClientProfile } | { readonly type: "COMPLETE_ONBOARDING"; readonly profile: ActiveClientProfile } | { readonly type: "RESET_ONBOARDING" }
   | { readonly type: "SELECT_HOUSE"; readonly houseNumber: number | null } | { readonly type: "SELECT_GRAHA"; readonly graha: GrahaId | null } | { readonly type: "SET_FOCUS"; readonly clientId: string | null } | { readonly type: "ADD_OVERLAY"; readonly clientId: string } | { readonly type: "REMOVE_OVERLAY"; readonly clientId: string } | { readonly type: "CLEAR_OVERLAYS" } | { readonly type: "SET_FAMILY_EDGES"; readonly edges: readonly FamilyImpactEdge[] }
   | { readonly type: "ADD_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "UPDATE_KUTUMBA_MEMBER"; readonly member: KutumbaMemberRecord } | { readonly type: "DELETE_KUTUMBA_MEMBER"; readonly memberId: string } | { readonly type: "CLEAR_KUTUMBA_MEMBERS" } | { readonly type: "CLEAR_KUTUMBA_ERROR" }
-  | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } } | { readonly type: "SET_CUSTOM_REMEDY_NOTE"; readonly note: string } | { readonly type: "CLEAR_CUSTOM_REMEDY_NOTE" }
+  | { readonly type: "SET_MILAN_STATE"; readonly milanState: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string } } | { readonly type: "HANDOFF_KUTUMBA_TO_MUHURTA"; readonly requestedAtIso?: string } | { readonly type: "CLEAR_MUHURTA_HANDOFF" } | { readonly type: "SET_CUSTOM_REMEDY_NOTE"; readonly note: string } | { readonly type: "CLEAR_CUSTOM_REMEDY_NOTE" }
   | { readonly type: "SET_BOUNDARY_EVENTS"; readonly events: readonly BoundaryEvent[] } | { readonly type: "TIME_SET_CURSOR"; readonly dateIso: string } | { readonly type: "TIME_SET_UNIT"; readonly stepUnit: TimeStepUnit } | { readonly type: "TIME_SET_PLAYBACK"; readonly playback: PlaybackStatus } | { readonly type: "TIME_STEP"; readonly delta: number; readonly unitOverride?: TimeStepUnit } | { readonly type: "TIME_TICK" } | { readonly type: "TIME_JUMP_BOUNDARY"; readonly kind: TransitBoundaryKind; readonly direction?: 1 | -1 }
   | { readonly type: "HYDRATE_PREFS"; readonly prefs: HydratedPreferences } | { readonly type: "SYNC_BYOK"; readonly byokMasked: MaskedByokConfig } | { readonly type: "CLEAR_BYOK" };
 
-const IDLE_STATE = { status: "IDLE" } as const;
-const EMPTY_MILAN: PersistedMilanState = { candidates: [], rankedMatches: [], inspectedCandidateId: null, updatedAtIso: "" };
+const IDLE_STATE = { status: "IDLE" } as const; const EMPTY_MILAN: PersistedMilanState = { candidates: [], rankedMatches: [], inspectedCandidateId: null, updatedAtIso: "" }; const EMPTY_MUHURTA: MuhurtaHandoffState = { prePopulated: false, members: [], requestedAtIso: "" };
+const NAK_NAMES = ["ashwini","bharani","krittika","rohini","mrigashira","ardra","punarvasu","pushya","ashlesha","magha","purva phalguni","uttara phalguni","hasta","chitra","swati","vishakha","anuradha","jyeshtha","mula","purva ashadha","uttara ashadha","shravana","dhanishta","shatabhisha","purva bhadrapada","uttara bhadrapada","revati"] as const;
 const LO_SHU_PLANES: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]], ["9-5-1", [9, 5, 1]], ["2-7-6", [2, 7, 6]], ["4-5-6", [4, 5, 6]], ["2-5-8", [2, 5, 8]]];
 const ROLE_HOUSE: Record<ImmediateRelation, string> = { Father: "9th/10th Sun axis", Mother: "4th Moon axis", Wife: "7th Venus/Navamsha axis", Son: "5th Jupiter axis", Daughter: "5th/9th Mercury-Jupiter axis", Sister: "3rd/11th Mars-Mercury axis" };
 const defaultStorage = (): StorageLike | null => { try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; } };
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v); const isValidRel = (v: unknown): v is ImmediateRelation => typeof v === "string" && IMMEDIATE_RELATIONS.some((r) => r === v);
-const edgesFrom = (ms: readonly KutumbaMemberRecord[]): readonly FamilyImpactEdge[] => ms.map((m) => ({ edgeId: `e-${m.memberId}`, fromId: "primary", toId: m.memberId, relation: m.role }));
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v); const isValidRel = (v: unknown): v is ImmediateRelation => typeof v === "string" && IMMEDIATE_RELATIONS.some((r) => r === v); const edgesFrom = (ms: readonly KutumbaMemberRecord[]): readonly FamilyImpactEdge[] => ms.map((m) => ({ edgeId: `e-${m.memberId}`, fromId: "primary", toId: m.memberId, relation: m.role }));
 const dSum = (raw: string): number => raw.replace(/\D/g, "").split("").reduce((a, c) => a + Number(c), 0); const norm360 = (deg: number): number => ((deg % 360) + 360) % 360;
 const signIdxOf = (m: KutumbaMemberRecord): number => { const i = RASHI_NAMES.findIndex((r) => r.toLowerCase() === m.fallbackRashi.trim().toLowerCase()); return m.tobUnknown && i >= 0 ? i : (dSum(m.birthDateIso) + (i >= 0 ? i : 0)) % 12; };
 const strOr = (v: unknown, fb: string): string => (typeof v === "string" ? v : fb); const numOr = (v: unknown, fb: number): number => (typeof v === "number" ? v : fb);
@@ -78,19 +79,12 @@ export const isClientProfileComplete = (p: ActiveClientProfile): boolean =>
   /^\d{2}:\d{2}(?::\d{2})?$/.test(p.birthTimeLocal.trim()) && p.placeLabel.trim().length > 0 && p.latitudeDeg !== null && Number.isFinite(p.latitudeDeg) && p.longitudeDeg !== null && Number.isFinite(p.longitudeDeg);
 export function validateAddKutumbaMember(existing: readonly KutumbaMemberRecord[], candidate: KutumbaMemberRecord, excludeId?: string): KutumbaValidationResult {
   if (!isValidRel(candidate.role)) return { ok: false, reason: "Role must be Father, Mother, Son, Daughter, Wife, or Sister." };
-  const pool = excludeId ? existing.filter((m) => m.memberId !== excludeId) : existing;
-  if (SOLE_KUTUMBA_ROLES.some((r) => r === candidate.role) && pool.some((m) => m.role === candidate.role)) return { ok: false, reason: `Only 1 ${candidate.role} entry is allowed. Delete or edit the existing ${candidate.role} record first.` };
-  return { ok: true, members: [...pool, candidate] };
-}
+  const pool = excludeId ? existing.filter((m) => m.memberId !== excludeId) : existing; if (SOLE_KUTUMBA_ROLES.some((r) => r === candidate.role) && pool.some((m) => m.role === candidate.role)) return { ok: false, reason: `Only 1 ${candidate.role} entry is allowed. Delete or edit the existing ${candidate.role} record first.` }; return { ok: true, members: [...pool, candidate] }; }
 function parseMembers(raw: unknown): readonly KutumbaMemberRecord[] {
   if (!Array.isArray(raw)) return []; const acc: KutumbaMemberRecord[] = [];
   for (const it of raw) {
     if (!isRec(it) || typeof it["memberId"] !== "string" || typeof it["name"] !== "string" || !isValidRel(it["role"]) || typeof it["birthDateIso"] !== "string") continue;
-    const cand: KutumbaMemberRecord = { memberId: it["memberId"], name: it["name"], role: it["role"], birthDateIso: it["birthDateIso"], tobUnknown: it["tobUnknown"] === true, birthTimeLocal: strOr(it["birthTimeLocal"], ""), placeLabel: strOr(it["placeLabel"], ""), latitudeDeg: numOr(it["latitudeDeg"], 0), longitudeDeg: numOr(it["longitudeDeg"], 0), timezoneOffsetMinutes: numOr(it["timezoneOffsetMinutes"], 330), fallbackNakshatra: strOr(it["fallbackNakshatra"], "Rohini"), fallbackRashi: strOr(it["fallbackRashi"], "Taurus") };
-    if (validateAddKutumbaMember(acc, cand).ok) acc.push(cand);
-  }
-  return acc;
-}
+    const cand: KutumbaMemberRecord = { memberId: it["memberId"], name: it["name"], role: it["role"], birthDateIso: it["birthDateIso"], tobUnknown: it["tobUnknown"] === true, birthTimeLocal: strOr(it["birthTimeLocal"], ""), placeLabel: strOr(it["placeLabel"], ""), latitudeDeg: numOr(it["latitudeDeg"], 0), longitudeDeg: numOr(it["longitudeDeg"], 0), timezoneOffsetMinutes: numOr(it["timezoneOffsetMinutes"], 330), fallbackNakshatra: strOr(it["fallbackNakshatra"], "Rohini"), fallbackRashi: strOr(it["fallbackRashi"], "Taurus") }; if (validateAddKutumbaMember(acc, cand).ok) acc.push(cand); } return acc; }
 export function loadPersistedKutumbaMembers(storage: StorageLike | null = defaultStorage(), profileId?: string): readonly KutumbaMemberRecord[] {
   const pid = profileId ?? loadActiveProfileId(storage); const raw = readJson(storage, KUTUMBA_STORAGE_KEY);
   return Array.isArray(raw) ? (pid === "default" ? parseMembers(raw) : []) : isRec(raw) ? parseMembers(raw[pid]) : [];
@@ -134,12 +128,7 @@ export function deriveFamilyLoShuCoverage(members: readonly KutumbaMemberRecord[
 }
 function pairDrishti(a: MemberKundaliRecord, b: MemberKundaliRecord): readonly DrishtiLink[] {
   const out: DrishtiLink[] = [];
-  const check = (from: MemberKundaliRecord, to: MemberKundaliRecord, dir: "A->B" | "B->A"): void => {
-    for (const off of parashariAspectOffsets("Moon")) if ((from.moonSignIndex + off - 1) % 12 === to.moonSignIndex) out.push({ fromGraha: "Moon", aspectHouse: off, direction: dir });
-    if (from.grahaLongitudes && to.grahaLongitudes) for (const g of ["Mars", "Jupiter", "Saturn"] as const) { const fl = from.grahaLongitudes[g]; if (fl === undefined) continue; const fs = Math.floor(norm360(fl) / 30); for (const off of parashariAspectOffsets(g)) if (Object.values(to.grahaLongitudes).some((tl) => tl !== undefined && Math.floor(norm360(tl) / 30) === (fs + off - 1) % 12)) out.push({ fromGraha: g, aspectHouse: off, direction: dir }); }
-  };
-  check(a, b, "A->B"); check(b, a, "B->A"); return out;
-}
+  const check = (from: MemberKundaliRecord, to: MemberKundaliRecord, dir: "A->B" | "B->A"): void => { for (const off of parashariAspectOffsets("Moon")) if ((from.moonSignIndex + off - 1) % 12 === to.moonSignIndex) out.push({ fromGraha: "Moon", aspectHouse: off, direction: dir }); if (from.grahaLongitudes && to.grahaLongitudes) for (const g of ["Mars", "Jupiter", "Saturn"] as const) { const fl = from.grahaLongitudes[g]; if (fl === undefined) continue; const fs = Math.floor(norm360(fl) / 30); for (const off of parashariAspectOffsets(g)) if (Object.values(to.grahaLongitudes).some((tl) => tl !== undefined && Math.floor(norm360(tl) / 30) === (fs + off - 1) % 12)) out.push({ fromGraha: g, aspectHouse: off, direction: dir }); } }; check(a, b, "A->B"); check(b, a, "B->A"); return out; }
 export function deriveBidirectionalImpacts(members: readonly KutumbaMemberRecord[], cursorDateIso: string, kundalis?: readonly MemberKundaliRecord[]): readonly BidirectionalImpactItem[] {
   const ks = kundalis ?? deriveMemberKundalis(members); const sat = getTransitStateAt("Saturn", cursorDateIso).signName; const out: BidirectionalImpactItem[] = [];
   for (let i = 0; i < ks.length; i += 1) for (let j = i + 1; j < ks.length; j += 1) {
@@ -167,22 +156,22 @@ export function deriveSisterCrossChecks(members: readonly KutumbaMemberRecord[],
     explanation: `3rd/11th house (Mars / Mercury) mirrors ${s.name} (${s.moonSignName} / ${s.moonNakshatra}) for sibling courage, communication, and mutual gains.`,
   }));
 }
+export function deriveMuhurtaSeeds(members: readonly KutumbaMemberRecord[], kundalis?: readonly MemberKundaliRecord[]): readonly MuhurtaMemberSeed[] {
+  return (kundalis ?? deriveMemberKundalis(members)).map((k) => { const idx = NAK_NAMES.indexOf(k.moonNakshatra.trim().toLowerCase() as (typeof NAK_NAMES)[number]); return { memberId: k.memberId, name: k.name, role: k.role, moonSignIndex: k.moonSignIndex, moonNakshatraIndex: idx >= 0 ? idx : 0, tobUnknown: k.tobUnknown }; });
+}
 export function deriveSaturnOverlapWindows(members: readonly KutumbaMemberRecord[], startDateIso: string, years = 20, kundalis?: readonly MemberKundaliRecord[]): readonly SaturnOverlapWindow[] {
   const ks = kundalis ?? deriveMemberKundalis(members); const startYr = Number(startDateIso.slice(0, 4)) || 2026; const out: SaturnOverlapWindow[] = [];
   for (let i = 0; i < years; i += 1) {
     const year = startYr + i; const satIdx = (getTransitStateAt("Saturn", `${Math.min(2040, Math.max(2026, year))}-06-15`).signIndex + (year > 2040 ? Math.floor((year - 2040) / 2.5) : 0)) % 12;
     const affected = ks.flatMap((m) => { const phase = evaluateSaturnPhase(m.moonSignIndex, satIdx); return phase === "None" ? [] : [{ memberId: m.memberId, name: m.name, role: m.role, moonSignIndex: m.moonSignIndex, phase }]; });
-    if (affected.length >= 2) out.push({ year, startDateIso: `${year}-01-01`, endDateIso: `${year}-12-31`, saturnSignIndex: satIdx, saturnSignName: RASHI_NAMES[satIdx] ?? "Aries", affectedMembers: affected, isSimultaneousAlert: true });
-  }
-  return out;
-}
+    if (affected.length >= 2) out.push({ year, startDateIso: `${year}-01-01`, endDateIso: `${year}-12-31`, saturnSignIndex: satIdx, saturnSignName: RASHI_NAMES[satIdx] ?? "Aries", affectedMembers: affected, isSimultaneousAlert: true }); } return out; }
 export const hydrateConsultationPreferences = (storage?: StorageLike | null, profileId?: string): HydratedPreferences => ({ language: getActiveLanguage(storage), reduceMotion: getReduceMotionPreference(storage), clinicLetterhead: getClinicLetterhead(storage), byokMasked: getMaskedByokConfig(storage), kutumbaMembers: loadPersistedKutumbaMembers(storage, profileId), milanState: loadPersistedMilanState(storage, profileId), customRemedyNote: loadPersistedCustomRemedy(storage, profileId) });
 export const createInitialConsultationState = (cursorDateIso?: string): ConsultationState => ({
   wasm: IDLE_STATE, chart: IDLE_STATE, muhurta: IDLE_STATE, backtest: IDLE_STATE, filePicker: IDLE_STATE, byok: IDLE_STATE,
   language: "en", reduceMotion: "system", activeView: "consultation", activeInspectorTab: "summary", sheetDetent: "peek",
   selectedHouseNumber: null, selectedGraha: null, chartDetailsExpanded: false, onboardingComplete: false,
   primaryProfileId: "default", activeClient: createBlankClientProfile(), focusId: null, overlayIds: [],
-  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "", familyEdges: [],
+  kutumbaMembers: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "", familyEdges: [],
   timeTravel: createInitialTimeTravelState(cursorDateIso), boundaryEvents: [], activeAyanamsha: "Lahiri", activeNodeMode: "MeanNode", activeHouseSystem: "WholeSign", activeBackend: "Moshier",
 });
 const transitionAsync = <T, E, P>(cur: AsyncState<T, E, P>, next: AsyncState<T, E, P>): AsyncState<T, E, P> => next.status === "IDLE" || next.status === "PROCESSING" ? next : next.status === "INITIALIZING" ? (cur.status === "PROCESSING" ? cur : next) : (cur.status === "INITIALIZING" || cur.status === "PROCESSING" ? next : cur);
@@ -200,9 +189,11 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
     case "ADD_KUTUMBA_MEMBER": { const ok = validateAddKutumbaMember(s.kutumbaMembers, a.member); return ok.ok ? { ...s, kutumbaMembers: ok.members, kutumbaError: null, familyEdges: validEdges([...s.familyEdges, { edgeId: `e-${a.member.memberId}`, fromId: "primary", toId: a.member.memberId, relation: a.member.role }]) } : { ...s, kutumbaError: ok.reason }; }
     case "UPDATE_KUTUMBA_MEMBER": { const ok = validateAddKutumbaMember(s.kutumbaMembers, a.member, a.member.memberId); return ok.ok ? { ...s, kutumbaMembers: ok.members, kutumbaError: null, familyEdges: validEdges(s.familyEdges.map((e) => (e.toId === a.member.memberId ? { ...e, relation: a.member.role } : e))) } : { ...s, kutumbaError: ok.reason }; }
     case "DELETE_KUTUMBA_MEMBER": return { ...s, kutumbaMembers: s.kutumbaMembers.filter((m) => m.memberId !== a.memberId), kutumbaError: null, familyEdges: s.familyEdges.filter((e) => e.toId !== a.memberId && e.fromId !== a.memberId) };
-    case "CLEAR_KUTUMBA_MEMBERS": return { ...s, kutumbaMembers: [], kutumbaError: null, familyEdges: [] };
+    case "CLEAR_KUTUMBA_MEMBERS": return { ...s, kutumbaMembers: [], kutumbaError: null, familyEdges: [], muhurtaHandoff: EMPTY_MUHURTA };
     case "CLEAR_KUTUMBA_ERROR": return { ...s, kutumbaError: null };
     case "SET_MILAN_STATE": return { ...s, milanState: { ...a.milanState, updatedAtIso: a.milanState.updatedAtIso ?? new Date().toISOString() } };
+    case "HANDOFF_KUTUMBA_TO_MUHURTA": return { ...s, muhurtaHandoff: { prePopulated: s.kutumbaMembers.length > 0, members: deriveMuhurtaSeeds(s.kutumbaMembers), requestedAtIso: a.requestedAtIso ?? new Date().toISOString() } };
+    case "CLEAR_MUHURTA_HANDOFF": return { ...s, muhurtaHandoff: EMPTY_MUHURTA };
     case "SET_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: a.note.trim() }; case "CLEAR_CUSTOM_REMEDY_NOTE": return { ...s, customRemedyNote: "" };
     default: return null;
   }
@@ -210,9 +201,9 @@ function reduceCore(s: ConsultationState, a: ConsultationAction): ConsultationSt
 function reduceRest(s: ConsultationState, a: ConsultationAction): ConsultationState {
   switch (a.type) {
     case "SET_LANGUAGE": return { ...s, language: a.language }; case "SET_REDUCE_MOTION": return { ...s, reduceMotion: a.reduceMotion }; case "SET_VIEW": return { ...s, activeView: a.activeView }; case "SET_INSPECTOR_TAB": return { ...s, activeInspectorTab: a.tab }; case "SET_SHEET_DETENT": return { ...s, sheetDetent: a.detent }; case "SET_CHART_DETAILS_EXPANDED": return { ...s, chartDetailsExpanded: a.expanded };
-    case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" } : {}) }; }
-    case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" } : {}) }; }
-    case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, customRemedyNote: "" };
+    case "SET_ACTIVE_CLIENT": { const pid = s.onboardingComplete ? derivePrimaryProfileId(a.profile) : s.primaryProfileId; const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" } : {}) }; }
+    case "COMPLETE_ONBOARDING": { if (!isClientProfileComplete(a.profile)) return s; const pid = derivePrimaryProfileId(a.profile); const sw = pid !== s.primaryProfileId; return { ...s, activeClient: a.profile, primaryProfileId: pid, onboardingComplete: true, ...(sw ? { kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" } : {}) }; }
+    case "RESET_ONBOARDING": return { ...s, primaryProfileId: "default", activeClient: createBlankClientProfile(), onboardingComplete: false, chart: IDLE_STATE, selectedHouseNumber: null, kutumbaMembers: [], familyEdges: [], kutumbaError: null, milanState: EMPTY_MILAN, muhurtaHandoff: EMPTY_MUHURTA, customRemedyNote: "" };
     case "SELECT_HOUSE": return { ...s, selectedHouseNumber: a.houseNumber !== null && a.houseNumber >= 1 && a.houseNumber <= 12 ? a.houseNumber : null }; case "SELECT_GRAHA": return { ...s, selectedGraha: a.graha }; case "SET_FOCUS": return { ...s, focusId: a.clientId, overlayIds: sanitizeOverlays(a.clientId, s.overlayIds) };
     case "ADD_OVERLAY": return { ...s, overlayIds: sanitizeOverlays(s.focusId, [...s.overlayIds, a.clientId]) }; case "REMOVE_OVERLAY": return { ...s, overlayIds: s.overlayIds.filter((id) => id !== a.clientId) }; case "CLEAR_OVERLAYS": return { ...s, overlayIds: [] }; case "SET_FAMILY_EDGES": return { ...s, familyEdges: validEdges(a.edges) };
     case "HYDRATE_PREFS": { const mems = a.prefs.kutumbaMembers ?? s.kutumbaMembers; return { ...s, language: a.prefs.language, reduceMotion: a.prefs.reduceMotion, clinicLetterhead: a.prefs.clinicLetterhead, byokMasked: a.prefs.byokMasked, kutumbaMembers: mems, milanState: a.prefs.milanState ?? s.milanState, customRemedyNote: a.prefs.customRemedyNote ?? s.customRemedyNote, familyEdges: a.prefs.kutumbaMembers ? validEdges(edgesFrom(mems)) : s.familyEdges }; }
@@ -225,7 +216,7 @@ export const consultationReducer = (state: ConsultationState, action: Consultati
 export interface ConsultationStore {
   getState(): ConsultationState; dispatch(action: ConsultationAction): void; subscribe(listener: () => void): () => void;
   readonly familyMembers: readonly KutumbaMemberRecord[]; addMember(member: KutumbaMemberRecord): void; deleteMember(memberId: string): void; clearFamilyRecords(): void;
-  readonly milanState: PersistedMilanState; setMilanState(state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }): void; setCustomRemedyNote(note: string): void; clearCustomRemedyNote(): void;
+  readonly milanState: PersistedMilanState; setMilanState(state: Omit<PersistedMilanState, "updatedAtIso"> & { readonly updatedAtIso?: string }): void; readonly muhurtaHandoff: MuhurtaHandoffState; scanFamilyMuhurta(): readonly MuhurtaMemberSeed[]; setCustomRemedyNote(note: string): void; clearCustomRemedyNote(): void;
   readonly memberKundalis: readonly MemberKundaliRecord[]; readonly familyLoShuCoverage: FamilyLoShuCoverage; readonly bidirectionalImpacts: readonly BidirectionalImpactItem[];
   readonly houseCrossChecks: readonly HouseCrossCheckItem[]; readonly sisterCrossChecks: readonly SisterCrossCheckItem[]; readonly saturnOverlapWindows: readonly SaturnOverlapWindow[];
 }
@@ -240,7 +231,7 @@ export function createConsultationStore(initialState: ConsultationState = create
   return {
     getState: () => current, dispatch, subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
     get familyMembers() { return current.kutumbaMembers; }, addMember: (member) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member }), deleteMember: (memberId) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId }), clearFamilyRecords: () => dispatch({ type: "CLEAR_KUTUMBA_MEMBERS" }),
-    get milanState() { return current.milanState; }, setMilanState: (milanState) => dispatch({ type: "SET_MILAN_STATE", milanState }), setCustomRemedyNote: (note) => dispatch({ type: "SET_CUSTOM_REMEDY_NOTE", note }), clearCustomRemedyNote: () => dispatch({ type: "CLEAR_CUSTOM_REMEDY_NOTE" }),
+    get milanState() { return current.milanState; }, setMilanState: (milanState) => dispatch({ type: "SET_MILAN_STATE", milanState }), get muhurtaHandoff() { return current.muhurtaHandoff; }, scanFamilyMuhurta: () => { dispatch({ type: "HANDOFF_KUTUMBA_TO_MUHURTA" }); return current.muhurtaHandoff.members; }, setCustomRemedyNote: (note) => dispatch({ type: "SET_CUSTOM_REMEDY_NOTE", note }), clearCustomRemedyNote: () => dispatch({ type: "CLEAR_CUSTOM_REMEDY_NOTE" }),
     get memberKundalis() { return deriveMemberKundalis(current.kutumbaMembers); }, get familyLoShuCoverage() { return deriveFamilyLoShuCoverage(current.kutumbaMembers, current.activeClient.birthDateIso); },
     get bidirectionalImpacts() { return deriveBidirectionalImpacts(current.kutumbaMembers, current.timeTravel.cursorDateIso, deriveMemberKundalis(current.kutumbaMembers)); }, get houseCrossChecks() { return deriveHouseCrossChecks(current.kutumbaMembers, deriveMemberKundalis(current.kutumbaMembers)); },
     get sisterCrossChecks() { return deriveSisterCrossChecks(current.kutumbaMembers, deriveMemberKundalis(current.kutumbaMembers)); }, get saturnOverlapWindows() { return deriveSaturnOverlapWindows(current.kutumbaMembers, current.timeTravel.cursorDateIso, 20, deriveMemberKundalis(current.kutumbaMembers)); },

@@ -55,7 +55,8 @@
     "benefic": "Benefic",
     "exportSlip": "Select & Export Muhurta Slip",
     "slotExported": "Muhurta Slip exported & saved to Vault preview.",
-    "daysScanned": "{{days}} days · {{ms}} ms"
+    "daysScanned": "{{days}} days · {{ms}} ms",
+    "familyScanActive": "Family scan active: {{count}} member(s)"
   },
   "print": {
     "clinicKundali": "Clinic Kundali",
@@ -731,6 +732,10 @@
     "kutumbaDesc": "Scoped to the active client profile. Max 1 each for Father, Mother, and Wife; multiple Son, Daughter, and Sister entries are supported. Changes sync directly to Numerology.",
     "addFamilyMember": "Add Family Member",
     "saveFamilyMember": "Save Family Member",
+    "scanFamilyMuhurta": "Scan Family Muhurta",
+    "memberKundaliFallback": "Fallback",
+    "memberLagna": "Lagna",
+    "simultaneousAlert": "Simultaneous Saturn Alert",
     "clearFamilyRecords": "Clear Family Records",
     "confirmClear": "Confirm Clear",
     "confirmClearMsg": "Remove all saved relatives for this client only?",

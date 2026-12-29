@@ -1,48 +1,78 @@
-/** Deterministic `sessionStorage` AI summary cache keyed by module, IDs, score/date, provider, and model. */
+/** Deterministic, name-free `sessionStorage` AI summary cache keyed by chart signature hash, module/item, date, and language. */
+import type { Language } from "../types/contracts";
 
-export const AI_SUMMARY_CACHE_PREFIX = "taraYantra.aiSummary.v1:" as const;
+export const AI_SUMMARY_CACHE_PREFIX = "taraYantra.aiSummary.v2:" as const;
 const MAX_CACHE_CONTENT_CHARS = 32_000;
 const MAX_KEY_SEGMENT_CHARS = 96;
 
-export interface SessionStorageLike {
-  readonly length: number;
-  key(index: number): string | null;
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
+export interface SessionStorageLike { readonly length: number; key(index: number): string | null; getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void; }
+/** Strictly name-free birth/chart signature used to isolate cache entries per person without leaking PII. */
+export interface ChartBirthSignature {
+  readonly birthDateIso: string; readonly birthTimeLocal: string; readonly latitudeDeg: number | null; readonly longitudeDeg: number | null;
+  readonly timezoneOffsetMinutes: number; readonly ayanamsha?: string; readonly lagnaSignIndex?: number | null;
+  readonly moonSignIndex?: number | null; readonly moonNakshatraIndex?: number | null; readonly moonPada?: number | null; readonly tobUnknown?: boolean;
 }
 export interface AiSummaryCacheKeyInput {
-  readonly module: string;
-  readonly primaryId: string;
-  readonly secondaryId?: string;
-  readonly scoreOrDate: string | number;
-  readonly provider: string;
-  readonly model: string;
+  readonly module: string; readonly itemId?: string; readonly primaryId: string; readonly secondaryId?: string;
+  readonly chartSignature?: ChartBirthSignature; readonly secondarySignature?: string; readonly scoreOrDate: string | number;
+  readonly language?: Language; readonly provider: string; readonly model: string;
 }
-export interface AiSummaryCacheEntry {
-  readonly key: string;
-  readonly content: string;
-  readonly provider: string;
-  readonly model: string;
-  readonly cachedAtIso: string;
-}
+export interface AiSummaryCacheEntry { readonly key: string; readonly content: string; readonly provider: string; readonly model: string; readonly cachedAtIso: string; }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const defaultSessionStorage = (): SessionStorageLike | null => {
   try { return typeof window !== "undefined" ? window.sessionStorage : null; } catch { return null; }
 };
-const normalizeSegment = (value: string | number | undefined): string =>
+const normalizeSeg = (value: string | number | undefined): string =>
   (value === undefined ? "" : String(value)).trim().toLowerCase().replace(/[\r\n\t|]+/g, "_").replace(/\s+/g, "-").slice(0, MAX_KEY_SEGMENT_CHARS);
 
-/** Builds a deterministic cache key across module, entities, score/date, and model. */
+function fnv1aHex(seed: number, text: string): string {
+  let h = seed >>> 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+function serializeSignature(sig: ChartBirthSignature | string): string {
+  if (typeof sig === "string") return normalizeSeg(sig) || "none";
+  const lat = sig.latitudeDeg !== null && Number.isFinite(sig.latitudeDeg) ? sig.latitudeDeg.toFixed(4) : "na";
+  const lon = sig.longitudeDeg !== null && Number.isFinite(sig.longitudeDeg) ? sig.longitudeDeg.toFixed(4) : "na";
+  return [
+    normalizeSeg(sig.birthDateIso),
+    sig.tobUnknown ? "tob-unknown" : normalizeSeg(sig.birthTimeLocal),
+    lat, lon, String(Math.trunc(sig.timezoneOffsetMinutes)),
+    normalizeSeg(sig.ayanamsha ?? "lahiri"),
+    String(sig.lagnaSignIndex ?? "na"),
+    String(sig.moonSignIndex ?? "na"),
+    String(sig.moonNakshatraIndex ?? "na"),
+    String(sig.moonPada ?? "na"),
+  ].join(":");
+}
+
+/** Computes a deterministic, collision-resistant 64-bit hex hash containing zero personal names. */
+export function hashChartSignature(sig: ChartBirthSignature | string): string {
+  const canonical = serializeSignature(sig);
+  return `${fnv1aHex(0x811c9dc5, canonical)}${fnv1aHex(0x01000193, `ty:${canonical}`)}`;
+}
+
+/** Builds a deterministic, name-free cache key isolated by chart signature, module/item, date, language, and model. */
 export function buildAiSummaryCacheKey(input: AiSummaryCacheKeyInput): string {
+  const sigHash = input.chartSignature ? hashChartSignature(input.chartSignature) : hashChartSignature(input.primaryId);
+  const secHash = input.secondarySignature
+    ? hashChartSignature(input.secondarySignature)
+    : input.secondaryId ? hashChartSignature(input.secondaryId) : "-";
+  const lang = input.language ?? "en";
   const parts = [
-    normalizeSegment(input.module) || "general",
-    normalizeSegment(input.primaryId) || "none",
-    normalizeSegment(input.secondaryId) || "-",
-    normalizeSegment(input.scoreOrDate) || "-",
-    normalizeSegment(input.provider) || "unknown",
-    normalizeSegment(input.model) || "default",
+    normalizeSeg(input.module) || "general",
+    normalizeSeg(input.itemId) || "default",
+    sigHash,
+    secHash,
+    normalizeSeg(input.scoreOrDate) || "-",
+    normalizeSeg(lang),
+    normalizeSeg(input.provider) || "unknown",
+    normalizeSeg(input.model) || "default",
   ];
   return `${AI_SUMMARY_CACHE_PREFIX}${parts.join("|")}`;
 }
@@ -72,10 +102,7 @@ export function readCachedAiSummary(
   try { raw = storage.getItem(key); } catch { return null; }
   if (!raw) return null;
   const entry = parseEntry(raw, key);
-  if (!entry) {
-    try { storage.removeItem(key); } catch { /* Restricted mode. */ }
-    return null;
-  }
+  if (!entry) { try { storage.removeItem(key); } catch { /* Restricted mode. */ } return null; }
   return entry;
 }
 
@@ -89,11 +116,9 @@ export function writeCachedAiSummary(
   const clean = content.trim().slice(0, MAX_CACHE_CONTENT_CHARS);
   if (clean.length === 0) return null;
   const entry: AiSummaryCacheEntry = {
-    key: buildAiSummaryCacheKey(input),
-    content: clean,
-    provider: normalizeSegment(input.provider) || "unknown",
-    model: input.model.trim() || "default",
-    cachedAtIso: new Date().toISOString(),
+    key: buildAiSummaryCacheKey(input), content: clean,
+    provider: normalizeSeg(input.provider) || "unknown",
+    model: input.model.trim() || "default", cachedAtIso: new Date().toISOString(),
   };
   try { storage.setItem(entry.key, JSON.stringify(entry)); return entry; } catch { return null; }
 }

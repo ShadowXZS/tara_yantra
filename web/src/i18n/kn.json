@@ -55,7 +55,8 @@
     "benefic": "ಶುಭ",
     "exportSlip": "ಮುಹೂರ್ತ ಚೀಟಿ ಆಯ್ಕೆ & ರಫ್ತು",
     "slotExported": "ಮುಹೂರ್ತ ಚೀಟಿಯನ್ನು ರಫ್ತು ಮಾಡಿ ವಾಲ್ಟ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ.",
-    "daysScanned": "{{days}} ದಿನಗಳು · {{ms}} ಮಿ.ಸೆ."
+    "daysScanned": "{{days}} ದಿನಗಳು · {{ms}} ಮಿ.ಸೆ.",
+    "familyScanActive": "ಕುಟುಂಬ ಶೋಧನೆ ಸಕ್ರಿಯ: {{count}} ಸದಸ್ಯರು"
   },
   "print": {
     "clinicKundali": "ಕ್ಲಿನಿಕ್ ಕುಂಡಲಿ",
@@ -731,6 +732,10 @@
     "kutumbaDesc": "ಸಕ್ರಿಯ ಗ್ರಾಹಕರಿಗೆ ಮಾತ್ರ ಸೀಮಿತ. ತಂದೆ, ತಾಯಿ, ಪತ್ನಿ ಗರಿಷ್ಠ 1; ಮಗ, ಮಗಳು, ಸಹೋದರಿ ಬಹು ನಮೂದುಗಳಿಗೆ ಅವಕಾಶವಿದೆ.",
     "addFamilyMember": "ಕುಟುಂಬ ಸದಸ್ಯರನ್ನು ಸೇರಿಸಿ",
     "saveFamilyMember": "ಸದಸ್ಯರನ್ನು ಉಳಿಸಿ",
+    "scanFamilyMuhurta": "ಕುಟುಂಬ ಮುಹೂರ್ತ ಹುಡುಕಿ",
+    "memberKundaliFallback": "ಪರ್ಯಾಯ",
+    "memberLagna": "ಲಗ್ನ",
+    "simultaneousAlert": "ಒಟ್ಟಿಗೆ ಶನಿ ಪ್ರಭಾವ ಎಚ್ಚರಿಕೆ",
     "clearFamilyRecords": "ಕುಟುಂಬ ದಾಖಲೆ ತೆರವುಗೊಳಿಸಿ",
     "confirmClear": "ತೆರವು ಖಚಿತಪಡಿಸಿ",
     "confirmClearMsg": "ಈ ಗ್ರಾಹಕರ ಉಳಿಸಿದ ಎಲ್ಲಾ ಸಂಬಂಧಿಕರನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ?",

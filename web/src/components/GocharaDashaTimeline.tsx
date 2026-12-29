@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
+import { ShastricTermHint } from "./common/ShastricTermHint";
 import {
   MAX_TIME_TRAVEL_DATE, MIN_TIME_TRAVEL_DATE, RASHI_NAMES, computeActiveDashaInfo,
   cursorToNormalizedProgress, getTransitStateAt, normalizedProgressToCursor, resolveBoundaryJump,
   type BoundaryEvent, type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind,
 } from "../state/timeTravel";
+import type { Language } from "../types/contracts";
+import { formatDDMMYYYY } from "../utils/dateFormat";
 
 export interface GocharaDashaTimelineProps {
   readonly cursorDateIso: string;
   readonly playback: PlaybackStatus;
   readonly stepUnit: TimeStepUnit;
+  readonly language?: Language;
   readonly birthDateIso?: string;
   readonly moonLongitudeDeg?: number;
   readonly boundaryNotice?: string;
@@ -98,7 +102,7 @@ function runBoundaryJump(props: GocharaDashaTimelineProps, kind: TransitBoundary
   props.onJumpBoundary(kind);
   if (result.status === "FOUND") {
     props.onCursorChange(result.event.dateIso);
-    return `Jumped to ${result.event.label} (${result.event.dateIso}).`;
+    return `Jumped to ${result.event.label} (${formatDDMMYYYY(result.event.dateIso)}).`;
   }
   return result.message;
 }
@@ -114,12 +118,14 @@ export function GocharaDashaTimeline(props: GocharaDashaTimelineProps) {
   const gochara = computeLiveGocharaSnapshot(props.cursorDateIso);
   const dasha = computeActiveDashaLabel(props.birthDateIso, props.moonLongitudeDeg, props.cursorDateIso);
   const notice = localNotice || props.boundaryNotice || "";
+  const lang: Language = props.language ?? "en";
   return (
     <><style>{TL_CSS}</style>
       <section className="ty-tl no-print" aria-label="Gochara and Dasha Timeline">
-        <div className="ty-tl-head"><h3 className="ty-tl-h3">Gochara &amp; Dasha Timeline</h3><span className="ty-tl-pill ty-numeric">{`Date: ${props.cursorDateIso}`}</span></div>
+        <div className="ty-tl-head"><h3 className="ty-tl-h3">Gochara &amp; Dasha Timeline</h3><span className="ty-tl-pill ty-numeric">{`Date: ${formatDDMMYYYY(props.cursorDateIso)}`}</span></div>
+        <div className="ty-tl-row"><ShastricTermHint term="gochara" language={lang} /><ShastricTermHint term="mahadashaAntardasha" language={lang} /></div>
         <div className="ty-tl-row ty-numeric"><span className="ty-tl-pill">{`Dasha: ${dasha}`}</span><span className="ty-tl-pill">{`Gochara Sa: ${gochara.saturn}`}</span><span className="ty-tl-pill">{`Ju: ${gochara.jupiter}`}</span><span className="ty-tl-pill">{`Ra: ${gochara.rahu}`}</span><span className="ty-tl-pill">{`Su: ${gochara.sun}`}</span></div>
-        <div className="ty-tl-row ty-numeric"><span className="ty-tl-muted">{MIN_TIME_TRAVEL_DATE}</span><input className="ty-touch-target ty-tl-range" type="range" aria-label="Gochara timeline scrubber 2026 to 2040" min={0} max={1000} value={progress} onChange={(e) => { setLocalNotice(""); props.onCursorChange(normalizedProgressToCursor(Number(e.target.value) / 1000)); }} /><span className="ty-tl-muted">{MAX_TIME_TRAVEL_DATE}</span></div>
+        <div className="ty-tl-row ty-numeric"><span className="ty-tl-muted">{formatDDMMYYYY(MIN_TIME_TRAVEL_DATE)}</span><input className="ty-touch-target ty-tl-range" type="range" aria-label="Gochara timeline scrubber 2026 to 2040" min={0} max={1000} value={progress} onChange={(e) => { setLocalNotice(""); props.onCursorChange(normalizedProgressToCursor(Number(e.target.value) / 1000)); }} /><span className="ty-tl-muted">{formatDDMMYYYY(MAX_TIME_TRAVEL_DATE)}</span></div>
         <TimelineControls props={props} onClearNotice={() => setLocalNotice("")} onJump={(kind) => setLocalNotice(runBoundaryJump(props, kind))} />
         {notice ? <p className="ty-tl-notice ty-numeric" role="status">{notice}</p> : null}
       </section>

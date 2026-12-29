@@ -1,9 +1,11 @@
 import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
+import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
 import { getAscendantGlyph, translate } from "../i18n/i18n";
 import { loadPersistedKutumbaMembers } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
+import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { PDF_API_KEY_NOT_CONFIGURED, buildDossierSections, getSectionMeaningGuide, loadSelectedMuhurtaSlip, resolvePdfAiSummaryText } from "./pdfExport";
 
 export type PrintPresetId = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
@@ -59,14 +61,20 @@ const LetterheadBlock = (p: { readonly letterhead: ClinicLetterheadPrefs; readon
 const EmptyCta = (p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "kutumba" | "panchang"; readonly onNavigate?: (t: "milan" | "kutumba" | "panchang") => void }) => (
   <div className="ty-print-cta ty-print-avoid-break" role="status"><p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p><button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button></div>
 );
-const AiAndGuideSections = (p: { readonly preset: PrintPresetId; readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly providerLabel?: string; readonly modelId?: string }) => {
+const PRESET_TERMS: Record<PrintPresetId, readonly ShastricTermKey[]> = {
+  single_kundali: ["lagna", "nakshatra", "mahadashaAntardasha"],
+  vivaha_milan: ["rajju", "kujaDosha"],
+  kutumba_summary: ["sadeSati", "mahadashaAntardasha"],
+  muhurta_slip: ["nakshatra", "gochara"],
+};
+const AiAndGuideSections = (p: { readonly preset: PrintPresetId; readonly lang: Language; readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly providerLabel?: string; readonly modelId?: string }) => {
   const hasText = Boolean(p.aiSummary && p.aiSummary.trim().length > 0);
   const badge = hasText ? [p.providerLabel, p.modelId].filter(Boolean).join(" · ") || "AI Summary" : PDF_API_KEY_NOT_CONFIGURED;
   const boxStyle = { display: "grid", gap: "var(--space-1)", padding: "var(--space-2) var(--space-3)", border: "1px solid var(--palette-light-border-standard)", borderRadius: "var(--radius-sm)", background: "var(--palette-light-base)", color: "var(--palette-light-ink)", fontSize: "var(--text-body-sm)" } as const;
   return (
     <>
-      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>AI Summary</h3><span className="ty-print-badge">{badge}</span></div><div style={boxStyle}>{resolvePdfAiSummaryText(p.aiSummary, p.aiConfigured)}</div></section>
-      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">What Each Section Means</h3><div style={boxStyle}>{getSectionMeaningGuide(p.preset).map((line) => <p key={line} className="ty-print-meta">{line}</p>)}</div></section>
+      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>AI Summary</h3><span className="ty-print-badge">{badge}</span></div><div style={boxStyle}>{formatIsoDatesInText(resolvePdfAiSummaryText(p.aiSummary, p.aiConfigured))}</div></section>
+      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">What Each Section Means</h3><div style={boxStyle}>{getSectionMeaningGuide(p.preset).map((line) => <p key={line} className="ty-print-meta">{formatIsoDatesInText(line)}</p>)}{PRESET_TERMS[p.preset].map((term) => <ShastricTermHint key={term} term={term} language={p.lang} mode="inline" />)}</div></section>
     </>
   );
 };
@@ -83,10 +91,10 @@ function KundaliDossier(p: { readonly chart: ChartOutput; readonly lang: Languag
     <>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.planetaryTable", p.lang)}</h3><table className="ty-print-table ty-numeric"><thead><tr><th>Graha</th><th>Sign / Deg</th><th>H</th><th>Nakshatra</th><th>St</th></tr></thead><tbody>{d.planetaryRows.map((r) => <tr key={r.graha}><td>{r.graha}</td><td>{r.signDeg}</td><td>{r.house}</td><td>{r.nakPada}</td><td>{r.status}</td></tr>)}</tbody></table></section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.housesBhavadhipati", p.lang)}</h3><div className="ty-print-sav ty-numeric">{d.houseRows.map((h) => <div key={h.house} className="ty-print-badge">{`H${h.house} ${h.rashi.slice(0, 2)} · ${h.lord} (${h.lordHouse})`}</div>)}</div></section>
-      <div className="ty-print-grid2"><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.activeDasha", p.lang)}</strong><span className="ty-numeric">{d.dashaActive}</span><span className="ty-print-meta ty-numeric">{`${translate("print.birthBalance", p.lang)}: ${d.dashaBalance}`}</span></div><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.numerologySummary", p.lang)}</strong><span className="ty-numeric">{d.numerology}</span></div></div>
+      <div className="ty-print-grid2"><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.activeDasha", p.lang)}</strong><span className="ty-numeric">{formatIsoDatesInText(d.dashaActive)}</span><span className="ty-print-meta ty-numeric">{`${translate("print.birthBalance", p.lang)}: ${d.dashaBalance}`}</span></div><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.numerologySummary", p.lang)}</strong><span className="ty-numeric">{d.numerology}</span></div></div>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.savBindus", p.lang)}</h3><div className="ty-print-sav ty-numeric">{d.savBindus.map((b, i) => <span key={i} className="ty-print-badge">{`H${i + 1}: ${b}`}</span>)}</div></section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.yogasDoshas", p.lang)}</h3>{d.yogas.map((y) => <div key={y} className="ty-print-remedy-card">{y}</div>)}</section>
-      <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.plainNotes", p.lang)}</h3>{d.plainNotes.map((n) => <p key={n} className="ty-print-meta">{n}</p>)}</section>
+      <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.plainNotes", p.lang)}</h3>{d.plainNotes.map((n) => <p key={n} className="ty-print-meta">{formatIsoDatesInText(n)}</p>)}</section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.remedyGuardrail", p.lang)}</h3><div className="ty-print-remedy-card">{d.remedyNote}</div></section>
     </>
   );
@@ -113,7 +121,7 @@ function PresetContent(props: PrintReportSheetProps) {
     const persisted = props.muhurtaSlots === undefined ? loadSelectedMuhurtaSlip() : null;
     const slots = props.muhurtaSlots ?? (persisted ? [persisted] : []);
     if (slots.length === 0) return <EmptyCta lang={lang} msgKey="print.emptyMuhurta" ctaKey="print.goToMuhurta" target="panchang" {...(props.onNavigateSection ? { onNavigate: props.onNavigateSection } : {})} />;
-    return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break"><strong className="ty-numeric">{s.dateIso} · {s.window}</strong><span>{s.taraLabel}</span><span>{s.quality}</span></div>)}</section>;
+    return <section className="ty-print-section" aria-label="Muhurta slots">{slots.map((s) => <div key={`${s.dateIso}-${s.window}`} className="ty-print-slot-row ty-print-avoid-break"><strong className="ty-numeric">{formatDDMMYYYY(s.dateIso)} · {s.window}</strong><span>{s.taraLabel}</span><span>{s.quality}</span></div>)}</section>;
   }
   if (props.preset === "kutumba_summary") {
     const live = props.kutumbaMembers === undefined ? loadPersistedKutumbaMembers() : [];
@@ -134,7 +142,7 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
       {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} qrPayload={props.verificationUrl} /> : null}
       <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div></div>
       <PresetContent {...props} />
-      <AiAndGuideSections preset={props.preset} aiSummary={props.aiSummary ?? null} {...(props.aiConfigured !== undefined ? { aiConfigured: props.aiConfigured } : {})} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
+      <AiAndGuideSections preset={props.preset} lang={lang} aiSummary={props.aiSummary ?? null} {...(props.aiConfigured !== undefined ? { aiConfigured: props.aiConfigured } : {})} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
       {!props.showLetterhead ? <div className="ty-print-footer ty-print-avoid-break" style={{ justifyContent: "flex-end" }}><QrCodeSvg payload={props.verificationUrl} /></div> : null}
     </article>
   );

@@ -174,8 +174,8 @@
       "adChange": "Next AD Change",
       "pdChange": "Next PD Change"
     },
-    "clampedMin": "Reached earliest supported date: 2026-01-01.",
-    "clampedMax": "Reached latest supported date: 2040-12-31.",
+    "clampedMin": "Reached earliest supported date: 01/01/2026.",
+    "clampedMax": "Reached latest supported date: 31/12/2040.",
     "noBoundaryFound": "No matching transition remains inside 2026–2040."
   },
   "inspector": {
@@ -232,5 +232,73 @@
     "ephemerisUnavailable": "The selected ephemeris file is unavailable on this device. Switch to Moshier and try again.",
     "serializationFailed": "Could not read the calculation result. Recalculate the chart and try again.",
     "backupInvalid": "Could not import backup file. The file is not valid Tara Yantra JSON. Choose an exported backup and try again."
+  },
+  "glossary": {
+    "whatThisMeans": "What This Means",
+    "lagna": {
+      "label": "Lagna",
+      "plain": "Rising sign",
+      "meaning": "The zodiac sign rising on the eastern horizon at your birth minute. It sets House 1 and shapes how you approach life."
+    },
+    "rashi": {
+      "label": "Rashi",
+      "plain": "Zodiac sign",
+      "meaning": "One of the twelve 30-degree sections of the sky. Your Moon Rashi reflects emotional tone and daily comfort."
+    },
+    "nakshatra": {
+      "label": "Nakshatra",
+      "plain": "Birth star",
+      "meaning": "One of the 27 lunar star groups. Your Moon Nakshatra sets your core temperament and starting Dasha cycle."
+    },
+    "mahadasha": {
+      "label": "Mahadasha",
+      "plain": "Major life chapter",
+      "meaning": "A multi-year planetary period (6 to 20 years) that sets the broad background theme of a life stage."
+    },
+    "antardasha": {
+      "label": "Antardasha",
+      "plain": "Sub-chapter period",
+      "meaning": "A shorter planetary period inside a Mahadasha that colors immediate events and priorities."
+    },
+    "mahadashaAntardasha": {
+      "label": "Mahadasha / Antardasha",
+      "plain": "Major & sub-chapter periods",
+      "meaning": "Paired planetary time cycles showing the long-term backdrop (Mahadasha) and the current focus (Antardasha)."
+    },
+    "gochara": {
+      "label": "Gochara",
+      "plain": "Current sky transits",
+      "meaning": "Where planets are moving right now compared with your birth chart, highlighting active areas and timing."
+    },
+    "sadeSati": {
+      "label": "Sade Sati",
+      "plain": "Saturn's 7.5-year Moon phase",
+      "meaning": "A slow Saturn cycle over the signs before, on, and after your birth Moon. It encourages patience, structure, and steady effort."
+    },
+    "rajju": {
+      "label": "Rajju",
+      "plain": "Marriage stability check",
+      "meaning": "A Dashakoota matching check grouping birth stars into five zones to assess long-term harmony and resilience."
+    },
+    "kujaDosha": {
+      "label": "Kuja Dosha",
+      "plain": "Mars placement check",
+      "meaning": "Checks whether Mars sits in relationship-sensitive houses (1, 2, 4, 7, 8, or 12) and notes any classical cancellations."
+    },
+    "mulank": {
+      "label": "Mulank",
+      "plain": "Birth day number",
+      "meaning": "The single-digit root of your birth day (for example, 14 becomes 5). It reflects natural habits and first reactions."
+    },
+    "bhagyank": {
+      "label": "Bhagyank",
+      "plain": "Life path number",
+      "meaning": "The reduced sum of your full DD/MM/YYYY birth date. It points toward long-term direction and strengths."
+    },
+    "mulankBhagyank": {
+      "label": "Mulank / Bhagyank",
+      "plain": "Birth day & life path numbers",
+      "meaning": "Core numerology pair combining day-to-day instincts (Mulank) with overall life direction (Bhagyank)."
+    }
   }
 }

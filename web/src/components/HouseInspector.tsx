@@ -3,6 +3,8 @@ import { translate } from "../i18n/i18n";
 import type { InspectorTab, SheetDetent } from "../state/consultationStore";
 import { clampDateIso, isValidIsoDate } from "../state/timeTravel";
 import type { ChartOutput, GrahaId, Language } from "../types/contracts";
+import { formatDDMMYYYY } from "../utils/dateFormat";
+import { ShastricTermHint, type ShastricTermKey } from "./common/ShastricTermHint";
 import type { FamilyChartMarker } from "./SouthIndianChart";
 import {
   DashaTabContent, GRAHA_MEANING, NAKSHATRAS, PlanetsTabContent, SummaryTabContent,
@@ -27,6 +29,7 @@ export interface HouseInspectorProps {
 }
 
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
+const TAB_HINT: Record<InspectorTab, ShastricTermKey> = { summary: "lagna", planets: "nakshatra", dasha: "mahadashaAntardasha", transits: "gochara" };
 const HOUSE_CSS = `
 .ty-insp{box-sizing:border-box;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:auto}
 .ty-insp-head,.ty-insp-nav{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle)}
@@ -122,6 +125,7 @@ export function HouseInspector(props: HouseInspectorProps) {
       </div>
       <HouseControls house={house} lang={props.language} onSelectHouse={props.onSelectHouse} />
       <InspectorTabs activeTab={props.activeTab} lang={props.language} onTabChange={props.onTabChange} />
+      <div className="ty-insp-nav no-print" style={{ justifyContent: "space-between", flexWrap: "wrap" }}><ShastricTermHint term={TAB_HINT[props.activeTab]} language={props.language} /><span className="ty-insp-sub ty-numeric">{formatDDMMYYYY(cursorIso)}</span></div>
       <div key={props.activeTab} className="ty-insp-body ty-tab-panel" role="tabpanel">
         {props.chart.badge.birthTimeApproximate ? <p className="ty-insp-card ty-insp-warn" role="status">{translate("states.consultation.warningApproxTime", props.language)}</p> : null}
         {renderInspectorTab(props.activeTab, buildTabProps(props, house, cursorIso))}

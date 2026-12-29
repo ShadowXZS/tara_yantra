@@ -1,6 +1,7 @@
 /** Reusable opt-in AI Insight card reading shared BYOK state and surfacing real API/network errors. */
 import { useSyncExternalStore } from "react";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
+import { resolveByokErrorKey } from "../../ai/llmClient";
 import { translate } from "../../i18n/i18n";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../../storage/localPrefs";
 import type { Language } from "../../types/contracts";
@@ -81,10 +82,10 @@ function IdleBody(props: AiInsightCardProps & { readonly lang: Language; readonl
 function FailureBody(props: { readonly lang: Language; readonly state: Extract<ByokRequestState, { readonly status: "FAILURE" }>; readonly onOpen: () => void; readonly onAction?: () => void }) {
   const { state } = props;
   if (state.error.code === "NotConfigured") return <UnconfiguredBody lang={props.lang} onOpen={props.onOpen} />;
-  const isRate = state.error.code === "RateLimited" || state.error.message.includes("429");
+  const errorKey = resolveByokErrorKey(state);
   return (
     <>
-      <p className="ty-ai-pill ty-ai-err" role="alert">{isRate ? `${translate("ai.rateLimitNotice", props.lang)} ` : ""}{state.error.message}</p>
+      <p className="ty-ai-pill ty-ai-err" role="alert">{errorKey ? `${translate(errorKey, props.lang)} ` : ""}{state.error.message}</p>
       <p className="ty-ai-muted">{state.recoveryHint}</p>
       <div className="ty-ai-row">
         <UpdateSummaryButton lang={props.lang} {...(props.onAction ? { onClick: props.onAction } : {})} />

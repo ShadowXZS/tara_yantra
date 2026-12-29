@@ -345,6 +345,7 @@
     "readyPrompt": "Ready to generate an opt-in summary using your configured provider.",
     "unconfiguredBody": "Optional AI interpretation is not active yet. Add an API key or local endpoint to generate tailored insights.",
     "rateLimitNotice": "Rate limit reached. Wait 60 seconds or review your quota before retrying.",
+    "highDemandNotice": "Temporary high demand across all permitted models. Please retry shortly.",
     "clearCache": "Clear Session Cache",
     "whatEachSectionMeans": "What Each Section Means",
     "modules": {

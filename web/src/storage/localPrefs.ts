@@ -12,13 +12,13 @@ export interface ClinicLetterheadPrefs {
 export type ClinicLetterheadInput = Omit<ClinicLetterheadPrefs, "logoPath" | "updatedAtIso">;
 export interface ByokConfigInput {
   readonly enabled: boolean; readonly provider?: ByokProviderId; readonly providerLabel?: string;
-  readonly modelId?: string; readonly discoveredModel?: string; readonly isValidated?: boolean;
+  readonly modelId?: string; readonly discoveredModel?: string; readonly discoveredModels?: readonly string[]; readonly isValidated?: boolean;
   readonly baseUrl?: string; readonly endpointUrl?: string; readonly endpoint?: string;
   readonly apiKey?: string; readonly persistLocally: boolean;
 }
 export interface MaskedByokConfig {
   readonly enabled: boolean; readonly provider?: ByokProviderId; readonly providerLabel?: string;
-  readonly modelId?: string; readonly discoveredModel?: string; readonly isValidated?: boolean;
+  readonly modelId?: string; readonly discoveredModel?: string; readonly discoveredModels?: readonly string[]; readonly isValidated?: boolean;
   readonly baseUrl?: string; readonly endpointUrl?: string; readonly endpoint?: string;
   readonly keyHint?: string; readonly hasKey: boolean; readonly persistLocally: boolean;
 }
@@ -57,23 +57,15 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isLanguage = (v: unknown): v is Language => typeof v === "string" && VALID_LANGUAGES.some((x) => x === v);
 const isEmblem = (v: unknown): v is LetterheadEmblem => typeof v === "string" && VALID_EMBLEMS.some((x) => x === v);
 const isReduceMotion = (v: unknown): v is ReduceMotionPreference => typeof v === "string" && VALID_MOTIONS.some((x) => x === v);
-const sanitizeText = (v: unknown, maxLen = MAX_FIELD_LEN): string =>
-  typeof v === "string" ? v.replace(CONTROL_CHAR_RE, "").trim().slice(0, maxLen) : "";
-const defaultStorage = (): StorageLike | null => {
-  try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; }
+const sanitizeText = (v: unknown, maxLen = MAX_FIELD_LEN): string => typeof v === "string" ? v.replace(CONTROL_CHAR_RE, "").trim().slice(0, maxLen) : "";
+const sanitizeModelList = (value: unknown, primary?: string): string[] => {
+  const clean = Array.isArray(value) ? value.map((x) => sanitizeText(x, 96)).filter(Boolean) : [];
+  return [...new Set(primary && !clean.includes(primary) ? [primary, ...clean] : clean)].slice(0, 64);
 };
-const readJson = (key: string, storage: StorageLike | null): unknown => {
-  if (!storage) return null;
-  try { const raw = storage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; }
-};
-const writeJson = (key: string, value: unknown, storage: StorageLike | null): boolean => {
-  if (!storage) return false;
-  try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
-};
-const removeKey = (key: string, storage: StorageLike | null): boolean => {
-  if (!storage) return false;
-  try { storage.removeItem(key); return true; } catch { return false; }
-};
+const defaultStorage = (): StorageLike | null => { try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; } };
+const readJson = (key: string, storage: StorageLike | null): unknown => { if (!storage) return null; try { const raw = storage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; } };
+const writeJson = (key: string, value: unknown, storage: StorageLike | null): boolean => { if (!storage) return false; try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+const removeKey = (key: string, storage: StorageLike | null): boolean => { if (!storage) return false; try { storage.removeItem(key); return true; } catch { return false; } };
 const notifyByokListeners = (): void => { byokRevision += 1; for (const listener of byokListeners) listener(); };
 export const getByokRevision = (): number => byokRevision;
 export function subscribeByokConfig(listener: () => void): () => void {
@@ -164,34 +156,38 @@ function parseByokRecord(raw: unknown, includeSecret: boolean): ActiveByokConfig
   if (!isRecord(raw)) return { enabled: false, hasKey: false, isValidated: false, persistLocally: false };
   const provider = normalizeProviderId(raw["provider"] ?? raw["providerLabel"]);
   const providerLabel = sanitizeText(raw["providerLabel"], 64);
-  const discoveredModel = sanitizeText(raw["discoveredModel"] ?? raw["modelId"], 96);
+  const rawModel = sanitizeText(raw["discoveredModel"] ?? raw["modelId"], 96);
+  const discoveredModels = sanitizeModelList(raw["discoveredModels"], rawModel);
+  const discoveredModel = rawModel || discoveredModels[0] || "";
   const endpoint = sanitizeEndpointUrl(raw["endpoint"] ?? raw["endpointUrl"] ?? raw["baseUrl"], provider);
   const storedKey = typeof raw["apiKey"] === "string" ? raw["apiKey"].trim() : "";
   const keyHint = storedKey.length > 0 ? maskApiKey(storedKey) : sanitizeText(raw["keyHint"], 16);
-  const isValidated = raw["isValidated"] === true;
   return {
-    enabled: raw["enabled"] === true, persistLocally: raw["persistLocally"] === true, isValidated,
+    enabled: raw["enabled"] === true, persistLocally: raw["persistLocally"] === true, isValidated: raw["isValidated"] === true,
     ...(provider ? { provider } : {}), ...(providerLabel ? { providerLabel } : {}),
-    ...(discoveredModel ? { modelId: discoveredModel, discoveredModel } : {}),
+    ...(discoveredModel ? { modelId: discoveredModel, discoveredModel } : {}), ...(discoveredModels.length > 0 ? { discoveredModels } : {}),
     ...(endpoint !== undefined ? { baseUrl: endpoint, endpointUrl: endpoint, endpoint } : {}),
-    ...(keyHint ? { keyHint } : {}), hasKey: storedKey.length > 0 || keyHint.length > 0,
-    ...(includeSecret && storedKey ? { apiKey: storedKey } : {}),
+    ...(keyHint ? { keyHint } : {}), hasKey: storedKey.length > 0 || keyHint.length > 0, ...(includeSecret && storedKey ? { apiKey: storedKey } : {}),
   };
 }
 export const getActiveByokConfig = (storage: StorageLike | null = defaultStorage()): ActiveByokConfig => parseByokRecord(readJson(LOCAL_STORAGE_KEYS.byokConfig, storage), true);
 export const getMaskedByokConfig = (storage: StorageLike | null = defaultStorage()): MaskedByokConfig => parseByokRecord(readJson(LOCAL_STORAGE_KEYS.byokConfig, storage), false);
 
 export function saveByokConfig(input: ByokConfigInput, storage: StorageLike | null = defaultStorage()): MaskedByokConfig {
+  const existing = parseByokRecord(readJson(LOCAL_STORAGE_KEYS.byokConfig, storage), true);
   const trimmedKey = (input.apiKey ?? "").trim();
   const keyHint = maskApiKey(trimmedKey);
   const provider = normalizeProviderId(input.provider ?? input.providerLabel);
   const providerLabel = sanitizeText(input.providerLabel, 64);
-  const discoveredModel = sanitizeText(input.discoveredModel ?? input.modelId, 96);
+  const rawModel = sanitizeText(input.discoveredModel ?? input.modelId, 96);
+  const keepList = input.discoveredModels === undefined && provider !== undefined && existing.provider === provider && (!rawModel || (existing.discoveredModels ?? []).includes(rawModel));
+  const discoveredModels = sanitizeModelList(keepList ? existing.discoveredModels : input.discoveredModels, rawModel);
+  const discoveredModel = rawModel || discoveredModels[0] || "";
   const endpoint = sanitizeEndpointUrl(input.endpoint ?? input.endpointUrl ?? input.baseUrl, provider);
   writeJson(LOCAL_STORAGE_KEYS.byokConfig, {
     enabled: input.enabled === true, persistLocally: input.persistLocally === true, isValidated: input.isValidated === true,
     ...(provider ? { provider } : {}), ...(providerLabel ? { providerLabel } : {}),
-    ...(discoveredModel ? { modelId: discoveredModel, discoveredModel } : {}),
+    ...(discoveredModel ? { modelId: discoveredModel, discoveredModel } : {}), ...(discoveredModels.length > 0 ? { discoveredModels } : {}),
     ...(endpoint !== undefined ? { baseUrl: endpoint, endpointUrl: endpoint, endpoint } : {}),
     ...(keyHint ? { keyHint } : {}), ...(input.persistLocally && trimmedKey ? { apiKey: trimmedKey } : {}),
   }, storage);

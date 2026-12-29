@@ -81,6 +81,7 @@ function ExpandedPanel(p: { readonly item: StripItem; readonly lang: Language; r
         </div>
       </div>
       {p.item.tobUnknown ? <p className="ty-hks-pill ty-hks-warn" role="status">{translate("mesh.tobUnknownNote", p.lang)}</p> : null}
+      {p.item.activeMd || p.mode === "gochara" ? <p className="ty-hks-muted ty-numeric">{`${p.item.activeMd ? `${translate("mesh.dashaLabel", p.lang)}: ${fmtDasha(p.item.activeMd, p.item.activeAd, p.lang)}` : ""}${p.item.activeMd && p.mode === "gochara" ? " · " : ""}${p.mode === "gochara" ? `${translate("chartView.transitDate", p.lang)}: ${formatDDMMYYYY(p.cursorIso)}` : ""}`}</p> : null}
       {p.item.chart ? (
         <div className={!p.item.tobUnknown ? "ty-hks-split" : undefined}>
           {!p.item.tobUnknown ? (p.layout === "south"

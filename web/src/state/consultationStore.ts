@@ -6,6 +6,7 @@ import { getActiveLanguage, getClinicLetterhead, getMaskedByokConfig, getReduceM
 import { openVaultDb, putFamilyLink } from "../storage/vaultDb";
 import { RASHI_NAMES, computeActiveDashaInfo, createInitialTimeTravelState, getTransitStateAt, jumpToBoundary, setCursorDate, setPlayback, setStepUnit, stepTimeTravel, tickTimeTravel, type BoundaryEvent, type PlaybackStatus, type TimeStepUnit, type TimeTravelState, type TransitBoundaryKind } from "./timeTravel";
 import { DEFAULT_MUHURTA_BASELINE_ISO, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
+import { compute_chart } from "../wasm/pkg/jyotish_core";
 
 export type InspectorTab = "summary" | "planets" | "dasha" | "transits"; export type WorkspaceView = "consultation" | "library" | "settings";
 export type SheetDetent = "peek" | "half" | "full"; export type ClientGender = "Male" | "Female" | ""; export type ChartDisplayMode = "natal" | "gochara";
@@ -82,12 +83,9 @@ export function savePersistedCustomRemedy(profileId: string, note: string, stora
 export function deriveMemberKundalis(members: readonly KutumbaMemberRecord[], chartsById?: Readonly<Record<string, ChartOutput>>, cursorDateIso = "2026-12-29"): readonly MemberKundaliRecord[] {
   const toG = (v: string | undefined): GrahaId | null => (v && ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"].includes(v) ? (v as GrahaId) : null);
   return members.map((m) => {
-    const ch = chartsById?.[m.memberId]; const tobUnknown = m.tobUnknown || Boolean(ch?.input.birthTimeApproximate);
-    const mo = ch?.grahas.find((g) => g.graha === "Moon"); const su = ch?.grahas.find((g) => g.graha === "Sun");
-    const moonSignIndex = mo ? mo.signIndex % 12 : signIdxOf(m); const moonLon = mo ? mo.longitudeDeg : (moonSignIndex * 30 + (dSum(m.birthDateIso) % 29));
-    const sunSignIndex = su ? su.signIndex % 12 : ((Number(m.birthDateIso.slice(5, 7)) || 1) + 8) % 12;
-    const lagnaSignIndex = !tobUnknown && ch ? Math.floor(norm360(ch.ascendantDeg) / 30) : null;
-    const dasha = computeActiveDashaInfo(m.birthDateIso, moonLon, cursorDateIso);
+    const ch = chartsById?.[m.memberId]; const tobUnknown = m.tobUnknown || Boolean(ch?.input.birthTimeApproximate); const mo = ch?.grahas.find((g) => g.graha === "Moon"); const su = ch?.grahas.find((g) => g.graha === "Sun");
+    const moonSignIndex = mo ? mo.signIndex % 12 : signIdxOf(m); const moonLon = mo ? mo.longitudeDeg : (moonSignIndex * 30 + (dSum(m.birthDateIso) % 29)); const sunSignIndex = su ? su.signIndex % 12 : ((Number(m.birthDateIso.slice(5, 7)) || 1) + 8) % 12;
+    const lagnaSignIndex = !tobUnknown && ch ? Math.floor(norm360(ch.ascendantDeg) / 30) : null; const dasha = computeActiveDashaInfo(m.birthDateIso, moonLon, cursorDateIso);
     const grahaLongitudes: Partial<Record<GrahaId, number>> = {}; if (ch) for (const g of ch.grahas) grahaLongitudes[g.graha] = g.longitudeDeg;
     return { memberId: m.memberId, name: m.name, role: m.role, birthDateIso: m.birthDateIso, tobUnknown, lagnaSignIndex, lagnaSignName: lagnaSignIndex !== null ? (RASHI_NAMES[lagnaSignIndex] ?? null) : null, moonSignIndex, moonSignName: RASHI_NAMES[moonSignIndex] ?? "Aries", moonNakshatra: m.fallbackNakshatra, moonPada: mo?.pada ?? ((dSum(m.birthDateIso) % 4) + 1), sunSignIndex, sunSignName: RASHI_NAMES[sunSignIndex] ?? "Aries", activeMd: toG(dasha?.md), activeAd: toG(dasha?.ad), chartMode: lagnaSignIndex !== null ? "full" : "rashi-nakshatra-fallback", moonLongitudeDeg: mo ? mo.longitudeDeg : null, ...(ch ? { grahaLongitudes, grahas: ch.grahas, chart: ch } : {}) };
   });
@@ -112,14 +110,11 @@ export function deriveHouseMesh(primary: KutumbaMemberRecord, members: readonly 
   const cK = deriveMemberKundalis([primary], primaryChart ? { [primary.memberId]: primaryChart } : undefined, cursorDateIso)[0]; if (!cK) return [];
   const satIdx = getTransitStateAt("Saturn", cursorDateIso).signIndex; const cPhase = evaluateSaturnPhase(cK.moonSignIndex, satIdx);
   return deriveMemberKundalis(members, memberChartsById, cursorDateIso).map((mK) => {
-    const c2m = mK.lagnaSignIndex !== null ? relativeHouseOverlay(cK.moonSignIndex, mK.lagnaSignIndex) : null;
-    const m2c = cK.lagnaSignIndex !== null ? relativeHouseOverlay(mK.moonSignIndex, cK.lagnaSignIndex) : null;
+    const c2m = mK.lagnaSignIndex !== null ? relativeHouseOverlay(cK.moonSignIndex, mK.lagnaSignIndex) : null; const m2c = cK.lagnaSignIndex !== null ? relativeHouseOverlay(mK.moonSignIndex, cK.lagnaSignIndex) : null;
     const cLons = Object.values(cK.grahaLongitudes ?? {}).filter((v): v is number => v !== undefined); const mLons = Object.values(mK.grahaLongitudes ?? {}).filter((v): v is number => v !== undefined);
-    const lA = cLons.length > 0 ? cLons : [cK.moonLongitudeDeg ?? (cK.moonSignIndex * 30 + (dSum(cK.birthDateIso) % 29))];
-    const lB = mLons.length > 0 ? mLons : [mK.moonLongitudeDeg ?? (mK.moonSignIndex * 30 + (dSum(mK.birthDateIso) % 29))];
+    const lA = cLons.length > 0 ? cLons : [cK.moonLongitudeDeg ?? (cK.moonSignIndex * 30 + (dSum(cK.birthDateIso) % 29))]; const lB = mLons.length > 0 ? mLons : [mK.moonLongitudeDeg ?? (mK.moonSignIndex * 30 + (dSum(mK.birthDateIso) % 29))];
     let minOrb = 180; let conj = 0; for (const a of lA) for (const b of lB) { const d = circularOrbDeg(a, b); if (d < minOrb) minOrb = d; if (d <= 5.0) conj += 1; }
-    const dr = pairDrishti(cK, mK).length; const ripple = Boolean(cK.activeMd && mK.activeMd && (cK.activeMd === mK.activeMd || cK.activeMd === mK.activeAd || mK.activeMd === cK.activeAd));
-    const mPhase = evaluateSaturnPhase(mK.moonSignIndex, satIdx);
+    const dr = pairDrishti(cK, mK).length; const ripple = Boolean(cK.activeMd && mK.activeMd && (cK.activeMd === mK.activeMd || cK.activeMd === mK.activeAd || mK.activeMd === cK.activeAd)); const mPhase = evaluateSaturnPhase(mK.moonSignIndex, satIdx);
     return { memberId: mK.memberId, memberName: mK.name, relation: mK.role, memberTobUnknown: mK.tobUnknown, clientMoonSignIndex: cK.moonSignIndex, memberMoonSignIndex: mK.moonSignIndex, clientLagnaKnown: cK.lagnaSignIndex !== null, memberLagnaKnown: mK.lagnaSignIndex !== null, clientToMemberMoonHouse: c2m, memberToClientMoonHouse: m2c, clientToMemberOverlays: meshOverlaysOf(cK, mK.lagnaSignIndex), memberToClientOverlays: meshOverlaysOf(mK, cK.lagnaSignIndex), tightConjunctionCount: conj, isTightConjunction: conj > 0, minOrbDeg: Number(minOrb.toFixed(1)), drishtiCount: dr, activeDashaRipple: ripple, ...(cPhase !== "None" ? { clientSaturnPhase: cPhase } : {}), ...(mPhase !== "None" ? { memberSaturnPhase: mPhase } : {}), causeEffects: meshCauses(mK.role, c2m, m2c, conj, minOrb, dr, ripple, cPhase, mPhase) };
   });
 }
@@ -137,30 +132,17 @@ const isoUtcMs = (iso: string): number => { const m = /^(\d{4})-(\d{2})-(\d{2})$
 /** Computes deterministic sidereal Gochara positions at `cursorDateIso` relative to `refSignIndex` (Lagna or Moon). */
 export function computeGocharaPositions(cursorDateIso: string, refSignIndex: number): readonly GrahaPosition[] {
   const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(cursorDateIso.trim()) ? cursorDateIso.trim() : DEFAULT_GOCHARA_DATE;
-  const d = (isoUtcMs(dateIso) - Date.UTC(2000, 0, 1)) / 86_400_000;
-  const sunLon = norm360(256.4 + d * 0.98564); const rahuLon = norm360(819.7 - d * 0.05295);
+  const d = (isoUtcMs(dateIso) - Date.UTC(2000, 0, 1)) / 86_400_000; const sunLon = norm360(256.4 + d * 0.98564); const rahuLon = norm360(819.7 - d * 0.05295);
   const sat = getTransitStateAt("Saturn", dateIso); const jup = getTransitStateAt("Jupiter", dateIso);
-  const rows: ReadonlyArray<readonly [GrahaId, number, number, boolean]> = [
-    ["Sun", sunLon, 0.9856, false], ["Moon", norm360(203.0 + d * 13.176358), 13.1764, false],
-    ["Mars", norm360(331.6 + d * 0.52403), 0.524, false], ["Mercury", norm360(sunLon + 12 * Math.sin(d * 0.0542)), 1.0, false],
-    ["Jupiter", jup.signIndex * 30 + (Math.abs(d * 0.0831) % 29) + 0.5, jup.isRetrograde ? -0.08 : 0.08, jup.isRetrograde],
-    ["Venus", norm360(sunLon + 32 * Math.sin(d * 0.01075)), 1.2, false],
-    ["Saturn", sat.signIndex * 30 + (Math.abs(d * 0.0334) % 29) + 0.5, sat.isRetrograde ? -0.03 : 0.03, sat.isRetrograde],
-    ["Rahu", rahuLon, -0.053, true], ["Ketu", norm360(rahuLon + 180), -0.053, true],
-  ];
-  return rows.map(([graha, lon, speedDegPerDay, isRetrograde]) => {
-    const signIndex = Math.floor(lon / 30) % 12; const orb = COMBUST_ORBS[graha];
-    return { graha, longitudeDeg: lon, signIndex, degreeInSign: lon % 30, nakshatraIndex: Math.floor(lon / (360 / 27)) % 27, pada: (Math.floor(lon / (360 / 108)) % 4) + 1, houseNumber: relativeHouseOverlay(signIndex, refSignIndex), speedDegPerDay, isRetrograde, isCombust: orb !== undefined && circularOrbDeg(lon, sunLon) <= orb };
-  });
+  const rows: ReadonlyArray<readonly [GrahaId, number, number, boolean]> = [["Sun", sunLon, 0.9856, false], ["Moon", norm360(203.0 + d * 13.176358), 13.1764, false], ["Mars", norm360(331.6 + d * 0.52403), 0.524, false], ["Mercury", norm360(sunLon + 12 * Math.sin(d * 0.0542)), 1.0, false], ["Jupiter", jup.signIndex * 30 + (Math.abs(d * 0.0831) % 29) + 0.5, jup.isRetrograde ? -0.08 : 0.08, jup.isRetrograde], ["Venus", norm360(sunLon + 32 * Math.sin(d * 0.01075)), 1.2, false], ["Saturn", sat.signIndex * 30 + (Math.abs(d * 0.0334) % 29) + 0.5, sat.isRetrograde ? -0.03 : 0.03, sat.isRetrograde], ["Rahu", rahuLon, -0.053, true], ["Ketu", norm360(rahuLon + 180), -0.053, true]];
+  return rows.map(([graha, lon, speedDegPerDay, isRetrograde]) => { const signIndex = Math.floor(lon / 30) % 12; const orb = COMBUST_ORBS[graha]; return { graha, longitudeDeg: lon, signIndex, degreeInSign: lon % 30, nakshatraIndex: Math.floor(lon / (360 / 27)) % 27, pada: (Math.floor(lon / (360 / 108)) % 4) + 1, houseNumber: relativeHouseOverlay(signIndex, refSignIndex), speedDegPerDay, isRetrograde, isCombust: orb !== undefined && circularOrbDeg(lon, sunLon) <= orb }; });
 }
 /** Projects a chart for `"natal"` (identity) or `"gochara"` (current transits mapped without fabricating TOB-unknown Lagna). */
 export function projectChartForMode(chart: ChartOutput, mode: ChartDisplayMode, cursorDateIso: string = DEFAULT_GOCHARA_DATE, tobUnknown?: boolean): ChartOutput {
   if (mode === "natal") return chart;
   const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(cursorDateIso.trim()) ? cursorDateIso.trim() : DEFAULT_GOCHARA_DATE;
-  const ascSign = Math.floor(norm360(chart.ascendantDeg) / 30);
-  const moonSign = chart.grahas.find((g) => g.graha === "Moon")?.signIndex ?? ascSign;
-  const isTobUnk = Boolean(tobUnknown || chart.input.birthTimeApproximate);
-  return { ...chart, chartId: `${chart.chartId}-gochara-${dateIso}`, grahas: computeGocharaPositions(dateIso, isTobUnk ? moonSign : ascSign), sandhiAlerts: [] };
+  const ascSign = Math.floor(norm360(chart.ascendantDeg) / 30); const moonSign = chart.grahas.find((g) => g.graha === "Moon")?.signIndex ?? ascSign;
+  return { ...chart, chartId: `${chart.chartId}-gochara-${dateIso}`, grahas: computeGocharaPositions(dateIso, tobUnknown || chart.input.birthTimeApproximate ? moonSign : ascSign), sandhiAlerts: [] };
 }
 export const createInitialConsultationState = (cursorDateIso?: string): ConsultationState => ({
   wasm: IDLE_STATE, chart: IDLE_STATE, muhurta: IDLE_STATE, backtest: IDLE_STATE, filePicker: IDLE_STATE, byok: IDLE_STATE,
@@ -224,12 +206,36 @@ export interface ConsultationStore {
   readonly memberKundalis: readonly MemberKundaliRecord[]; readonly familyLoShuCoverage: FamilyLoShuCoverage; readonly bidirectionalImpacts: readonly BidirectionalImpactItem[];
   readonly houseCrossChecks: readonly HouseCrossCheckItem[]; readonly sisterCrossChecks: readonly SisterCrossCheckItem[]; readonly saturnOverlapWindows: readonly SaturnOverlapWindow[];
 }
+const memberChartCache = new Map<string, ChartOutput>(); let activeStateRef: ConsultationState | null = null;
+const isChartOut = (v: unknown): v is ChartOutput => typeof v === "object" && v !== null && "chartId" in v && "grahas" in v && Array.isArray((v as ChartOutput).grahas);
+const hasActiveClientData = (st: ConsultationState): boolean => st.onboardingComplete || st.chart.status === "SUCCESS" || /^\d{4}-\d{2}-\d{2}$/.test(st.activeClient.birthDateIso.trim());
+export const setActiveConsultationState = (st: ConsultationState | null): void => { activeStateRef = st; };
+export const getActiveConsultationState = (): ConsultationState | null => activeStateRef;
+/** Returns a normalized export input derived from the active consultation state, or null when empty. */
+export function getActiveExportFallback(): Record<string, unknown> | null {
+  const st = activeStateRef; if (!st || !hasActiveClientData(st)) return null;
+  return { client: st.activeClient, activeClient: st.activeClient, chart: st.chart.status === "SUCCESS" ? st.chart.data : null, kutumbaMembers: st.kutumbaMembers, milanMatches: st.milanState.rankedMatches, activeDate: st.timeTravel.cursorDateIso, language: st.language };
+}
+/** Computes and memoizes a real WASM Natal ChartOutput for a TOB-known Kutumba member. */
+export function computeMemberChart(m: KutumbaMemberRecord, language: Language = "en", ayanamsha: Ayanamsha = "Lahiri"): ChartOutput | null {
+  const dob = m.birthDateIso.trim(); const rawTob = m.birthTimeLocal.trim();
+  if (m.tobUnknown || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || !/^\d{2}:\d{2}(?::\d{2})?$/.test(rawTob)) return null;
+  const tob = rawTob.length === 5 ? `${rawTob}:00` : rawTob; const lat = Number.isFinite(m.latitudeDeg) ? m.latitudeDeg : 12.9716; const lon = Number.isFinite(m.longitudeDeg) ? m.longitudeDeg : 77.5946; const tz = Number.isFinite(m.timezoneOffsetMinutes) ? (m.timezoneOffsetMinutes ?? 330) : 330;
+  const key = `${m.memberId}|${dob}|${tob}|${lat.toFixed(4)}|${lon.toFixed(4)}|${tz}|${ayanamsha}|${language}`; const hit = memberChartCache.get(key); if (hit) return hit;
+  try { const out: unknown = compute_chart({ clientId: m.memberId, birthDateIso: dob, birthTimeLocal: tob, timezoneOffsetMinutes: tz, latitudeDeg: lat, longitudeDeg: lon, placeLabel: m.placeLabel || "Bengaluru", birthTimeApproximate: false, ayanamsha, nodeMode: "TrueNode", houseSystem: "WholeSign", backend: "Moshier", language }); if (!isChartOut(out)) return null; memberChartCache.set(key, out); return out; } catch { return null; }
+}
+/** Merges caller-supplied charts with computed WASM charts for every TOB-known family member. */
+export function resolveMemberCharts(members: readonly KutumbaMemberRecord[], provided?: Readonly<Record<string, ChartOutput>>, language: Language = "en", ayanamsha: Ayanamsha = "Lahiri"): Readonly<Record<string, ChartOutput>> {
+  const out: Record<string, ChartOutput> = { ...(provided ?? {}) }; for (const m of members) { if (out[m.memberId] || m.tobUnknown) continue; const ch = computeMemberChart(m, language, ayanamsha); if (ch) out[m.memberId] = ch; } return out;
+}
 export function createConsultationStore(initialState: ConsultationState = createInitialConsultationState(), storage: StorageLike | null | undefined = undefined): ConsultationStore {
   let current = initialState; const listeners = new Set<() => void>(); const resolved = storage === undefined ? defaultStorage() : storage;
+  if (hasActiveClientData(current)) activeStateRef = current;
   const dispatch = (action: ConsultationAction): void => {
     const prev = current; const next = consultationReducer(prev, action); if (next === prev) return;
     if (next.primaryProfileId !== prev.primaryProfileId && action.type !== "HYDRATE_PREFS") { saveActiveProfileId(next.primaryProfileId, resolved); const mems = loadPersistedKutumbaMembers(resolved, next.primaryProfileId); current = { ...next, kutumbaMembers: mems, familyEdges: validEdges(edgesFrom(mems)), milanState: loadPersistedMilanState(resolved, next.primaryProfileId), customRemedyNote: loadPersistedCustomRemedy(resolved, next.primaryProfileId) }; }
     else { current = next; if (next.kutumbaMembers !== prev.kutumbaMembers && action.type !== "HYDRATE_PREFS") savePersistedKutumbaMembers(next.kutumbaMembers, resolved, next.primaryProfileId); if (next.milanState !== prev.milanState && action.type !== "HYDRATE_PREFS") savePersistedMilanState(next.primaryProfileId, next.milanState, resolved); if (next.customRemedyNote !== prev.customRemedyNote && action.type !== "HYDRATE_PREFS") savePersistedCustomRemedy(next.primaryProfileId, next.customRemedyNote, resolved); }
+    if (hasActiveClientData(current)) activeStateRef = current; else if (action.type === "RESET_ONBOARDING") activeStateRef = null;
     for (const listener of listeners) listener();
   };
   return {

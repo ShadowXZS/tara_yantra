@@ -1,13 +1,13 @@
 /** Reusable opt-in AI Insight card synced to BYOK state with built-in name-free runner & real error surfacing. */
 import { useState, useSyncExternalStore } from "react";
+import { buildPrefixedPrompt, type AiPromptModuleKey } from "../../ai-prompt-prefixes";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
 import { generateLlmInsight, resolveByokErrorKey } from "../../ai/llmClient";
 import { translate } from "../../i18n/i18n";
-import { getLocaleLockDirective, hydrateJyotishPrompt } from "../../prompts/masterJyotishPrompt";
+import { getActiveConsultationState } from "../../state/consultationStore";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../../storage/localPrefs";
 import type { ChartOutput, Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
-import { formatDDMMYYYY } from "../../utils/dateFormat";
 
 export interface AiInsightCardProps {
   readonly title?: string; readonly providerLabel?: string; readonly modelId?: string;
@@ -27,17 +27,25 @@ export interface DefaultAiRunOptions {
 const CARD_CSS = `.ty-ai-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);font-family:var(--font-sans);color:var(--color-text-primary);box-shadow:var(--shadow-elevation-2);min-width:0}.ty-ai-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-ai-title{margin:0;font-size:var(--text-h3);font-weight:600}.ty-ai-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-ai-pill{display:inline-flex;align-items:center;padding-block:var(--space-1);padding-inline:var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}.ty-ai-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}.ty-ai-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}.ty-ai-body{margin:0;font-size:var(--text-body-sm);line-height:var(--leading-normal);white-space:pre-wrap;overflow-wrap:anywhere}.ty-ai-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);overflow-wrap:anywhere}.ty-ai-btn{display:inline-flex;align-items:center;justify-content:center;padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}.ty-ai-btn-primary{border-color:var(--color-brand-primary);background:var(--color-brand-primary);color:var(--color-brand-on-primary);font-weight:600}.ty-ai-btn-primary:hover{background:var(--color-brand-primary-hover);border-color:var(--color-brand-primary-hover)}.ty-ai-btn:hover{border-color:var(--color-border-accent)}`;
 const openSettingsOf = (p: AiInsightCardProps): (() => void) => p.onOpenByokSettings ?? p.onOpenSettings;
 
-/** Builds a strictly name-free AI summary prompt containing DOB and computed chart data only. */
+const resolvePromptModule = (title: string): AiPromptModuleKey => {
+  const t = title.toLowerCase();
+  if (t.includes("milan") || t.includes("marriage")) return "marriage-match";
+  if (t.includes("kutumba") || t.includes("family")) return "family-reading";
+  if (t.includes("numerology")) return "numerology";
+  if (t.includes("panchang") || t.includes("muhurta")) return "panchang-muhurta";
+  if (t.includes("vault") || t.includes("export")) return "vault-export";
+  return "kundali-chart";
+};
+/** Builds a strictly name-free AI summary prompt using `ai-prompt-prefixes` and active DOB/chart JSON. */
 export function buildDefaultInsightPrompt(opts: Pick<DefaultAiRunOptions, "title" | "language" | "chart" | "birthDateIso" | "promptContext">): string {
-  const lang: Language = opts.language ?? opts.chart?.input.language ?? "en";
+  const active = getActiveConsultationState();
+  const lang: Language = opts.language ?? opts.chart?.input.language ?? active?.language ?? "en";
   const focus = (opts.title ?? translate("ai.title", lang)).trim();
-  if (opts.chart) {
-    return `${hydrateJyotishPrompt({ chart: opts.chart }, undefined, lang)}\n\nFocus strictly on: ${focus}. Use DOB and chart data only; never reference personal names.`;
-  }
-  const rawDob = (opts.birthDateIso ?? "").trim();
-  const dobLine = rawDob ? `Date of Birth: ${formatDDMMYYYY(rawDob)}` : "Date of Birth: Unavailable";
-  const ctxLine = (opts.promptContext ?? "").trim();
-  return [focus, dobLine, ...(ctxLine ? [ctxLine] : []), "Provide a concise, plain-language Vedic astrology summary.", getLocaleLockDirective(lang)].join("\n\n");
+  const chart = opts.chart ?? (active?.chart.status === "SUCCESS" ? active.chart.data : null);
+  const dob = (opts.birthDateIso ?? chart?.input.birthDateIso ?? active?.activeClient.birthDateIso ?? "").trim();
+  const input = { ...(active ? { client: active.activeClient, kutumbaMembers: active.kutumbaMembers, milanMatches: active.milanState.rankedMatches } : dob ? { client: { birthDateIso: dob } } : {}), ...(chart ? { chart } : {}), language: lang };
+  const extra = [focus, (opts.promptContext ?? "").trim()].filter(Boolean).join(" — ");
+  return buildPrefixedPrompt(resolvePromptModule(focus), input, active?.timeTravel.cursorDateIso ?? "2026-12-29", lang, extra);
 }
 
 /** Runs live LLM summary generation with shared BYOK config, retry/backoff, and model fallback. */

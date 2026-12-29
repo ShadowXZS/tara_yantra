@@ -7,7 +7,7 @@ import { HouseMeshInspector } from "../components/kutumba/HouseMeshInspector";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { getNakshatraName, getRashiName, getRelationLabel, translate } from "../i18n/i18n";
-import { SOLE_KUTUMBA_ROLES, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ChartDisplayMode, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
+import { SOLE_KUTUMBA_ROLES, computeMemberChart, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, getActiveConsultationState, resolveMemberCharts, validateAddKutumbaMember, type ChartDisplayMode, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
 import { IMMEDIATE_RELATIONS, type ChartOutput, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -106,20 +106,22 @@ function MemberForm(p: { readonly members: readonly KutumbaMemberRecord[]; reado
 function useLiveKutumba(props: KutumbaPageProps) {
   const [, bump] = useState(0); const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
   useEffect(() => { if (!props.store) return; return props.store.subscribe(() => bump((n) => n + 1)); }, [props.store]);
-  const st = props.store?.getState(); const members = st ? st.kutumbaMembers : props.members;
-  const pChart = props.primaryChart ?? (st?.chart.status === "SUCCESS" ? st.chart.data : undefined);
-  const pName = props.primaryName ?? st?.activeClient.fullName ?? "";
-  const pDob = props.birthDateIso ?? st?.activeClient.birthDateIso ?? "";
-  const pTobUnk = Boolean(st?.activeClient.birthTimeApproximate || pChart?.input.birthTimeApproximate);
-  const chartMode: ChartDisplayMode = props.chartMode ?? st?.chartMode ?? localMode;
+  const st = props.store?.getState() ?? getActiveConsultationState(); const members = props.store ? props.store.getState().kutumbaMembers : props.members;
+  const lang: Language = props.language ?? st?.language ?? "en"; const aya = st?.activeAyanamsha ?? "Lahiri";
+  const pName = props.primaryName ?? st?.activeClient.fullName ?? ""; const pDob = props.birthDateIso ?? st?.activeClient.birthDateIso ?? "";
+  const pPlace = st?.activeClient.placeLabel ?? ""; const pTime = st?.activeClient.birthTimeLocal ?? ""; const pLat = st?.activeClient.latitudeDeg ?? 12.9716; const pLon = st?.activeClient.longitudeDeg ?? 77.5946;
+  const pTobUnk = Boolean(st?.activeClient.birthTimeApproximate || props.primaryChart?.input.birthTimeApproximate);
+  const pSeed: KutumbaMemberRecord = { memberId: props.primaryId ?? st?.primaryProfileId ?? "primary", name: pName, role: "Father", birthDateIso: pDob, tobUnknown: pTobUnk, birthTimeLocal: pTime, placeLabel: pPlace, latitudeDeg: pLat, longitudeDeg: pLon, timezoneOffsetMinutes: st?.activeClient.timezoneOffsetMinutes ?? 330, fallbackNakshatra: "Ashwini", fallbackRashi: "Aries" };
+  const pChart = props.primaryChart ?? (st?.chart.status === "SUCCESS" ? st.chart.data : undefined) ?? (computeMemberChart(pSeed, lang, aya) ?? undefined);
+  const memberChartsById = resolveMemberCharts(members, props.memberChartsById, lang, aya); const chartMode: ChartDisplayMode = props.chartMode ?? st?.chartMode ?? localMode;
   const setChartMode = (next: ChartDisplayMode): void => { if (props.store) props.store.setChartMode(next); if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
-  return { members, error: st ? st.kutumbaError : props.kutumbaError, chartMode, setChartMode, primaryDob: pDob, primaryId: props.primaryId ?? st?.primaryProfileId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: st?.activeClient.placeLabel ?? "", primaryTime: st?.activeClient.birthTimeLocal ?? "", primaryLat: st?.activeClient.latitudeDeg ?? 0, primaryLon: st?.activeClient.longitudeDeg ?? 0, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
+  return { members, error: props.store ? props.store.getState().kutumbaError : props.kutumbaError, chartMode, setChartMode, primaryDob: pDob, primaryId: pSeed.memberId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: pPlace, primaryTime: pTime, primaryLat: pLat, primaryLon: pLon, memberChartsById, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
 }
 export function KutumbaPage(props: KutumbaPageProps) {
   const live = useLiveKutumba(props); const lang: Language = props.language ?? "en";
-  const kundalis = deriveMemberKundalis(live.members, props.memberChartsById, props.cursorDateIso);
+  const kundalis = deriveMemberKundalis(live.members, live.memberChartsById, props.cursorDateIso);
   const primaryRec: KutumbaMemberRecord = { memberId: live.primaryId || "primary", name: live.primaryName || translate("mesh.activeClient", lang), role: "Father", birthDateIso: live.primaryDob || "1990-01-01", tobUnknown: live.primaryTobUnknown, birthTimeLocal: live.primaryTime, placeLabel: live.primaryPlace, latitudeDeg: live.primaryLat, longitudeDeg: live.primaryLon, fallbackNakshatra: "Ashwini", fallbackRashi: "Aries" };
-  const meshPairs = live.members.length > 0 ? deriveHouseMesh(primaryRec, live.members, props.cursorDateIso, live.primaryChart, props.memberChartsById) : [];
+  const meshPairs = live.members.length > 0 ? deriveHouseMesh(primaryRec, live.members, props.cursorDateIso, live.primaryChart, live.memberChartsById) : [];
   const handleScan = (): void => { const seeds = props.store ? props.store.scanFamilyMuhurta() : deriveMuhurtaSeeds(live.members); props.onScanFamilyMuhurta?.(seeds); };
   return (
     <><style>{KT_CSS}</style><div className="ty-kt" lang={lang} data-kutumba-chart-mode={live.chartMode}>
@@ -131,14 +133,14 @@ export function KutumbaPage(props: KutumbaPageProps) {
       <MemberForm members={live.members} lang={lang} onAdd={live.addMember} onClearAll={live.clearMembers} />
       <section className="ty-kt-card" aria-label={translate("ui.savedFamilyTitle", lang, { count: live.members.length })}>
         <h3 className="ty-kt-h3">{translate("ui.savedFamilyTitle", lang, { count: live.members.length })}</h3>
-        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m, idx) => { const k = kundalis[idx]; const lLbl = k?.lagnaSignName ? `${translate("ui.memberLagna", lang)}: ${k.lagnaSignName}` : translate("mesh.tobUnknownBadge", lang); return (
+        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m, idx) => { const k = kundalis[idx]; const lLbl = k?.lagnaSignName ? `${translate("ui.memberLagna", lang)}: ${k.lagnaSignName}` : m.tobUnknown ? translate("mesh.tobUnknownBadge", lang) : `${translate("ui.memberLagna", lang)}: ${translate("chartView.pending", lang)}`; return (
           <div key={m.memberId} className="ty-kt-item">
             <div><strong>{`${m.name} (${getRelationLabel(m.role, lang)})`}</strong><p className="ty-kt-muted ty-numeric">{`${formatDDMMYYYY(m.birthDateIso)} · ${m.tobUnknown ? `${m.fallbackNakshatra} / ${m.fallbackRashi}` : (m.birthTimeLocal || "—")} · ${m.placeLabel || "—"}`}</p><p className="ty-kt-muted">{`${lLbl} · ${k?.moonSignName ?? m.fallbackRashi} / ${k?.moonNakshatra ?? m.fallbackNakshatra}`}</p></div>
             <button type="button" className="ty-touch-target ty-kt-btn" onClick={() => live.deleteMember(m.memberId)}>{translate("ui.delete", lang)}</button>
           </div>
         ); })}
       </section>
-      <HouseholdKundaliStrip clientName={live.primaryName} clientBirthDateIso={live.primaryDob} clientChart={live.primaryChart} clientTobUnknown={live.primaryTobUnknown} memberKundalis={kundalis} chartsById={props.memberChartsById} chartMode={live.chartMode} cursorDateIso={props.cursorDateIso} onChartModeChange={live.setChartMode} language={lang} />
+      <HouseholdKundaliStrip clientName={live.primaryName} clientBirthDateIso={live.primaryDob} clientChart={live.primaryChart} clientTobUnknown={live.primaryTobUnknown} memberKundalis={kundalis} chartsById={live.memberChartsById} chartMode={live.chartMode} cursorDateIso={props.cursorDateIso} onChartModeChange={live.setChartMode} language={lang} />
       <HouseMeshInspector pairs={meshPairs} language={lang} />
       {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} language={lang} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
       <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} language={lang} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />

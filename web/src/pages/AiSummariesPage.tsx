@@ -1,10 +1,10 @@
 /** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards synced to canonical BYOK state. */
 import { useState, useSyncExternalStore } from "react";
+import { buildPrefixedPrompt, type AiPromptModuleKey } from "../ai-prompt-prefixes";
 import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
 import { translate } from "../i18n/i18n";
-import { hydrateJyotishPrompt } from "../prompts/masterJyotishPrompt";
 import { getAiSummaryCacheRevision, notifyAiSummaryCacheUpdated, subscribeAiSummaryCache, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
@@ -62,9 +62,10 @@ const buildContext = (p: AiSummariesPageProps, provider: LlmProviderId, model: s
   birthDateIso: p.activeClient.birthDateIso || "", placeLabel: p.activeClient.placeLabel || "",
   kutumbaCount: p.kutumbaMembers.length, cursorDateIso: p.cursorDateIso, provider, model,
 });
+const PREFIX_KEY_MAP: Readonly<Record<AiSummaryModuleId, AiPromptModuleKey>> = { kundali: "kundali-chart", milan: "marriage-match", kutumba: "family-reading", numerology: "numerology", panchang: "panchang-muhurta" };
 const buildModulePrompt = (mod: AiSummaryModuleMeta, p: AiSummariesPageProps): string => {
-  const ctx = { chart: p.chart ?? null, client: p.activeClient, kutumba: p.kutumbaMembers.map((m) => ({ role: m.role, birthDateIso: m.birthDateIso, rashi: m.fallbackRashi, nakshatra: m.fallbackNakshatra })), module: mod.id };
-  return `${hydrateJyotishPrompt(ctx, p.cursorDateIso)}\n\nFocus strictly on: ${mod.title} — ${mod.scopeNote}. Provide a concise plain-language summary.`;
+  const ctx = { chart: p.chart ?? null, client: p.activeClient, kutumbaMembers: p.kutumbaMembers, language: p.language, activeDate: p.cursorDateIso };
+  return buildPrefixedPrompt(PREFIX_KEY_MAP[mod.id], ctx, p.cursorDateIso, p.language, `${mod.title} — ${mod.scopeNote}`);
 };
 function ModuleBlock(p: {
   readonly mod: AiSummaryModuleMeta; readonly lang: Language; readonly spanFull: boolean; readonly configured: boolean;

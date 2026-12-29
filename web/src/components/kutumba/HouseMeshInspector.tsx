@@ -45,7 +45,7 @@ function OverlayChips(p: { readonly overlays: readonly MeshGrahaHouse[]; readonl
 }
 
 function DirectionCard(p: {
-  readonly heading: string; readonly known: boolean; readonly moonHouse: number | null;
+  readonly heading: string; readonly known: boolean; readonly tobUnknown: boolean; readonly moonHouse: number | null;
   readonly fallbackMoonSign: number; readonly overlays: readonly MeshGrahaHouse[];
   readonly unknownMsg: string; readonly saturnPhase?: string | undefined; readonly lang: Language;
 }) {
@@ -57,10 +57,31 @@ function DirectionCard(p: {
         <span className="ty-hm-muted">{translate("mesh.keyOverlays", p.lang)}</span>
         <OverlayChips overlays={p.overlays} lang={p.lang} />
       </> : <>
-        <span className="ty-hm-pill ty-hm-warn">{translate("mesh.rashiFallback", p.lang)}</span>
+        <span className="ty-hm-pill ty-hm-warn">{translate(p.tobUnknown ? "mesh.rashiFallback" : "chartView.pending", p.lang)}</span>
         <p className="ty-hm-muted">{`${getRashiName(p.fallbackMoonSign, p.lang)} · ${p.unknownMsg}`}</p>
       </>}
       {p.saturnPhase ? <span className="ty-hm-pill ty-hm-warn">{translate(PHASE_KEY[p.saturnPhase] ?? "ui.phaseClear", p.lang)}</span> : null}
+    </div>
+  );
+}
+
+function CauseEffectList(p: { readonly active: ClientHouseMeshPair; readonly lang: Language }) {
+  return (
+    <div className="ty-hm-ce" aria-label={translate("mesh.causeEffectTitle", p.lang)}>
+      <strong>{translate("mesh.causeEffectTitle", p.lang)}</strong>
+      {p.active.causeEffects.length === 0 ? <p className="ty-hm-muted">{translate("mesh.noCauses", p.lang)}</p> : p.active.causeEffects.map((ce, idx) => {
+        const txt = localizedCause(ce, p.active, p.lang);
+        return (
+          <div key={`${ce.direction}-${ce.causeKind}-${idx}`} className="ty-hm-ce-row">
+            <div className="ty-hm-row">
+              <span className="ty-hm-pill">{translate(ce.direction === "ClientToMember" ? "mesh.clientToMember" : "mesh.memberToClient", p.lang)}</span>
+              {ce.targetHouse !== undefined ? <span className="ty-hm-pill ty-numeric">{translate("mesh.houseChip", p.lang, { house: ce.targetHouse })}</span> : null}
+            </div>
+            <p className="ty-hm-muted"><strong>{`${translate("mesh.causeLabel", p.lang)}: `}</strong>{txt.cause}</p>
+            <p className="ty-hm-muted"><strong>{`${translate("mesh.effectLabel", p.lang)}: `}</strong>{txt.effect}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -76,44 +97,22 @@ export function HouseMeshInspector(props: HouseMeshInspectorProps) {
       {pairs.length === 0 ? <p className="ty-hm-muted">{translate("mesh.empty", lang)}</p> : <>
         <div className="ty-hm-row" role="group" aria-label={translate("mesh.title", lang)}>
           {pairs.map((p) => {
-            const c2mTag = p.clientToMemberMoonHouse !== null ? translate("mesh.houseChip", lang, { house: p.clientToMemberMoonHouse }) : translate("mesh.rashiFallback", lang);
-            const m2cTag = p.memberToClientMoonHouse !== null ? translate("mesh.houseChip", lang, { house: p.memberToClientMoonHouse }) : translate("mesh.rashiFallback", lang);
-            return (
-              <button key={p.memberId} type="button" className="ty-touch-target ty-hm-btn ty-numeric" aria-pressed={active?.memberId === p.memberId} onClick={() => setSelected(p.memberId)}>
-                <span>{`${p.memberName} (${getRelationLabel(p.relation, lang)})`}</span>
-                <span className="ty-hm-pill">{`${c2mTag} / ${m2cTag}`}</span>
-              </button>
-            );
+            const c2mTag = p.clientToMemberMoonHouse !== null ? translate("mesh.houseChip", lang, { house: p.clientToMemberMoonHouse }) : translate(p.memberTobUnknown ? "mesh.rashiFallback" : "chartView.pending", lang);
+            const m2cTag = p.memberToClientMoonHouse !== null ? translate("mesh.houseChip", lang, { house: p.memberToClientMoonHouse }) : translate(p.clientLagnaKnown ? "chartView.pending" : "mesh.rashiFallback", lang);
+            return (<button key={p.memberId} type="button" className="ty-touch-target ty-hm-btn ty-numeric" aria-pressed={active?.memberId === p.memberId} onClick={() => setSelected(p.memberId)}><span>{`${p.memberName} (${getRelationLabel(p.relation, lang)})`}</span><span className="ty-hm-pill">{`${c2mTag} / ${m2cTag}`}</span></button>);
           })}
         </div>
         {active ? <>
           <div className="ty-hm-row ty-numeric">
-            <span className={active.isTightConjunction ? "ty-hm-pill ty-hm-warn" : "ty-hm-pill"}>
-              {`${active.isTightConjunction ? `${translate("mesh.tightOrb", lang)} · ` : ""}${translate("mesh.orbBadge", lang, { orb: active.minOrbDeg.toFixed(1) })}`}
-            </span>
+            <span className={active.isTightConjunction ? "ty-hm-pill ty-hm-warn" : "ty-hm-pill"}>{`${active.isTightConjunction ? `${translate("mesh.tightOrb", lang)} · ` : ""}${translate("mesh.orbBadge", lang, { orb: active.minOrbDeg.toFixed(1) })}`}</span>
             <span className="ty-hm-pill">{translate("mesh.drishtiBadge", lang, { count: active.drishtiCount })}</span>
             {active.activeDashaRipple ? <span className="ty-hm-pill ty-hm-ok">{translate("mesh.dashaRipple", lang)}</span> : null}
           </div>
           <div className="ty-hm-split">
-            <DirectionCard heading={translate("mesh.clientToMember", lang)} known={active.memberLagnaKnown} moonHouse={active.clientToMemberMoonHouse} fallbackMoonSign={active.clientMoonSignIndex} overlays={active.clientToMemberOverlays} unknownMsg={translate("mesh.memberLagnaUnknown", lang)} saturnPhase={active.clientSaturnPhase} lang={lang} />
-            <DirectionCard heading={translate("mesh.memberToClient", lang)} known={active.clientLagnaKnown} moonHouse={active.memberToClientMoonHouse} fallbackMoonSign={active.memberMoonSignIndex} overlays={active.memberToClientOverlays} unknownMsg={translate("mesh.clientLagnaUnknown", lang)} saturnPhase={active.memberSaturnPhase} lang={lang} />
+            <DirectionCard heading={translate("mesh.clientToMember", lang)} known={active.memberLagnaKnown} tobUnknown={active.memberTobUnknown} moonHouse={active.clientToMemberMoonHouse} fallbackMoonSign={active.clientMoonSignIndex} overlays={active.clientToMemberOverlays} unknownMsg={translate("mesh.memberLagnaUnknown", lang)} saturnPhase={active.clientSaturnPhase} lang={lang} />
+            <DirectionCard heading={translate("mesh.memberToClient", lang)} known={active.clientLagnaKnown} tobUnknown={!active.clientLagnaKnown} moonHouse={active.memberToClientMoonHouse} fallbackMoonSign={active.memberMoonSignIndex} overlays={active.memberToClientOverlays} unknownMsg={translate("mesh.clientLagnaUnknown", lang)} saturnPhase={active.memberSaturnPhase} lang={lang} />
           </div>
-          <div className="ty-hm-ce" aria-label={translate("mesh.causeEffectTitle", lang)}>
-            <strong>{translate("mesh.causeEffectTitle", lang)}</strong>
-            {active.causeEffects.length === 0 ? <p className="ty-hm-muted">{translate("mesh.noCauses", lang)}</p> : active.causeEffects.map((ce, idx) => {
-              const txt = localizedCause(ce, active, lang);
-              return (
-                <div key={`${ce.direction}-${ce.causeKind}-${idx}`} className="ty-hm-ce-row">
-                  <div className="ty-hm-row">
-                    <span className="ty-hm-pill">{translate(ce.direction === "ClientToMember" ? "mesh.clientToMember" : "mesh.memberToClient", lang)}</span>
-                    {ce.targetHouse !== undefined ? <span className="ty-hm-pill ty-numeric">{translate("mesh.houseChip", lang, { house: ce.targetHouse })}</span> : null}
-                  </div>
-                  <p className="ty-hm-muted"><strong>{`${translate("mesh.causeLabel", lang)}: `}</strong>{txt.cause}</p>
-                  <p className="ty-hm-muted"><strong>{`${translate("mesh.effectLabel", lang)}: `}</strong>{txt.effect}</p>
-                </div>
-              );
-            })}
-          </div>
+          <CauseEffectList active={active} lang={lang} />
         </> : null}
       </>}
     </section></>

@@ -1,4 +1,5 @@
 /** Opt-in multi-provider LLM client with discovery persistence, 503/429 retry/backoff, and ordered fallback. */
+import { DEFAULT_AI_SYSTEM_PROMPT, stripDraftMonologue } from "../ai-prompt-prefixes";
 import { getActiveByokConfig, saveByokConfig, type StorageLike } from "../storage/localPrefs";
 import type { Language } from "../types/contracts";
 import type { ByokError, ByokRequestState } from "../types/state";
@@ -193,7 +194,7 @@ function extractTextFromJson(provider: LlmProviderId, p: unknown): string | null
   return isRecord(first) && isRecord(first["message"]) && typeof first["message"]["content"] === "string" ? first["message"]["content"].trim() || null : null;
 }
 async function attemptModelWithRetries(req: LlmGenerateRequest, endpoint: string, model: string, fetchFn: typeof fetch): Promise<{ readonly state: ByokRequestState; readonly httpStatus?: number }> {
-  const spec = buildProviderRequest(req.config, endpoint, model, (req.systemPrompt ?? "").trim(), req.userPrompt, clampTokens(req.config.maxTokens));
+  const spec = buildProviderRequest(req.config, endpoint, model, (req.systemPrompt ?? DEFAULT_AI_SYSTEM_PROMPT).trim(), req.userPrompt, clampTokens(req.config.maxTokens));
   const delayFn = req.delayFn ?? defaultDelay, randomFn = req.randomFn ?? Math.random;
   for (let i = 0; i <= MAX_RETRIES_PER_MODEL; i += 1) {
     if (req.signal?.aborted) return { state: handleCaughtError(undefined, true, req.config.apiKey) };
@@ -201,7 +202,8 @@ async function attemptModelWithRetries(req: LlmGenerateRequest, endpoint: string
     try {
       const res = await fetchFn(spec.url, { method: "POST", headers: spec.headers, body: spec.body, signal });
       if (res.ok) {
-        const content = extractTextFromJson(req.config.provider, await res.json());
+        const rawText = extractTextFromJson(req.config.provider, await res.json());
+        const content = rawText ? (stripDraftMonologue(rawText) || rawText) : null;
         return content ? { state: { status: "SUCCESS", data: { requestId: req.requestId ?? `ai-${Date.now()}`, language: req.language ?? "en", modelId: model, content, receivedAtIso: new Date().toISOString() }, completedAtMs: Date.now() } }
           : { state: fail("NetworkFailed", "Provider returned an unexpected or empty response schema.", "Verify the provider endpoint supports chat generation.") };
       }

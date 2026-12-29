@@ -5,6 +5,7 @@ import { LLM_PROVIDERS, validateLlmConfig, type LlmModelMode, type LlmProviderId
 import { translate } from "../i18n/i18n";
 import { getExportPreviewFallback, getExportToastMessage } from "../prompts/buildExportBundle";
 import { hydrateVerifiedJyotishPrompt, type JyotishClientJsonInput } from "../prompts/masterJyotishPrompt";
+import { getActiveExportFallback } from "../state/consultationStore";
 import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
 import { getActiveByokConfig, getByokRevision, isByokConfigured, maskApiKey, subscribeByokConfig, type StorageLike } from "../storage/localPrefs";
 import { findDuplicateClients, type DuplicateMatch, type VaultClientRecord } from "../storage/vaultDb";
@@ -39,7 +40,7 @@ const formatClientCount = (n: number, lang: Language): string => (n === 1 ? tran
 const parseProvider = (val: string): ByokProvider => PROVIDER_LIST.find((p) => p === val) ?? "Gemini";
 const buildExportInput = (p: VaultAndByokPanelProps): JyotishClientJsonInput | null => {
   const fb = p.candidateClient ?? p.clients[0] ?? null;
-  if (!p.clientJson) return fb ? { client: fb } : null;
+  if (!p.clientJson) return fb ? { client: fb } : (getActiveExportFallback() as JyotishClientJsonInput | null);
   const merged = p.clientJson.client ? (fb ? { ...fb, ...p.clientJson.client } : p.clientJson.client) : (p.clientJson.activeClient ?? fb ?? null);
   return merged ? { ...p.clientJson, client: merged } : p.clientJson;
 };

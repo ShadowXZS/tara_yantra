@@ -53,7 +53,8 @@ const parseProvider = (val: string): ByokProvider => PROVIDER_LIST.find((p) => p
 const buildExportInput = (p: VaultAndByokPanelProps): JyotishClientJsonInput | null => {
   const fb = p.candidateClient ?? p.clients[0] ?? null;
   if (!p.clientJson) return fb ? { client: fb } : null;
-  return p.clientJson.client || !fb ? p.clientJson : { ...p.clientJson, client: fb };
+  const merged = p.clientJson.client ? (fb ? { ...fb, ...p.clientJson.client } : p.clientJson.client) : (p.clientJson.activeClient ?? fb ?? null);
+  return merged ? { ...p.clientJson, client: merged } : p.clientJson;
 };
 
 function DuplicatePrompt(p: { readonly lang: Language; readonly matches: readonly DuplicateMatch[]; readonly onResolve: VaultAndByokPanelProps["onResolveDuplicate"] }) {
@@ -84,9 +85,10 @@ function VaultSection(props: VaultAndByokPanelProps) {
   const duplicates = props.candidateClient ? findDuplicateClients(props.candidateClient, props.clients) : [];
   const fs = props.fsSupport ?? detectFileSystemSupport();
   const onFilePicked = (e: ChangeEvent<HTMLInputElement>): void => { const file = e.target.files?.[0]; if (file) props.onImportFile(file); };
+  const activeLabel = (props.clientJson?.client?.fullName ?? props.clientJson?.client?.displayName ?? "").trim();
   return (
     <section className="ty-vp-card" lang={lang} aria-label={translate("ui.vaultTitle", lang)}>
-      <h2 className="ty-vp-title">{translate("ui.vaultTitle", lang)}</h2>
+      <div className="ty-vp-row" style={{ justifyContent: "space-between" }}><h2 className="ty-vp-title">{translate("ui.vaultTitle", lang)}</h2>{activeLabel ? <span className="ty-vp-pill">{activeLabel}</span> : null}</div>
       <div className="ty-vp-row"><input className="ty-touch-target ty-vp-input" type="search" aria-label={translate("ui.searchClients", lang)} placeholder={translate("ui.searchClients", lang)} value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} /></div>
       <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>{translate("ui.saveClient", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>{translate("ui.saveSnapshot", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : translate("ui.exportJson", lang)}</button><label className="ty-touch-target ty-vp-btn">{translate("ui.importJson", lang)}<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label></div>
       <DuplicatePrompt lang={lang} matches={duplicates} onResolve={props.onResolveDuplicate} />
@@ -124,7 +126,7 @@ function ByokSection(props: VaultAndByokPanelProps) {
   const onCopy = (): void => {
     const check = hydrateVerifiedJyotishPrompt(exportInput, props.activeDate, lang);
     if (!check.ok) { setToast({ status: "WARNING", message: getExportToastMessage(check, lang) }); return; }
-    props.onCopyPrompt(); void navigator?.clipboard?.writeText(check.prompt);
+    props.onCopyPrompt(); void Promise.resolve(navigator?.clipboard?.writeText(check.prompt)).catch(() => undefined);
     setToast({ status: "SUCCESS", message: getExportToastMessage({ ok: true, bundle: check.bundle, json: check.json, warnings: check.warnings }, lang) });
   };
   const onSave = (): void => { const key = draftKey.trim(); const ep = endpointUrl.trim(); setLocalState({ status: "PROCESSING", progress: "Validating…", startedAtMs: Date.now() }); void validateLlmConfig({ provider: PROVIDER_MAP[provider], endpointUrl: ep, apiKey: key }).then((res) => { setLocalState(res); if (res.status === "SUCCESS") { props.onSaveByok(provider, key, { modelId: res.data.modelId, discoveredModel: res.data.modelId, isValidated: true, endpointUrl: ep }); setDraftKey(""); } }); };

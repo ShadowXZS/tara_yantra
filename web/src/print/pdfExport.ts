@@ -1,10 +1,6 @@
-/**
- * Pure-browser light A4 PDF 1.4 exporter & shared dossier calculators.
- * Preserves `Inter`, `Noto Sans Kannada`, and `Noto Sans Devanagari` shaping on Canvas export,
- * and emits vector PDF chart geometry with AI Summary & plain-language guides in fallback mode.
- */
+/** Pure-browser light A4 PDF 1.4 exporter & shared dossier calculators (Inter / Kannada / Devanagari). */
 import { getAscendantGlyph, getGrahaName, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
-import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
+import type { ChartOutput, GrahaId, GrahaPosition, Language, RemedyGuardrailClass, RemedyGuardrailEntry } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 
 export type ChartLayout = "south" | "north";
@@ -29,8 +25,7 @@ export const PDF_API_KEY_NOT_CONFIGURED = "API key not configured" as const;
 const A4_W = 595.28; const A4_H = 841.89; const CW = 1240; const CH = 1754;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
-const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
-const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
+const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"]; const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
 const BAV_MASKS: ReadonlyArray<readonly number[]> = [[1995,1572,1995,3892,1328,2144,1995,3628],[1764,1637,1846,1757,3785,1884,1076,1572],[1588,1060,1739,1076,3616,3232,1993,1573],[3376,1706,1995,3893,3232,1439,1995,1707],[1999,1362,1739,1851,1743,1842,2100,1915],[3200,3487,3380,1332,1936,1951,1948,1439],[1739,1060,3636,4000,3120,3104,1076,1581]];
 const SOUTH_SLOTS: ReadonlyArray<readonly [number, number, number]> = [[11,0,0],[0,0,1],[1,0,2],[2,0,3],[10,1,0],[3,1,3],[9,2,0],[4,2,3],[8,3,0],[7,3,1],[6,3,2],[5,3,3]];
 const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArray<readonly [number, number]>; readonly cx: number; readonly cy: number; readonly sx: number; readonly sy: number }> = [
@@ -41,12 +36,7 @@ const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArr
   { h: 9, pts: [[400,400],[300,300],[400,200]], cx: 362, cy: 300, sx: 322, sy: 304 }, { h: 10, pts: [[200,200],[300,100],[400,200],[300,300]], cx: 300, cy: 200, sx: 228, sy: 204 },
   { h: 11, pts: [[400,0],[400,200],[300,100]], cx: 362, cy: 100, sx: 322, sy: 104 }, { h: 12, pts: [[200,0],[400,0],[300,100]], cx: 300, cy: 40, sx: 300, sy: 84 },
 ];
-const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = {
-  single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"],
-  vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"],
-  kutumba_summary: ["pdfGuideKutumba1", "pdfGuideKutumba2", "pdfGuideKutumba3", "pdfGuideKutumba4"],
-  muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"],
-};
+const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = { single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"], vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"], kutumba_summary: ["pdfGuideKutumba1", "pdfGuideKutumba2", "pdfGuideKutumba3", "pdfGuideKutumba4"], muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"] };
 const escXml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escPdf = (s: string): string => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 108);
 const ascii = (s: string): Uint8Array => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 0xff);
@@ -60,7 +50,10 @@ const base64ToBytes = (b64: string): Uint8Array => { const bin = atob(b64); retu
 
 export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] =>
   GUIDE_KEYS[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
-export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && aiSummary && aiSummary.trim().length > 0);
+const CLASS_LABELS: Record<Language, Record<RemedyGuardrailClass, string>> = { en: { Yogakaraka: "Yogakaraka", FunctionalBenefic: "Functional Benefic", FunctionalMalefic: "Functional Malefic", Maraka: "Maraka", Badhaka: "Badhaka" }, kn: { Yogakaraka: "ಯೋಗಕಾರಕ", FunctionalBenefic: "ಶುಭ ಕಾರಕ", FunctionalMalefic: "ಪಾಪ ಕಾರಕ", Maraka: "ಮಾರಕ", Badhaka: "ಬಾಧಕ" }, hi: { Yogakaraka: "योगकारक", FunctionalBenefic: "शुभ कारक", FunctionalMalefic: "पाप कारक", Maraka: "मारक", Badhaka: "बाधक" } };
+const polishNoteText = (raw: string): string => { const c = raw.replace(/\s+/g, " ").replace(/\bdusthana\b/gi, "Dusthana").replace(/\(6th\/8th\/12th\)/gi, "(6th, 8th, or 12th)").replace(/\bNeutral\/malefic\b/gi, "Neutral or malefic").replace(/:\s+([a-z])/g, (_, ch: string) => `: ${ch.toUpperCase()}`).trim(); if (!c) return ""; const cap = c[0]!.toUpperCase() + c.slice(1); return /[.!?।]$/.test(cap) ? cap : `${cap}.`; };
+const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lang: Language): string => entries.length === 0 ? translate("ui.pdfRemedyDefault", lang) : entries.map((r) => { const b = `${getGrahaName(r.graha, lang)}: ${CLASS_LABELS[lang][r.classification]}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ");
+export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/api key not configured/i.test(aiSummary ?? ""));
 export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
   const words = text.trim().split(/\s+/).filter(Boolean); const out: string[] = []; let cur = "";
@@ -120,7 +113,7 @@ export function buildDossierSections(chart: ChartOutput, lang: Language): Dossie
   const numerology = dm ? translate("ui.pdfMulankBhagyank", lang, { m: root(Number(dm[3])), b: root(dSum(`${dm[1]}${dm[2]}${dm[3]}`)) }) : "—";
   const maxIdx = sav.indexOf(Math.max(...sav)); const minIdx = sav.indexOf(Math.min(...sav));
   const plainNotes = [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })];
-  const remedyNote = chart.remedyGuardrails.length > 0 ? chart.remedyGuardrails.map((r) => `${getGrahaName(r.graha, lang)}: ${r.classification}${r.notes ? ` — ${r.notes}` : ""}`).join(" | ") : translate("ui.pdfRemedyDefault", lang);
+  const remedyNote = formatRemedyGuardrailNote(chart.remedyGuardrails, lang);
   return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes, remedyNote };
 }
 function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {

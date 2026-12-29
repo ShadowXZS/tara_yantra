@@ -491,8 +491,8 @@
     "clearButton": "Clear Remedy",
     "savedBadge": "Saved for client & PDF export",
     "advisoryLabel": "Guardrail Advisory (Non-Blocking):",
-    "advisoryRisk": "{{graha}} carries {{classification}} considerations (H{{houses}}). Review Lagna/Maraka/Badhaka balance before recommending strengthening stones. You may still save and export your custom note.",
-    "advisoryClear": "{{graha}} shows no Lagna/Maraka/Badhaka flag here. Custom notes are saved cleanly and included in PDFs when non-empty."
+    "advisoryRisk": "{{graha}} carries {{classification}} considerations (Houses {{houses}}). Review Lagna, Maraka, and Badhaka balance before recommending strengthening stones. You may still save and export your custom note.",
+    "advisoryClear": "{{graha}} has no Lagna, Maraka, or Badhaka caution for this chart. Custom notes are saved and included in PDFs when entered."
   },
   "sidebar": {
     "navAria": "Tara Yantra navigation",
@@ -874,7 +874,7 @@
     "pdfLineRemedy": "Remedy Guardrail",
     "pdfSavNoteStrong": "Strongest SAV support sits in House {{maxH}} ({{maxB}} bindus); pace commitments in House {{minH}} ({{minB}} bindus).",
     "pdfTimingNote": "Active timing centers on {{dasha}}; align major decisions with favorable Tarabala and Chandrabala.",
-    "pdfRemedyDefault": "Prefer non-invasive charity, mantra, and discipline practices; avoid strengthening gemstones for Maraka, Badhaka, or dusthana lords.",
+    "pdfRemedyDefault": "Prefer non-invasive charity, mantra, and discipline practices; avoid strengthening gemstones for Maraka, Badhaka, or Dusthana lords.",
     "pdfGajaKesari": "Gaja Kesari Yoga — Moon & Jupiter in mutual Kendra support wisdom and resilience.",
     "pdfBudhaditya": "Budhaditya Yoga — Sun & Mercury conjoined in {{rashi}}.",
     "pdfKujaActive": "Kuja Dosha (House {{house}}) — Cancellation: {{status}}",

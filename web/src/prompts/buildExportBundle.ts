@@ -1,4 +1,4 @@
-/** Deterministic consultation export bundle builder & zero-leak validator. */
+/** Deterministic consultation export bundle builder, normalizer & zero-leak validator. */
 import { buildDossierSections } from "../print/pdfExport";
 import {
   deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks,
@@ -29,9 +29,16 @@ export interface ExportChartSection {
   readonly nodeMotionFlags: ChartOutput["nodeMotionFlags"];
   readonly remedyGuardrails: ChartOutput["remedyGuardrails"];
 }
+export interface ExportClientLike extends Partial<ActiveClientProfile> {
+  readonly displayName?: string; readonly clientId?: string; readonly dob?: string; readonly dateOfBirth?: string;
+  readonly tob?: string; readonly timeOfBirth?: string; readonly place?: string; readonly city?: string;
+  readonly birthPlace?: string; readonly lat?: number | string; readonly latitude?: number | string;
+  readonly lon?: number | string; readonly lng?: number | string; readonly longitude?: number | string;
+  readonly tzOffset?: number | string; readonly tzOffsetMinutes?: number | string;
+}
 export interface ExportBundleInput {
   readonly chart?: ChartOutput | null;
-  readonly client?: Partial<ActiveClientProfile & { readonly displayName?: string; readonly clientId?: string }> | null;
+  readonly client?: ExportClientLike | null; readonly activeClient?: ExportClientLike | null;
   readonly dasha?: unknown; readonly dashas?: unknown; readonly houses?: unknown;
   readonly transits?: unknown; readonly savAndYogas?: unknown; readonly numerology?: unknown;
   readonly kutumba?: unknown; readonly kutumbaMembers?: readonly KutumbaMemberRecord[];
@@ -52,7 +59,7 @@ export type ExportBundleResult =
   | { readonly ok: false; readonly missingFields: readonly string[]; readonly reason: string; readonly issues: readonly string[] };
 
 const SECRET_KEY_RE = /^(api[_-]?key|authorization|auth[_-]?token|access[_-]?token|secret|password|keyhint)$/i;
-const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/; const DMY_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const TIME_RE = /^\d{2}:\d{2}(?::\d{2})?$/;
 const LO_SHU_PLANES: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [
   ["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]],
@@ -68,27 +75,26 @@ const dSum = (s: string): number => s.replace(/\D/g, "").split("").reduce((a, c)
 const reduceRoot = (n: number): number => { let v = Math.abs(Math.trunc(n)); while (v > 9) v = dSum(String(v)); return v; };
 const asCleanObj = (v: unknown): Record<string, unknown> => (isRec(v) ? (stripSecrets(v) as Record<string, unknown>) : {});
 const strTrim = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const finNum = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-
+const finNum = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) ? v : (typeof v === "string" && v.trim() && Number.isFinite(Number(v.trim())) ? Number(v.trim()) : null);
+const normalizeDate = (raw: string): string => { const s = raw.trim(); const dmy = DMY_RE.exec(s); return DATE_RE.test(s) ? s : (dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : s); };
+const pickStr = (sources: readonly unknown[], keys: readonly string[]): string => { for (const src of sources) if (isRec(src)) for (const k of keys) { const v = strTrim(src[k]); if (v) return v; } return ""; };
+const pickNum = (sources: readonly unknown[], keys: readonly string[]): number | null => { for (const src of sources) if (isRec(src)) for (const k of keys) { const v = finNum(src[k]); if (v !== null) return v; } return null; };
 export function stripSecrets(value: unknown, depth = 0): unknown {
   if (depth > 6 || value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map((item) => stripSecrets(item, depth + 1));
   if (typeof value !== "object") return value;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (!SECRET_KEY_RE.test(k) && v !== undefined) out[k] = stripSecrets(v, depth + 1);
-  }
+  for (const [k, v] of Object.entries(value)) if (!SECRET_KEY_RE.test(k) && v !== undefined) out[k] = stripSecrets(v, depth + 1);
   return out;
 }
-
 function resolveClient(input: ExportBundleInput, lang: Language): { readonly client: ExportClientRecord | null; readonly missing: readonly string[] } {
-  const c = input.client ?? null; const ch = input.chart?.input ?? null;
-  const birthDateIso = strTrim(c?.birthDateIso) || strTrim(ch?.birthDateIso);
-  const birthTimeLocal = strTrim(c?.birthTimeLocal) || strTrim(ch?.birthTimeLocal);
-  const placeLabel = strTrim(c?.placeLabel) || strTrim(ch?.placeLabel);
-  const latitudeDeg = finNum(c?.latitudeDeg) ?? finNum(ch?.latitudeDeg);
-  const longitudeDeg = finNum(c?.longitudeDeg) ?? finNum(ch?.longitudeDeg);
-  const tz = finNum(c?.timezoneOffsetMinutes) ?? finNum(ch?.timezoneOffsetMinutes) ?? 330;
+  const sources: readonly unknown[] = [input.client, input.activeClient, input.chart?.input, input];
+  const birthDateIso = normalizeDate(pickStr(sources, ["birthDateIso", "dob", "dateOfBirth"]));
+  const birthTimeLocal = pickStr(sources, ["birthTimeLocal", "tob", "timeOfBirth"]);
+  const placeLabel = pickStr(sources, ["placeLabel", "place", "birthPlace", "city"]);
+  const latitudeDeg = pickNum(sources, ["latitudeDeg", "lat", "latitude"]);
+  const longitudeDeg = pickNum(sources, ["longitudeDeg", "lon", "lng", "longitude"]);
+  const tz = pickNum(sources, ["timezoneOffsetMinutes", "tzOffsetMinutes", "tzOffset"]) ?? 330;
   const missing: string[] = [];
   if (!DATE_RE.test(birthDateIso) || !isValidIsoDate(birthDateIso)) missing.push("birthDateIso");
   if (!TIME_RE.test(birthTimeLocal)) missing.push("birthTimeLocal");
@@ -96,21 +102,19 @@ function resolveClient(input: ExportBundleInput, lang: Language): { readonly cli
   if (latitudeDeg === null) missing.push("latitudeDeg");
   if (longitudeDeg === null) missing.push("longitudeDeg");
   if (missing.length > 0 || latitudeDeg === null || longitudeDeg === null) return { client: null, missing };
-  const fullName = strTrim(c?.fullName) || strTrim(c?.displayName) || strTrim(ch?.clientId) || "Client";
-  const gender = strTrim(c?.gender);
-  const coords = `${latitudeDeg.toFixed(4)}, ${longitudeDeg.toFixed(4)}`;
+  const fullName = pickStr(sources, ["fullName", "displayName", "clientId"]) || "Client";
+  const gender = pickStr(sources, ["gender"]);
+  const approx = Boolean(input.client?.birthTimeApproximate ?? input.activeClient?.birthTimeApproximate ?? input.chart?.input?.birthTimeApproximate);
   return {
     missing: [],
     client: {
       fullName, ...(gender ? { gender } : {}), birthDateIso, birthTimeLocal, timezoneOffsetMinutes: tz,
-      placeLabel, latitudeDeg, longitudeDeg,
-      birthTimeApproximate: c?.birthTimeApproximate ?? ch?.birthTimeApproximate ?? false,
-      currentLocation: strTrim(input.currentLocation) || `${placeLabel} (${coords})`,
+      placeLabel, latitudeDeg, longitudeDeg, birthTimeApproximate: approx,
+      currentLocation: strTrim(input.currentLocation) || `${placeLabel} (${latitudeDeg.toFixed(4)}, ${longitudeDeg.toFixed(4)})`,
       activeGemstone: strTrim(input.activeGemstone) || "None", language: lang,
     },
   };
 }
-
 function buildChartSection(chart: ChartOutput | null | undefined): ExportChartSection | null {
   if (!chart) return null;
   return {
@@ -121,7 +125,6 @@ function buildChartSection(chart: ChartOutput | null | undefined): ExportChartSe
     sandhiAlerts: chart.sandhiAlerts, nodeMotionFlags: chart.nodeMotionFlags, remedyGuardrails: chart.remedyGuardrails,
   };
 }
-
 function buildNumerologySection(client: ExportClientRecord, evalDate: string, override: unknown): Record<string, unknown> {
   const m = DATE_RE.exec(client.birthDateIso); const em = DATE_RE.exec(evalDate);
   const day = m ? Number(m[3]) : 1; const mon = m ? Number(m[2]) : 1; const yr = m ? Number(m[1]) : 2000;
@@ -130,15 +133,13 @@ function buildNumerologySection(client: ExportClientRecord, evalDate: string, ov
   const kuaRaw = client.gender === "Female" ? reduceRoot(4 + reduceRoot(yr)) : reduceRoot(Math.max(1, 11 - reduceRoot(yr)));
   const kua = kuaRaw === 5 ? (client.gender === "Female" ? 8 : 2) : kuaRaw;
   const py = em ? reduceRoot(day + mon + dSum(em[1] ?? "2026")) : 1;
-  const pm = em ? reduceRoot(py + Number(em[2])) : 1;
-  const pd = em ? reduceRoot(pm + Number(em[3])) : 1;
+  const pm = em ? reduceRoot(py + Number(em[2])) : 1; const pd = em ? reduceRoot(pm + Number(em[3])) : 1;
   const counts = Array<number>(9).fill(0);
   for (const ch of client.birthDateIso.replace(/\D/g, "")) { const d = Number(ch); if (d >= 1 && d <= 9) counts[d - 1] = (counts[d - 1] ?? 0) + 1; }
   const completedPlanes = LO_SHU_PLANES.filter(([, ds]) => ds.every((d) => (counts[d - 1] ?? 0) > 0)).map(([id]) => id);
   const missingDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (counts[d - 1] ?? 0) === 0);
   return { mulank: reduceRoot(day), bhagyank: reduceRoot(rawTotal), masterNumbers: masters, kua, personalYear: py, personalMonth: pm, personalDay: pd, loShuCounts: counts, completedPlanes, missingDigits, ...asCleanObj(override) };
 }
-
 function buildDashaAndSav(client: ExportClientRecord, chart: ChartOutput | null | undefined, evalDate: string, lang: Language, input: ExportBundleInput) {
   const moonLon = chart?.grahas.find((g) => g.graha === "Moon")?.longitudeDeg;
   const active = computeActiveDashaInfo(client.birthDateIso, moonLon, evalDate);
@@ -148,14 +149,11 @@ function buildDashaAndSav(client: ExportClientRecord, chart: ChartOutput | null 
   const savAndYogas: Record<string, unknown> = { savBindus, totalBindus: savBindus.reduce((a, b) => a + b, 0), yogas: dossier?.yogas ?? [], ...(dossier ? { remedyNote: dossier.remedyNote } : {}), ...asCleanObj(input.savAndYogas) };
   return { dashas, savAndYogas };
 }
-
 function buildKutumbaSection(client: ExportClientRecord, evalDate: string, input: ExportBundleInput): Record<string, unknown> {
   const members = input.kutumbaMembers ?? [];
   const sanitizedMembers = members.map((m) => ({ memberId: m.memberId, name: m.name, role: m.role, birthDateIso: m.birthDateIso, tobUnknown: m.tobUnknown, placeLabel: m.placeLabel, fallbackNakshatra: m.fallbackNakshatra, fallbackRashi: m.fallbackRashi }));
-  const override = asCleanObj(input.kutumba);
-  return { memberCount: members.length, members: sanitizedMembers, familyLoShuCoverage: deriveFamilyLoShuCoverage(members, client.birthDateIso), bidirectionalImpacts: deriveBidirectionalImpacts(members, evalDate), houseCrossChecks: deriveHouseCrossChecks(members), ...override };
+  return { memberCount: members.length, members: sanitizedMembers, familyLoShuCoverage: deriveFamilyLoShuCoverage(members, client.birthDateIso), bidirectionalImpacts: deriveBidirectionalImpacts(members, evalDate), houseCrossChecks: deriveHouseCrossChecks(members), ...asCleanObj(input.kutumba) };
 }
-
 function scanLeaks(json: string): readonly string[] {
   const issues: string[] = [];
   if (/"client"\s*:\s*null\b/.test(json)) issues.push('Payload contains "client": null');
@@ -163,18 +161,14 @@ function scanLeaks(json: string): readonly string[] {
   if (json.includes("{{") || json.includes("}}")) issues.push("Payload contains unresolved {{...}} token");
   return issues;
 }
-
 export function getExportToastMessage(res: ExportBundleResult, lang: Language = "en"): string {
   const t = TOAST_MSGS[lang];
-  if (res.ok) return t.ok;
-  return res.missingFields.length > 0 ? `${t.warn} ${res.missingFields.join(", ")}` : `${t.leak} ${res.issues.join("; ")}`;
+  return res.ok ? t.ok : res.missingFields.length > 0 ? `${t.warn} ${res.missingFields.join(", ")}` : `${t.leak} ${res.issues.join("; ")}`;
 }
-
 export function getExportPreviewFallback(res: Extract<ExportBundleResult, { readonly ok: false }>, lang: Language = "en"): string {
   const t = TOAST_MSGS[lang];
   return res.missingFields.length > 0 ? `${t.missing} ${res.missingFields.join(", ")}` : `${t.leak} ${res.issues.join("; ")}`;
 }
-
 /** Builds and strictly validates the active consultation export bundle. */
 export function buildExportBundle(input: ExportBundleInput | null | undefined, activeDate?: string, lang?: Language): ExportBundleResult {
   if (!input) return { ok: false, missingFields: ["client", "birthDateIso", "birthTimeLocal", "placeLabel", "latitudeDeg", "longitudeDeg"], reason: "No active client data available.", issues: ["Missing export input"] };
@@ -185,15 +179,13 @@ export function buildExportBundle(input: ExportBundleInput | null | undefined, a
   const { dashas, savAndYogas } = buildDashaAndSav(client, input.chart, evalDate, resolvedLang, input);
   const transits: Record<string, unknown> = { cursorDateIso: evalDate, saturn: getTransitStateAt("Saturn", evalDate), jupiter: getTransitStateAt("Jupiter", evalDate), ...asCleanObj(input.transits) };
   const milanRaw = Array.isArray(input.milanMatches) ? (stripSecrets(input.milanMatches) as readonly unknown[]) : [];
-  const housesClean = input.houses !== undefined ? stripSecrets(input.houses) : undefined;
   const bundle: ExportBundlePayload = {
     schemaVersion: "1.0", evaluationDate: evalDate, language: resolvedLang, client, chart: buildChartSection(input.chart),
     dashas, transits, savAndYogas, numerology: buildNumerologySection(client, evalDate, input.numerology),
-    kutumba: buildKutumbaSection(client, evalDate, input), milanMatches: milanRaw, ...(housesClean !== undefined ? { houses: housesClean } : {}),
+    kutumba: buildKutumbaSection(client, evalDate, input), milanMatches: milanRaw, ...(input.houses !== undefined ? { houses: stripSecrets(input.houses) } : {}),
   };
   const json = JSON.stringify(bundle, null, 2);
   const issues = scanLeaks(json);
   if (issues.length > 0) return { ok: false, missingFields: [], reason: issues.join("; "), issues };
-  const warnings = bundle.chart ? [] : ["Chart longitudes not computed yet."];
-  return { ok: true, bundle, json, warnings };
+  return { ok: true, bundle, json, warnings: bundle.chart ? [] : ["Chart longitudes not computed yet."] };
 }

@@ -1086,5 +1086,36 @@
       "Siddha": "सिद्धा",
       "Sankata": "संकटा"
     }
+  },
+  "meta": {
+    "pillTitle": "गणना विवरण",
+    "ayanamsha": "अयनांश",
+    "nodeMode": "नोड प्रणाली",
+    "trueNode": "स्पष्ट",
+    "meanNode": "मध्यम",
+    "convention": "पद्धति",
+    "siderealGeo": "निरयण / भूकेंद्रित",
+    "houseSystem": "भाव पद्धति",
+    "backend": "पंचांग गणना",
+    "moshier": "मोशियर",
+    "se1Active": "वैकल्पिक डेटा",
+    "timestamp": "समय मुद्रण",
+    "timezone": "समय क्षेत्र",
+    "julianDay": "जूलियन दिन",
+    "approxTob": "अनुमानित जन्म समय",
+    "unifiedTiming": "एकीकृत दशा और गोचर",
+    "targetDate": "लक्ष्य दिनांक",
+    "gocharaTransits": "गोचर संचरण",
+    "shadbalaTitle": "षड्बल सारांश",
+    "vargaTitle": "वर्ग कुंडली स्थितियाँ",
+    "avMatrixTitle": "अष्टकवर्ग सारणी",
+    "nakLord": "नक्षत्राधिपति",
+    "rupas": "रूप",
+    "required": "आवश्यक",
+    "ratio": "अनुपात",
+    "strong": "बलवान",
+    "moderate": "संतुलित",
+    "showDetails": "विवरण",
+    "hideDetails": "छुपाएँ"
   }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { getGrahaName, getNakshatraName, getRashiName, translate } from "../../i18n/i18n";
 import type { MilanCandidate } from "../../pages/MilanPage";
-import { computeGocharaPositions, projectChartForMode, type ChartDisplayMode } from "../../state/consultationStore";
+import { computeGocharaPositions, projectChartForMode, resolveCalculationMetadata, type ChartDisplayMode } from "../../state/consultationStore";
 import { computeActiveDashaInfo } from "../../state/timeTravel";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../../types/contracts";
 import { normalizeDeg360, relativeHouseOverlay } from "../../utils/clientNormalize";
@@ -20,7 +20,7 @@ export interface CandidateKundaliPaneProps {
   readonly onSelectHouse?: (houseNumber: number) => void;
 }
 
-const CKP_CSS = `.ty-ckp{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}
+const CKP_CSS = `.ty-ckp{box-sizing:border-box;max-width:100%;overflow-x:hidden;background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}
 .ty-ckp-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);border-bottom:1px solid var(--color-border-subtle);padding-bottom:var(--space-2)}
 .ty-ckp-eyebrow{margin:0;font-size:var(--text-caption);font-weight:600;text-transform:uppercase;letter-spacing:var(--tracking-label);color:var(--color-text-accent)}
 .ty-ckp-title{margin:0;font-size:var(--text-h3);font-weight:700;letter-spacing:var(--tracking-tight)}
@@ -110,6 +110,10 @@ export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
   const displayChart = useMemo(() => projectChartForMode(baseChart, mode, activeDateIso), [baseChart, mode, activeDateIso]);
   const handleHouse = (house: number): void => { setSelectedHouse(house); props.onSelectHouse?.(house); };
   const chartProps = { chart: displayChart, language: lang, selectedHouseNumber: selectedHouse, onSelectHouse: handleHouse, clientName: props.candidate.name };
+  const meta = resolveCalculationMetadata(baseChart);
+  const metaNode = translate(meta.nodeMode === "TrueNode" ? "meta.trueNode" : "meta.meanNode", lang);
+  const metaBack = translate(meta.usesSe1Data ? "meta.se1Active" : "meta.moshier", lang);
+  const metaAya = lang === "en" ? meta.ayanamshaMode : translate("meta.ayanamsha", lang);
   return (
     <><style>{CKP_CSS}</style>
       <section className="ty-ckp" lang={lang} role="region" aria-label={translate("ui.candidateKundaliTitle", lang)} data-candidate-kundali-pane="true" data-candidate-layout={layout} data-candidate-mode={mode}>
@@ -118,6 +122,7 @@ export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
             <p className="ty-ckp-eyebrow">{translate("ui.candidateKundaliTitle", lang)}</p>
             <h3 className="ty-ckp-title">{props.candidate.name}</h3>
             <p className="ty-ckp-sub ty-numeric">{`${props.candidate.placeLabel} · ${formatDDMMYYYY(props.candidate.birthDateIso)} · ${props.candidate.birthTimeLocal}`}</p>
+            <p className="ty-ckp-sub ty-numeric" data-calc-meta-pill="true">{`${metaAya} ${meta.ayanamshaDeg.toFixed(2)}° · ${metaNode} · ${metaBack} · ${meta.timezoneLabel}`}</p>
           </div>
         </header>
         <div className="ty-ckp-bar">
@@ -132,6 +137,7 @@ export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
         </div>
         <div className="ty-ckp-canvas">{layout === "north" ? <NorthIndianChart {...chartProps} /> : <SouthIndianChart {...chartProps} />}</div>
         <CandidateBadges candidate={props.candidate} chart={baseChart} lang={lang} activeDateIso={activeDateIso} mode={mode} />
+        <details className="ty-ckp-badge" data-disclosure="candidate-degrees"><summary className="ty-touch-target ty-ckp-k" style={{ cursor: "pointer" }}>{translate("meta.showDetails", lang)}</summary><div className="ty-ckp-badges ty-numeric">{displayChart.grahas.map((g) => <span key={g.graha} className="ty-ckp-sub">{`${getGrahaName(g.graha, lang)} ${g.degreeInSign.toFixed(1)}° · H${g.houseNumber} · ${getNakshatraName(g.nakshatraIndex, lang)} P${g.pada}`}</span>)}</div></details>
       </section>
     </>
   );

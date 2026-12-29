@@ -23,35 +23,12 @@ pub enum EphemerisBackend { Moshier, Se1Memory }
 #[serde(rename_all = "lowercase")]
 pub enum Language { En, Kn, Hi }
 /// Canonical Shodashavarga divisional chart identifiers (`D1`..`D60`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum VargaId {
-    D1, D2, D3, D4, D7, D9, D10, D12,
-    D16, D20, D24, D27, D30, D40, D45, D60,
-}
-
-/// Functional role classification governing remedy safety guardrails.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum RemedyGuardrailClass {
-    Yogakaraka, FunctionalBenefic, FunctionalMalefic, Maraka, Badhaka,
-}
-
-/// Nine Vedic grahas used across natal, divisional, and guardrail calculations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum GrahaId {
-    Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu,
-}
-
-/// Lunar node identifier restricted to the nodal axis (`Rahu | Ketu`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum NodeId { Rahu, Ketu }
-
-/// Junction category for cusp/boundary alerts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SandhiBoundaryKind { Rashi, Nakshatra, Gandanta }
-
-/// Non-blocking alert severity emitted alongside chart outputs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AlertSeverity { Info, Warning }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum VargaId { D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D27, D30, D40, D45, D60 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum RemedyGuardrailClass { Yogakaraka, FunctionalBenefic, FunctionalMalefic, Maraka, Badhaka }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum GrahaId { Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum NodeId { Rahu, Ketu }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum SandhiBoundaryKind { Rashi, Nakshatra, Gandanta }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)] pub enum AlertSeverity { Info, Warning }
 /// Event category inside the 10-year decade timeline span (`<= 2040-12-31`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TimelineBoundaryKind {
@@ -91,13 +68,26 @@ pub struct SandhiAlert { pub graha: GrahaId, pub boundary_kind: SandhiBoundaryKi
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeMotionFlag { pub graha: NodeId, pub speed_deg_per_day: f64, pub is_direct: bool, pub mode: NodeMode }
-/// Provenance badge stamped onto every computed chart and consultation snapshot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct CalculationBadge {
     pub ayanamsha: Ayanamsha, pub node_mode: NodeMode, pub house_system: HouseSystem,
     pub backend: EphemerisBackend, pub ephemeris_version: String,
     pub computed_at_iso: String, pub birth_time_approximate: bool,
+}
+/// Transparent astronomical calculation metadata attached to every chart evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct CalculationMetadata {
+    pub ayanamsha_mode: Ayanamsha, pub ayanamsha_deg: f64, pub node_mode: NodeMode,
+    pub coordinate_convention: String, pub house_system: HouseSystem, pub ephemeris_backend: EphemerisBackend,
+    pub ephemeris_source_label: String, pub uses_se1_data: bool, pub timestamp_ut_iso: String,
+    pub local_timestamp_iso: String, pub local_display_date: String, pub timezone_offset_minutes: i32,
+    pub timezone_label: String, pub julian_day_ut: f64, pub birth_time_approximate: bool,
+}
+/// Static ephemeris backend capability descriptor exposed to the client UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct EphemerisCapabilities {
+    pub default_backend: EphemerisBackend, pub se1_loaded_in_wasm: bool,
+    pub engine_version: String, pub se1_optional_supported_note: String,
 }
 /// Input specification for computing a natal/divisional Vedic chart.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

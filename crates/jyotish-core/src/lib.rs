@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod contracts; pub mod dasha_engine; pub mod dasha_jaimini; pub mod dasha_nakshatra; pub mod dasha_special;
-pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini;
+pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini; pub mod metadata;
 pub mod kp; pub mod kutumba; pub mod matching; pub mod muhurta; pub mod numerology;
 pub mod panchang; pub mod prashna; pub mod rectify; pub mod remedies; pub mod strengths;
 pub mod vargas; pub mod varshaphal; pub mod yogas;
@@ -11,11 +11,13 @@ use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
 /// Returns the bootstrap readiness sentinel for the Tara Yantra WASM core.
 #[wasm_bindgen]
 pub fn ready() -> String { "tara-yantra-core-ready".to_string() }
-/// Computes a sidereal Moshier-only Vedic chart from a serialized `ChartInput`.
+/// Computes a sidereal Moshier-only Vedic chart with attached `calculationMetadata`.
 #[wasm_bindgen]
 pub fn compute_chart(input: JsValue) -> Result<JsValue, JsValue> {
     let parsed: contracts::ChartInput = from_js(input)?;
-    to_js(&ephemeris::compute_chart(&parsed).map_err(domain_result_err)?)
+    let chart = ephemeris::compute_chart(&parsed).map_err(domain_result_err)?;
+    let ser = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
+    serde::Serialize::serialize(&metadata::attach_calculation_metadata(chart), &ser).map_err(|e| domain_err_js(contracts::DomainErrorCode::SerializationError, e.to_string()))
 }
 /// Computes Bhava Chalit placements and Rashi divergence records from `ChartOutput`.
 #[wasm_bindgen]
@@ -234,6 +236,10 @@ pub fn scan_rectification(request: JsValue) -> Result<JsValue, JsValue> {
 
 /// Lists static metadata for all 19 unified Dasha systems without computing charts.
 #[wasm_bindgen] pub fn list_dasha_systems() -> Result<JsValue, JsValue> { to_js(&dasha_engine::list_dasha_system_metas()) }
+/// Returns structured calculation metadata for any `ChartOutput`.
+#[wasm_bindgen] pub fn get_calculation_metadata(chart: JsValue) -> Result<JsValue, JsValue> { let p: contracts::ChartOutput = from_js(chart)?; to_js(&metadata::metadata_from_chart(&p)) }
+/// Returns static ephemeris backend capability metadata (Moshier default vs optional `.se1`).
+#[wasm_bindgen] pub fn get_ephemeris_capabilities() -> Result<JsValue, JsValue> { to_js(&metadata::ephemeris_capabilities()) }
 /// Computes the requested multi-system Dasha hierarchy and active lookup on demand.
 #[wasm_bindgen] pub fn compute_multi_dasha(request: JsValue) -> Result<JsValue, JsValue> { let p: contracts::MultiDashaRequest = from_js(request)?; to_js(&dasha_engine::compute_multi_dasha(&p).map_err(domain_result_err)?) }
 /// Looks up the active multi-system Dasha stack at `target_iso_date`.

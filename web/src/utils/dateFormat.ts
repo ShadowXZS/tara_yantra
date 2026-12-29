@@ -96,3 +96,24 @@ export function formatIsoDatesInText(text: string): string {
       : match,
   );
 }
+
+/**
+ * Formats signed minutes east of UTC into deterministic `UTC±HH:MM` notation.
+ */
+export function formatUtcOffsetLabel(offsetMinutes: number): string {
+  const safe = Number.isFinite(offsetMinutes) ? Math.trunc(offsetMinutes) : 0;
+  const clamped = Math.max(-840, Math.min(840, safe));
+  const sign = clamped < 0 ? "-" : "+";
+  const abs = Math.abs(clamped);
+  return `UTC${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+}
+
+/**
+ * Formats local date and time strings as `YYYY-MM-DDTHH:MM[:SS]`.
+ */
+export function formatLocalTimestampIso(dateIso: string, timeLocal: string): string {
+  const d = dateIso.trim();
+  const t = timeLocal.trim();
+  if (!t) return d;
+  return `${d}T${t.length === 5 ? `${t}:00` : t}`;
+}

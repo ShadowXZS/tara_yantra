@@ -3,7 +3,7 @@ import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
 import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
 import { getAscendantGlyph, getRelationLabel, translate } from "../i18n/i18n";
-import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedKutumbaMembers, loadPersistedMilanState } from "../state/consultationStore";
+import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedKutumbaMembers, loadPersistedMilanState, resolveCalculationMetadata } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
@@ -71,7 +71,10 @@ function KundaliDossier(p: { readonly d: DossierSections; readonly lang: Languag
 function SingleKundaliBody(props: { readonly doc: UnifiedA4Document; readonly dashaRows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly ganttHeading: string }) {
   const { doc } = props; const asc = doc.chart ? `${getAscendantGlyph(doc.language)} ${(doc.chart.ascendantDeg % 30).toFixed(1)}°` : "—";
   const layoutLabel = doc.chartLayout === "north" ? translate("chart.northIndian", doc.language) : translate("chart.southIndian", doc.language);
+  const meta = doc.chart ? resolveCalculationMetadata(doc.chart) : null;
+  const metaLine = meta ? `${doc.language === "en" ? meta.ayanamshaMode : translate("meta.ayanamsha", doc.language)} ${meta.ayanamshaDeg.toFixed(2)}° · ${translate(meta.nodeMode === "TrueNode" ? "meta.trueNode" : "meta.meanNode", doc.language)} · ${meta.houseSystem} · ${translate(meta.usesSe1Data ? "meta.se1Active" : "meta.moshier", doc.language)} · ${meta.localDisplayDate} · ${meta.timezoneLabel}` : null;
   return (<>
+    {metaLine ? <section className="ty-print-section ty-print-avoid-break" data-section="pdf-calc-meta"><span className="ty-print-meta ty-numeric">{`${translate("meta.pillTitle", doc.language)}: ${metaLine}`}</span></section> : null}
     <section className="ty-print-section" aria-label={translate("chartView.natalChart", doc.language)}><div className="ty-print-chart-box ty-print-avoid-break" style={{ justifyItems: "center", gap: "var(--space-2)" }}><div className="ty-print-badge-row" style={{ width: "100%", justifyContent: "space-between" }}><strong>{layoutLabel} · {doc.chart?.badge.houseSystem ?? "Sripati"}</strong><span className="ty-numeric">{asc}{doc.chart?.input.placeLabel ? ` · ${doc.chart.input.placeLabel}` : ""}</span></div>{doc.chart ? (doc.chartLayout === "north" ? <NorthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced /> : <SouthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced />) : <span className="ty-print-meta">{translate("ui.calculatePreview", doc.language)}</span>}</div></section>
     {doc.dossier ? <KundaliDossier d={doc.dossier} lang={doc.language} /> : null}
     {props.dashaRows.length > 0 ? <DashaGanttRows rows={props.dashaRows} startYear={props.startYear} heading={props.ganttHeading} /> : null}

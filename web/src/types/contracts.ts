@@ -32,6 +32,20 @@ export interface CalculationBadge {
   readonly backend: EphemerisBackend; readonly ephemerisVersion: string;
   readonly computedAtIso: string; readonly birthTimeApproximate: boolean;
 }
+/** Transparent astronomical calculation metadata attached to every chart evaluation. */
+export interface CalculationMetadata {
+  readonly ayanamshaMode: Ayanamsha; readonly ayanamshaDeg: number; readonly nodeMode: NodeMode;
+  readonly coordinateConvention: string; readonly houseSystem: HouseSystem;
+  readonly ephemerisBackend: EphemerisBackend; readonly ephemerisSourceLabel: string;
+  readonly usesSe1Data: boolean; readonly timestampUtIso: string;
+  readonly localTimestampIso: string; readonly localDisplayDate: string;
+  readonly timezoneOffsetMinutes: number; readonly timezoneLabel: string;
+  readonly julianDayUt: number; readonly birthTimeApproximate: boolean;
+}
+export interface EphemerisCapabilities {
+  readonly defaultBackend: EphemerisBackend; readonly se1LoadedInWasm: boolean;
+  readonly engineVersion: string; readonly se1OptionalSupportedNote: string;
+}
 export interface ChartInput {
   readonly clientId: string; readonly birthDateIso: string; readonly birthTimeLocal: string;
   readonly timezoneOffsetMinutes: number; readonly latitudeDeg: number; readonly longitudeDeg: number;
@@ -60,6 +74,7 @@ export interface ChartOutput {
   readonly grahas: readonly GrahaPosition[]; readonly houses: readonly HouseCusp[];
   readonly vargas: readonly VargaSummary[]; readonly sandhiAlerts: readonly SandhiAlert[];
   readonly nodeMotionFlags: readonly NodeMotionFlag[]; readonly remedyGuardrails: readonly RemedyGuardrailEntry[];
+  readonly calculationMetadata?: CalculationMetadata;
 }
 export interface FamilyImpactEdge {
   readonly edgeId: string; readonly fromId: string; readonly toId: string;

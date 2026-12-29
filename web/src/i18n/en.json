@@ -1086,5 +1086,36 @@
       "Siddha": "Siddha",
       "Sankata": "Sankata"
     }
+  },
+  "meta": {
+    "pillTitle": "Calculation Metadata",
+    "ayanamsha": "Ayanamsa",
+    "nodeMode": "Node Mode",
+    "trueNode": "True",
+    "meanNode": "Mean",
+    "convention": "Convention",
+    "siderealGeo": "Sidereal / Geocentric",
+    "houseSystem": "House System",
+    "backend": "Ephemeris",
+    "moshier": "Moshier",
+    "se1Active": "Optional .se1",
+    "timestamp": "Timestamp",
+    "timezone": "Timezone",
+    "julianDay": "Julian Day",
+    "approxTob": "Approximate TOB",
+    "unifiedTiming": "Unified Timing & Transit",
+    "targetDate": "Target Date",
+    "gocharaTransits": "Gochara Transits",
+    "shadbalaTitle": "Shadbala Summary",
+    "vargaTitle": "Varga Placements",
+    "avMatrixTitle": "Ashtakavarga Matrix",
+    "nakLord": "Nak Lord",
+    "rupas": "Rupas",
+    "required": "Req",
+    "ratio": "Ratio",
+    "strong": "Strong",
+    "moderate": "Balanced",
+    "showDetails": "Details",
+    "hideDetails": "Hide"
   }
 }

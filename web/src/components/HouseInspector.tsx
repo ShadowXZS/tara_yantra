@@ -24,7 +24,7 @@ export interface HouseInspectorProps {
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
 const TAB_HINT: Record<InspectorTab, ShastricTermKey> = { summary: "lagna", planets: "nakshatra", dasha: "mahadashaAntardasha", transits: "gochara" };
 const HOUSE_CSS = `
-.ty-insp{box-sizing:border-box;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:hidden}
+.ty-insp{box-sizing:border-box;max-width:100%;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:hidden}
 .shrink-0{flex-shrink:0}.flex-1{flex:1 1 0%}.min-h-0{min-height:0}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ty-insp-head,.ty-insp-nav{flex-shrink:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle)}
 .ty-insp-head{justify-content:space-between}.ty-insp-head-mob{cursor:pointer}.ty-insp-title{margin:0;font-size:var(--text-h2);font-weight:600}
@@ -133,7 +133,7 @@ export function HouseInspector(props: HouseInspectorProps) {
   return (
     <><style>{HOUSE_CSS}</style>
       {isMobFull ? <div className="ty-insp-backdrop no-print" data-focus-backdrop="true" aria-hidden="true" onClick={() => props.onDetentChange("peek")} /> : null}
-      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
+      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-overflow-safe="true" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout="desktop-rail" data-overflow-safe="true" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );
 }

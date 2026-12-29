@@ -1086,5 +1086,36 @@
       "Siddha": "ಸಿದ್ಧಾ",
       "Sankata": "ಸಂಕಟಾ"
     }
+  },
+  "meta": {
+    "pillTitle": "ಲೆಕ್ಕಾಚಾರದ ವಿವರ",
+    "ayanamsha": "ಅಯನಾಂಶ",
+    "nodeMode": "ಛಾಯಾ ಗ್ರಹ ವಿಧಾನ",
+    "trueNode": "ಸ್ಪಷ್ಟ",
+    "meanNode": "ಮಧ್ಯಮ",
+    "convention": "ಪದ್ಧತಿ",
+    "siderealGeo": "ನಿರಯನ / ಭೂಕೇಂದ್ರಿತ",
+    "houseSystem": "ಭಾವ ಪದ್ಧತಿ",
+    "backend": "ಪಂಚಾಂಗ ಗಣನೆ",
+    "moshier": "ಮೋಶಿಯರ್",
+    "se1Active": "ಐಚ್ಛಿಕ ದತ್ತಾಂಶ",
+    "timestamp": "ಸಮಯ ಮುದ್ರೆ",
+    "timezone": "ಸಮಯ ವಲಯ",
+    "julianDay": "ಜೂಲಿಯನ್ ದಿನ",
+    "approxTob": "ಅಂದಾಜು ಜನನ ಸಮಯ",
+    "unifiedTiming": "ಏಕೀಕೃತ ದಶಾ ಮತ್ತು ಗೋಚಾರ",
+    "targetDate": "ಲಕ್ಷ್ಯ ದಿನಾಂಕ",
+    "gocharaTransits": "ಗೋಚಾರ ಸಂಚಾರ",
+    "shadbalaTitle": "ಷಡ್ಬಲ ಸಾರಾಂಶ",
+    "vargaTitle": "ವರ್ಗ ಕುಂಡಲಿ ಸ್ಥಾನಗಳು",
+    "avMatrixTitle": "ಅಷ್ಟಕವರ್ಗ ಕೋಷ್ಟಕ",
+    "nakLord": "ನಕ್ಷತ್ರಾಧಿಪತಿ",
+    "rupas": "ರೂಪ",
+    "required": "ಅಗತ್ಯ",
+    "ratio": "ಅನುಪಾತ",
+    "strong": "ಬಲಯುತ",
+    "moderate": "ಸಮತೋಲಿತ",
+    "showDetails": "ವಿವರ",
+    "hideDetails": "ಮರೆಮಾಡಿ"
   }
 }

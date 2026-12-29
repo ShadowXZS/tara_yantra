@@ -2,7 +2,7 @@ import { useState } from "react";
 import { translate } from "../i18n/i18n";
 import { buildMagicSetupUrl, type ClinicLetterheadPrefs, type MagicSetupParams } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
-import { chartToPdfLines, downloadReportPdf } from "./pdfExport";
+import { buildChartSvgMarkup, chartToPdfLines, downloadReportPdf, type ChartLayout } from "./pdfExport";
 
 export interface WhatsAppShareOptions {
   readonly phone?: string; readonly title: string; readonly presetLabel: string;
@@ -11,7 +11,7 @@ export interface WhatsAppShareOptions {
 export interface ShareActionsProps {
   readonly language: Language; readonly title: string; readonly presetLabel: string;
   readonly summary: string; readonly baseUrl: string; readonly letterhead: ClinicLetterheadPrefs;
-  readonly chart?: ChartOutput; readonly recipientPhone?: string;
+  readonly chart?: ChartOutput; readonly chartLayout?: ChartLayout; readonly recipientPhone?: string;
   readonly onCopyMagicLink?: (url: string) => void | Promise<void>;
   readonly onDownloadPdf?: () => void; readonly onPrint?: () => void;
 }
@@ -63,6 +63,7 @@ async function writeClipboard(url: string, handler?: (url: string) => void | Pro
 export function ShareActions(props: ShareActionsProps) {
   const [status, setStatus] = useState<ActionStatus>("idle");
   const copy = LABELS[props.language];
+  const layout = props.chartLayout ?? "south";
   const magicUrl = buildShareMagicLink(props.baseUrl, toMagicParams(props.letterhead, props.language));
   const waUrl = buildWhatsAppShareUrl({
     ...(props.recipientPhone ? { phone: props.recipientPhone } : {}),
@@ -77,7 +78,7 @@ export function ShareActions(props: ShareActionsProps) {
       title: props.title, subtitle: props.presetLabel, language: props.language,
       clinicLine: props.letterhead.clinicName || "Tara Yantra",
       lines: chartToPdfLines(props.chart, props.summary),
-      footer: translate("app.privacyNote", props.language),
+      ...(props.chart ? { chart: props.chart, chartLayout: layout, chartSvg: buildChartSvgMarkup(props.chart, props.language, layout) } : {}),
     });
     setStatus(ok ? "pdf_done" : "failed");
   };

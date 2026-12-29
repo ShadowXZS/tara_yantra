@@ -1,4 +1,6 @@
-import { getAscendantGlyph, getDrikBadge, translate } from "../i18n/i18n";
+import { NorthIndianChart } from "../components/NorthIndianChart";
+import { SouthIndianChart } from "../components/SouthIndianChart";
+import { getAscendantGlyph, translate } from "../i18n/i18n";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
 
@@ -19,9 +21,10 @@ export interface PrintReportSheetProps {
   readonly preset: PrintPresetId; readonly language: Language; readonly title: string;
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean;
   readonly onToggleLetterhead?: (next: boolean) => void; readonly verificationUrl: string;
-  readonly ayanamsha?: Ayanamsha; readonly chart?: ChartOutput; readonly matchRows?: readonly MatchSummaryRow[];
-  readonly kutumbaMembers?: readonly KutumbaMemberCard[]; readonly dashaRows?: readonly KutumbaDashaSpan[];
-  readonly sharedRemedies?: readonly string[]; readonly muhurtaSlots?: readonly MuhurtaSlot[]; readonly ganttStartYear?: number;
+  readonly ayanamsha?: Ayanamsha; readonly chart?: ChartOutput; readonly chartLayout?: "south" | "north";
+  readonly matchRows?: readonly MatchSummaryRow[]; readonly kutumbaMembers?: readonly KutumbaMemberCard[];
+  readonly dashaRows?: readonly KutumbaDashaSpan[]; readonly sharedRemedies?: readonly string[];
+  readonly muhurtaSlots?: readonly MuhurtaSlot[]; readonly ganttStartYear?: number;
 }
 
 const SHEET_COPY: Record<Language, { readonly mini: string; readonly gantt: string; readonly remedies: string; readonly hideLh: string; readonly showLh: string }> = {
@@ -29,6 +32,7 @@ const SHEET_COPY: Record<Language, { readonly mini: string; readonly gantt: stri
   kn: { mini: "ಕುಟುಂಬದ ಕಿರು-ಜಾತಕಗಳು (ಮೇಲ್ಭಾಗ)", gantt: "10 ವರ್ಷಗಳ ದಶಾ ಗ್ಯಾಂಟ್", remedies: "ಹಂಚಿದ ಪರಿಹಾರಗಳು (ಪುಟ 2)", hideLh: "ಕ್ಲಿನಿಕ್ ಶೀರ್ಷಿಕೆ ಮರೆಮಾಡಿ", showLh: "ಕ್ಲಿನಿಕ್ ಶೀರ್ಷಿಕೆ ತೋರಿಸಿ" },
   hi: { mini: "परिवार लघु-कुंडलियां (शीर्ष)", gantt: "10-वर्षीय दशा गैंट", remedies: "साझा उपाय (पृष्ठ 2)", hideLh: "क्लिनिक लेटरहेड छुपाएं", showLh: "क्लिनिक लेटरहेड दिखाएं" },
 };
+const noop = (): void => undefined;
 const isFinder = (r: number, c: number, size: number): boolean | null => {
   for (const [or, oc] of [[0, 0], [0, size - 7], [size - 7, 0]] as const) {
     const lr = r - or; const lc = c - oc;
@@ -72,11 +76,24 @@ function DashaGanttRows(props: { readonly rows: readonly KutumbaDashaSpan[]; rea
     </div>
   );
 }
-function SingleKundaliBody(props: { readonly chart?: ChartOutput; readonly lang: Language; readonly dashaRows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly ganttHeading: string }) {
+function SingleKundaliBody(props: { readonly chart?: ChartOutput; readonly layout: "south" | "north"; readonly lang: Language; readonly dashaRows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly ganttHeading: string }) {
   const asc = props.chart ? `${getAscendantGlyph(props.lang)} ${(props.chart.ascendantDeg % 30).toFixed(1)}°` : "—";
+  const layoutLabel = props.layout === "north" ? translate("chart.northIndian", props.lang) : translate("chart.southIndian", props.lang);
   return (
     <>
-      <section className="ty-print-section" aria-label="Natal chart summary"><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("chart.southIndian", props.lang)} · {props.chart?.badge.houseSystem ?? "Sripati"}</strong><span className="ty-numeric">{asc} · {props.chart?.input.placeLabel ?? ""}</span><div className="ty-print-badge-row">{(props.chart?.grahas ?? []).map((g) => <span key={g.graha} className="ty-print-badge ty-numeric">{`${translate(`chart.grahaShort.${g.graha}`, props.lang)} ${g.degreeInSign.toFixed(1)}°${g.isRetrograde ? ` ${translate("chart.retrogradeGlyph", props.lang)}` : ""}`}</span>)}</div></div></section>
+      <section className="ty-print-section" aria-label="Natal chart preview">
+        <div className="ty-print-chart-box ty-print-avoid-break" style={{ justifyItems: "center", gap: "var(--space-2)" }}>
+          <div className="ty-print-badge-row" style={{ width: "100%", justifyContent: "space-between" }}>
+            <strong>{layoutLabel} · {props.chart?.badge.houseSystem ?? "Sripati"}</strong>
+            <span className="ty-numeric">{asc}{props.chart?.input.placeLabel ? ` · ${props.chart.input.placeLabel}` : ""}</span>
+          </div>
+          {props.chart ? (props.layout === "north"
+            ? <NorthIndianChart chart={props.chart} language={props.lang} selectedHouseNumber={null} onSelectHouse={noop} motionReduced />
+            : <SouthIndianChart chart={props.chart} language={props.lang} selectedHouseNumber={null} onSelectHouse={noop} motionReduced />
+          ) : <span className="ty-print-meta">Calculate a chart to preview its diagram.</span>}
+          <div className="ty-print-badge-row">{(props.chart?.grahas ?? []).map((g) => <span key={g.graha} className="ty-print-badge ty-numeric">{`${translate(`chart.grahaShort.${g.graha}`, props.lang)} ${g.degreeInSign.toFixed(1)}°${g.isRetrograde ? ` ${translate("chart.retrogradeGlyph", props.lang)}` : ""}`}</span>)}</div>
+        </div>
+      </section>
       {props.dashaRows.length > 0 ? <DashaGanttRows rows={props.dashaRows} startYear={props.startYear} heading={props.ganttHeading} /> : null}
     </>
   );
@@ -95,19 +112,18 @@ function PresetContent(props: PrintReportSheetProps) {
       </>
     );
   }
-  return <SingleKundaliBody {...(props.chart ? { chart: props.chart } : {})} lang={props.language} dashaRows={props.dashaRows ?? []} startYear={startYear} ganttHeading={copy.gantt} />;
+  return <SingleKundaliBody {...(props.chart ? { chart: props.chart } : {})} layout={props.chartLayout ?? "south"} lang={props.language} dashaRows={props.dashaRows ?? []} startYear={startYear} ganttHeading={copy.gantt} />;
 }
 export function PrintReportSheet(props: PrintReportSheetProps) {
   const copy = SHEET_COPY[props.language];
   const meta = PRINT_PRESETS.find((p) => p.id === props.preset) ?? { id: "single_kundali", label: "Clinic Kundali", heading: "Single Kundali" };
-  const badge = getDrikBadge(props.ayanamsha ?? props.chart?.badge.ayanamsha ?? "Lahiri", props.language);
   return (
     <article className="ty-print-sheet" lang={props.language} data-preset={props.preset}>
       {props.onToggleLetterhead ? <button type="button" className="no-print ty-touch-target ty-print-toggle" aria-pressed={props.showLetterhead} onClick={() => props.onToggleLetterhead?.(!props.showLetterhead)}>{props.showLetterhead ? copy.hideLh : copy.showLh}</button> : null}
       {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} qrPayload={props.verificationUrl} /> : null}
-      <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div><div className="ty-print-badge-row"><span className="ty-print-badge">{badge}</span>{props.language === "en" ? <span className="ty-print-badge ty-print-kn" lang="kn">ದೃಕ್ ಗಣಿತ</span> : null}</div></div>
+      <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div></div>
       <PresetContent {...props} />
-      <footer className="ty-print-footer ty-print-avoid-break"><span>{translate("app.privacyNote", props.language)}</span>{!props.showLetterhead ? <QrCodeSvg payload={props.verificationUrl} /> : null}</footer>
+      {!props.showLetterhead ? <div className="ty-print-footer ty-print-avoid-break" style={{ justifyContent: "flex-end" }}><QrCodeSvg payload={props.verificationUrl} /></div> : null}
     </article>
   );
 }

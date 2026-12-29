@@ -19,7 +19,7 @@ import type { VaultClientRecord } from "./storage/vaultDb";
 import type { ChartInput } from "./types/contracts";
 import { MilanAndMuhurtaBench, type MuhurtaEvent } from "./workbenches/MilanAndMuhurtaBench";
 import { NumerologyAndKutumbaBench } from "./workbenches/NumerologyAndKutumbaBench";
-import { PrashnaAndRectifyBench, type HoraryScheme, type RemedyActionKind, type SignificatorFilterMode } from "./workbenches/PrashnaAndRectifyBench";
+import { PrashnaAndRectifyBench, captureLivePrashnaSnapshot, type HoraryScheme, type LivePrashnaSnapshot, type RemedyActionKind, type SignificatorFilterMode } from "./workbenches/PrashnaAndRectifyBench";
 import { VaultAndByokPanel, type SnapshotItem } from "./workbenches/VaultAndByokPanel";
 
 export interface AppProps {
@@ -30,7 +30,7 @@ export interface AppProps {
 }
 
 const NUDGE = { MinusOneMinute: -60, MinusFiveSeconds: -5, PlusFiveSeconds: 5, PlusOneMinute: 60 } as const;
-const APP_CSS = `.ty-app{min-height:100dvh;background:var(--color-surface-base);color:var(--color-text-primary);font-family:var(--font-sans);display:flex;flex-direction:column}@media (min-width:768px){.ty-app{flex-direction:row}.ty-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--size-inspector-rail);gap:var(--space-4);align-items:start}}.ty-main{flex:1;min-width:0;padding:var(--space-4);display:grid;gap:var(--space-4);align-content:start;max-width:var(--size-container-max)}.ty-col{display:grid;gap:var(--space-4)}.ty-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);margin:0}.ty-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-btn{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-label);cursor:pointer}.ty-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-err{border-color:var(--color-error-text);color:var(--color-error-text)}`;
+const APP_CSS = `.ty-app{min-height:100dvh;background:var(--color-surface-base);color:var(--color-text-primary);font-family:var(--font-sans);display:flex;flex-direction:column}@media (min-width:768px){.ty-app{flex-direction:row}.ty-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--size-inspector-rail);gap:var(--space-4);align-items:start}.ty-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}}.ty-main{flex:1;min-width:0;padding:var(--space-4);display:grid;gap:var(--space-4);align-content:start;max-width:var(--size-container-max);margin-inline:auto;width:100%}.ty-col{display:grid;gap:var(--space-4);min-width:0}.ty-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);margin:0}.ty-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-btn{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-label);cursor:pointer}.ty-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-err{border-color:var(--color-error-text);color:var(--color-error-text)}`;
 
 function useViewportMode(override?: "desktop" | "mobile"): "desktop" | "mobile" {
   const [mode, setMode] = useState<"desktop" | "mobile">(override ?? "desktop");
@@ -54,8 +54,7 @@ function toMilanPrimary(profile: ActiveClientProfile, moonLon?: number): MilanCa
   };
 }
 
-function ChartPane(p: { readonly state: ConsultationState; readonly viewport: "desktop" | "mobile"; readonly dispatch: (a: ConsultationAction) => void }) {
-  const [layout, setLayout] = useState<ChartLayoutStyle>("south");
+function ChartPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly viewport: "desktop" | "mobile"; readonly dispatch: (a: ConsultationAction) => void }) {
   const { chart, wasm, activeClient, timeTravel } = p.state;
   const data = chart.status === "SUCCESS" ? chart.data : null;
   const moonLon = data?.grahas.find((g) => g.graha === "Moon")?.longitudeDeg;
@@ -68,15 +67,15 @@ function ChartPane(p: { readonly state: ConsultationState; readonly viewport: "d
         {chart.status === "FAILURE" ? <p className="ty-card ty-err" role="alert">{chart.error.message}</p> : null}
         {chart.status === "IDLE" ? <p className="ty-card" role="status">{translate("states.consultation.idle", p.state.language)}</p> : null}
         {chart.status === "PROCESSING" ? <p className="ty-card" role="status">{translate("states.consultation.loading", p.state.language)}</p> : null}
-        {data ? <SingleChartView chart={data} language={p.state.language} layout={layout} selectedHouseNumber={house} detailsExpanded={p.state.chartDetailsExpanded} onToggleDetails={(exp) => p.dispatch({ type: "SET_CHART_DETAILS_EXPANDED", expanded: exp })} onLayoutChange={setLayout} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} motionReduced={p.state.reduceMotion === "reduce"} /> : null}
+        {data ? <SingleChartView chart={data} language={p.state.language} layout={p.layout} selectedHouseNumber={house} detailsExpanded={p.state.chartDetailsExpanded} onToggleDetails={(exp) => p.dispatch({ type: "SET_CHART_DETAILS_EXPANDED", expanded: exp })} onLayoutChange={p.setLayout} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} motionReduced={p.state.reduceMotion === "reduce"} /> : null}
         <GocharaDashaTimeline cursorDateIso={timeTravel.cursorDateIso} playback={timeTravel.playback} stepUnit={timeTravel.stepUnit} birthDateIso={activeClient.birthDateIso} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onCursorChange={(d) => p.dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => p.dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => p.dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={togglePlay} onTick={() => p.dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => p.dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} />
       </div>
-      {data ? <HouseInspector chart={data} language={p.state.language} selectedHouseNumber={house} selectedGraha={p.state.selectedGraha} activeTab={p.state.activeInspectorTab} sheetDetent={p.state.sheetDetent} viewportMode={p.viewport} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} onSelectGraha={(g) => p.dispatch({ type: "SELECT_GRAHA", graha: g })} onTabChange={(t) => p.dispatch({ type: "SET_INSPECTOR_TAB", tab: t })} onDetentChange={(d) => p.dispatch({ type: "SET_SHEET_DETENT", detent: d })} /> : null}
+      {data ? <HouseInspector chart={data} language={p.state.language} selectedHouseNumber={house} selectedGraha={p.state.selectedGraha} activeTab={p.state.activeInspectorTab} sheetDetent={p.state.sheetDetent} viewportMode={p.viewport} cursorDateIso={timeTravel.cursorDateIso} onSelectHouse={(n) => p.dispatch({ type: "SELECT_HOUSE", houseNumber: n })} onSelectGraha={(g) => p.dispatch({ type: "SELECT_GRAHA", graha: g })} onTabChange={(t) => p.dispatch({ type: "SET_INSPECTOR_TAB", tab: t })} onDetentChange={(d) => p.dispatch({ type: "SET_SHEET_DETENT", detent: d })} /> : null}
     </div>
   );
 }
 
-function VaultPane(p: { readonly state: ConsultationState; readonly storage?: StorageLike | null; readonly baseUrl: string }) {
+function VaultPane(p: { readonly state: ConsultationState; readonly layout: ChartLayoutStyle; readonly setLayout: (l: ChartLayoutStyle) => void; readonly storage?: StorageLike | null; readonly baseUrl: string }) {
   const [search, setSearch] = useState(""); const [preset, setPreset] = useState<PrintPresetId>("single_kundali");
   const [showLh, setShowLh] = useState(true); const [clients, setClients] = useState<readonly VaultClientRecord[]>([]);
   const [snapshots, setSnapshots] = useState<readonly SnapshotItem[]>([]); const [notice, setNotice] = useState("");
@@ -90,34 +89,44 @@ function VaultPane(p: { readonly state: ConsultationState; readonly storage?: St
   };
   const copyPrompt = (): void => { void navigator?.clipboard?.writeText(JSON.stringify({ client: p.state.activeClient, chart }, null, 2)); setNotice("Chart JSON prompt copied."); };
   const onExport = (): void => { void saveTaraYantraJson({ schema: "tara-yantra-vault-backup", schemaVersion: 1, exportedAtIso: new Date().toISOString(), clients: [...clients], familyLinks: [], consultationSnapshots: [], remedyNotes: [] }, "tara-yantra-vault"); };
+  const title = p.state.activeClient.fullName || lh.clinicName || "Tara Yantra";
   return (
     <div className="ty-col">
-      <VaultAndByokPanel clients={clients} snapshots={snapshots} searchQuery={search} offlineSummary={translate("app.privacyNote", p.state.language)} byokProvider={p.state.byokMasked?.providerLabel === "OpenAI" ? "OpenAI" : "Gemini"} byokMaskedKey={p.state.byokMasked?.keyHint ?? ""} byokState={p.state.byok} onSearchChange={setSearch} onSaveClient={saveCurrent} onResolveDuplicate={(mode) => setNotice(`Duplicate resolved: ${mode}`)} onSaveSnapshot={() => setSnapshots((prev) => [...prev, { snapshotId: `sn-${Date.now()}`, label: meta.label, createdAtIso: new Date().toISOString() }])} onRestoreSnapshot={(id) => setNotice(`Snapshot ${id} restored.`)} onExportFile={onExport} onImportFile={() => { void openTaraYantraJson(); }} onCopyPrompt={copyPrompt} onSaveByok={(prov, key) => { saveByokConfig({ enabled: true, providerLabel: prov, apiKey: key, persistLocally: false }, p.storage); setNotice("BYOK saved."); }} onClearByok={() => { clearByokConfig(p.storage); setNotice("BYOK cleared."); }} />
+      <VaultAndByokPanel clients={clients} snapshots={snapshots} searchQuery={search} offlineSummary="Local rule summary ready." byokProvider={p.state.byokMasked?.providerLabel === "OpenAI" ? "OpenAI" : "Gemini"} byokMaskedKey={p.state.byokMasked?.keyHint ?? ""} byokState={p.state.byok} onSearchChange={setSearch} onSaveClient={saveCurrent} onResolveDuplicate={(mode) => setNotice(`Duplicate resolved: ${mode}`)} onSaveSnapshot={() => setSnapshots((prev) => [...prev, { snapshotId: `sn-${Date.now()}`, label: meta.label, createdAtIso: new Date().toISOString() }])} onRestoreSnapshot={(id) => setNotice(`Snapshot ${id} restored.`)} onExportFile={onExport} onImportFile={() => { void openTaraYantraJson(); }} onCopyPrompt={copyPrompt} onSaveByok={(prov, key) => { saveByokConfig({ enabled: true, providerLabel: prov, apiKey: key, persistLocally: false }, p.storage); setNotice("BYOK saved."); }} onClearByok={() => { clearByokConfig(p.storage); setNotice("BYOK cleared."); }} />
       {notice ? <p className="ty-card" role="status">{notice}</p> : null}
-      <div className="ty-row no-print" role="group" aria-label="Report presets">{PRINT_PRESETS.map((it) => <button key={it.id} type="button" className="ty-touch-target ty-btn" aria-pressed={preset === it.id} onClick={() => setPreset(it.id)}>{it.label}</button>)}</div>
-      <ShareActions language={p.state.language} title={p.state.activeClient.fullName || lh.clinicName || "Tara Yantra"} presetLabel={meta.label} summary={translate("app.privacyNote", p.state.language)} baseUrl={p.baseUrl} letterhead={lh} {...(chart ? { chart } : {})} onPrint={() => { if (typeof window !== "undefined") window.print?.(); }} />
-      <PrintReportSheet preset={preset} language={p.state.language} title={p.state.activeClient.fullName || lh.clinicName || "Tara Yantra"} letterhead={lh} showLetterhead={showLh} onToggleLetterhead={setShowLh} verificationUrl={p.baseUrl} ayanamsha={p.state.activeAyanamsha} {...(chart ? { chart } : {})} />
+      <div className="ty-row no-print" role="group" aria-label="Report presets">
+        {PRINT_PRESETS.map((it) => <button key={it.id} type="button" className="ty-touch-target ty-btn" aria-pressed={preset === it.id} onClick={() => setPreset(it.id)}>{it.label}</button>)}
+        <button type="button" className="ty-touch-target ty-btn" aria-pressed={p.layout === "south"} onClick={() => p.setLayout("south")}>South SVG</button>
+        <button type="button" className="ty-touch-target ty-btn" aria-pressed={p.layout === "north"} onClick={() => p.setLayout("north")}>North SVG</button>
+      </div>
+      <ShareActions language={p.state.language} title={title} presetLabel={meta.label} summary={chart ? `${chart.input.placeLabel} · ${chart.input.birthDateIso}` : meta.heading} baseUrl={p.baseUrl} letterhead={lh} chartLayout={p.layout} {...(chart ? { chart } : {})} onPrint={() => { if (typeof window !== "undefined") window.print?.(); }} />
+      <PrintReportSheet preset={preset} language={p.state.language} title={title} letterhead={lh} showLetterhead={showLh} onToggleLetterhead={setShowLh} verificationUrl={p.baseUrl} chartLayout={p.layout} {...(chart ? { chart } : {})} />
     </div>
   );
 }
 
 function PrashnaPane(p: { readonly state: ConsultationState }) {
+  const lat = p.state.activeClient.latitudeDeg ?? 12.9716; const lon = p.state.activeClient.longitudeDeg ?? 77.5946;
   const [scheme, setScheme] = useState<HoraryScheme>("Kp249"); const [seed, setSeed] = useState(108);
   const [house, setHouse] = useState(7); const [filter, setFilter] = useState<SignificatorFilterMode>("all");
   const [offsetSec, setOffsetSec] = useState(0); const [remedy, setRemedy] = useState<RemedyActionKind>("Daana");
   const [scanMs, setScanMs] = useState<number | null>(null);
-  return <PrashnaAndRectifyBench clinicLat={p.state.activeClient.latitudeDeg ?? 12.9716} clinicLon={p.state.activeClient.longitudeDeg ?? 77.5946} horaryScheme={scheme} horarySeed={seed} queryHouse={house} significatorFilter={filter} arudhaSignLabel="Pisces" applyingAspect="Click Cast Live Prashna to capture current system time." rpFlags={[]} rectifyScanMs={scanMs} rectifyOffsetSec={offsetSec} candidates={scanMs !== null ? [{ offsetMinutes: Math.round(offsetSec / 60), score: 84.5, d9: "Taurus", d10: "Capricorn" }] : []} selectedGraha={p.state.selectedGraha ?? "Saturn"} remedyClass="Yogakaraka" housesRuled={[9, 10]} requestedRemedyKind={remedy} onHoraryChange={(s, n, h) => { setScheme(s); setSeed(n); setHouse(h); }} onFilterChange={setFilter} onNudge={(st) => setOffsetSec((v) => v + NUDGE[st])} onRunBacktest={() => setScanMs(1.2)} onRemedyChange={setRemedy} />;
+  const [snap, setSnap] = useState<LivePrashnaSnapshot>(() => captureLivePrashnaSnapshot(new Date(), lat, lon, "Kp249", 108, 7));
+  return <PrashnaAndRectifyBench clinicLat={lat} clinicLon={lon} horaryScheme={scheme} horarySeed={seed} queryHouse={house} significatorFilter={filter} capturedAtIso={snap.capturedAtIso} arudhaSignLabel={snap.arudhaSignLabel} applyingAspect={snap.applyingAspect} rpFlags={snap.rpFlags} rulingPlanets={snap.rulingPlanets} rectifyScanMs={scanMs} rectifyOffsetSec={offsetSec} candidates={scanMs !== null ? [{ offsetMinutes: Math.round(offsetSec / 60), score: 84.5, d9: "Taurus", d10: "Capricorn" }] : []} selectedGraha={p.state.selectedGraha ?? "Saturn"} remedyClass="Yogakaraka" housesRuled={[9, 10]} requestedRemedyKind={remedy} onHoraryChange={(s, n, h) => { setScheme(s); setSeed(n); setHouse(h); }} onCaptureLivePrashna={setSnap} onFilterChange={setFilter} onNudge={(st) => setOffsetSec((v) => v + NUDGE[st])} onRunBacktest={() => setScanMs(1.2)} onRemedyChange={setRemedy} />;
 }
 
 export function App(props: AppProps) {
   const [state, setState] = useState<ConsultationState>(() => props.store ? props.store.getState() : (props.initialState ?? createInitialConsultationState()));
   const [page, setPage] = useState<SidebarPageId>(props.initialPage ?? "chart");
+  const [chartLayout, setChartLayout] = useState<ChartLayoutStyle>("south");
   const [event, setEvent] = useState<MuhurtaEvent>("GrihaPravesh"); const [allowRikta, setAllowRikta] = useState(false);
   useEffect(() => { if (!props.store) return; setState(props.store.getState()); return props.store.subscribe(() => setState(props.store!.getState())); }, [props.store]);
   const dispatch = (a: ConsultationAction): void => { if (props.store) { props.store.dispatch(a); return; } setState((prev) => consultationReducer(prev, a)); };
   const viewport = useViewportMode(props.viewportMode);
   const baseUrl = props.baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "https://tarayantra.local");
   const moonLon = state.chart.status === "SUCCESS" ? state.chart.data.grahas.find((g) => g.graha === "Moon")?.longitudeDeg : undefined;
+  const moonSign = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / 30) : 2;
+  const moonNak = moonLon !== undefined ? Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) : 4;
 
   if (!state.onboardingComplete && !props.initialPage) {
     return <><style>{APP_CSS}</style><OnboardingForm profile={state.activeClient} language={state.language} onChange={(profile) => dispatch({ type: "SET_ACTIVE_CLIENT", profile })} onSubmit={(input, profile) => { dispatch({ type: "COMPLETE_ONBOARDING", profile }); props.onComputeChart?.(input); }} /></>;
@@ -126,13 +135,13 @@ export function App(props: AppProps) {
     <div className="ty-app" lang={state.language}><style>{APP_CSS}</style>
       <SidebarNav activePage={page} language={state.language} reduceMotion={state.reduceMotion} clientName={state.activeClient.fullName} {...(props.storage !== undefined ? { storage: props.storage } : {})} onNavigatePage={setPage} onReduceMotionChange={(m) => dispatch({ type: "SET_REDUCE_MOTION", reduceMotion: m })} onLanguageChange={(l) => dispatch({ type: "SET_LANGUAGE", language: l })} onEditClient={() => dispatch({ type: "RESET_ONBOARDING" })} />
       <main className="ty-main">
-        {page === "chart" ? <ChartPane state={state} viewport={viewport} dispatch={dispatch} /> : null}
+        {page === "chart" ? <ChartPane state={state} layout={chartLayout} setLayout={setChartLayout} viewport={viewport} dispatch={dispatch} /> : null}
         {page === "milan" ? <MilanPage primary={toMilanPrimary(state.activeClient, moonLon)} /> : null}
         {page === "kutumba" ? <KutumbaPage members={state.kutumbaMembers} edges={state.familyEdges} kutumbaError={state.kutumbaError} cursorDateIso={state.timeTravel.cursorDateIso} playback={state.timeTravel.playback} stepUnit={state.timeTravel.stepUnit} birthDateIso={state.activeClient.birthDateIso} {...(moonLon !== undefined ? { moonLongitudeDeg: moonLon } : {})} onAddMember={(m) => dispatch({ type: "ADD_KUTUMBA_MEMBER", member: m })} onDeleteMember={(id) => dispatch({ type: "DELETE_KUTUMBA_MEMBER", memberId: id })} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onStep={(delta) => dispatch({ type: "TIME_STEP", delta })} onUnitChange={(u) => dispatch({ type: "TIME_SET_UNIT", stepUnit: u })} onTogglePlayback={() => dispatch({ type: "TIME_SET_PLAYBACK", playback: state.timeTravel.playback === "PLAYING" ? "PAUSED" : "PLAYING" })} onTick={() => dispatch({ type: "TIME_TICK" })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} /> : null}
         {page === "numerology" ? <NumerologyAndKutumbaBench fullName={state.activeClient.fullName} gender={state.activeClient.gender === "Female" ? "Female" : "Male"} birthDateIso={state.activeClient.birthDateIso} birthTimeLocal={state.activeClient.birthTimeLocal} onIdentityChange={(fullName, gender) => { const next = { ...state.activeClient, fullName, gender }; dispatch({ type: "SET_ACTIVE_CLIENT", profile: next }); props.onComputeChart?.(activeProfileToChartInput(next, state.language)); }} numerology={null} members={[]} edges={state.familyEdges} matrix={[]} heatmap={[]} saturnStatuses={[]} cursorDateIso={state.timeTravel.cursorDateIso} onCursorChange={(d) => dispatch({ type: "TIME_SET_CURSOR", dateIso: d })} onJumpBoundary={(k) => dispatch({ type: "TIME_JUMP_BOUNDARY", kind: k })} onSelectMatrixEdge={() => undefined} onAddMemberRole={() => undefined} /> : null}
-        {page === "panchang" ? <MilanAndMuhurtaBench pair={null} batchRankings={[]} muhurtaEvent={event} allowRikta={allowRikta} slots={[]} metrics={null} markers={[]} onEventChange={setEvent} onToggleRikta={setAllowRikta} onSelectCandidate={() => setPage("milan")} /> : null}
+        {page === "panchang" ? <MilanAndMuhurtaBench pair={null} batchRankings={[]} muhurtaEvent={event} allowRikta={allowRikta} slots={[]} metrics={null} markers={[]} anchorDateIso={state.timeTravel.cursorDateIso} latitudeDeg={state.activeClient.latitudeDeg ?? 12.9716} longitudeDeg={state.activeClient.longitudeDeg ?? 77.5946} timezoneOffsetMinutes={state.activeClient.timezoneOffsetMinutes} natalMoonSignIndex={moonSign} natalMoonNakshatraIndex={moonNak} onEventChange={setEvent} onToggleRikta={setAllowRikta} onSelectCandidate={() => setPage("milan")} /> : null}
         {page === "prashna" ? <PrashnaPane state={state} /> : null}
-        {page === "vault" ? <VaultPane state={state} {...(props.storage !== undefined ? { storage: props.storage } : {})} baseUrl={baseUrl} /> : null}
+        {page === "vault" ? <VaultPane state={state} layout={chartLayout} setLayout={setChartLayout} {...(props.storage !== undefined ? { storage: props.storage } : {})} baseUrl={baseUrl} /> : null}
       </main>
     </div>
   );

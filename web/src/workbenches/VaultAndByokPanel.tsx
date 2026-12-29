@@ -21,23 +21,24 @@ export interface VaultAndByokPanelProps {
 
 const AI_STUDIO_STEPS: readonly string[] = [
   "Open Google AI Studio and sign in with your own account.",
-  "Create a new Gemini API key restricted to your browser session.",
-  "Set a strict billing cap or stay on the free-tier quota.",
-  "Paste the key below to save it locally (never uploaded to Tara Yantra servers).",
+  "Create a Gemini API key restricted to your browser session.",
+  "Set a monthly billing cap or keep the free-tier quota.",
+  "Paste the key below to store it locally on this device.",
 ];
 const VP_CSS = `
-.ty-vp{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}
-.ty-vp-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2)}
+.ty-vp{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary);min-width:0}
+@media (min-width:900px){.ty-vp{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.ty-vp-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-4);display:grid;gap:var(--space-3);box-shadow:var(--shadow-elevation-2);min-width:0}
 .ty-vp-title{margin:0;font-size:var(--text-h3);font-weight:600}
 .ty-vp-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-.ty-vp-pill{display:inline-flex;align-items:center;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500}
+.ty-vp-pill{display:inline-flex;align-items:center;padding-block:var(--space-1);padding-inline:var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-muted);font-size:var(--text-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
 .ty-vp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
 .ty-vp-err{border-color:var(--color-error-text);color:var(--color-error-text);background:var(--color-surface-elevated)}
 .ty-vp-ok{border-color:var(--color-success-text);color:var(--color-success-text);background:var(--color-surface-elevated)}
-.ty-vp-btn{display:inline-flex;align-items:center;justify-content:center;padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}
+.ty-vp-btn{display:inline-flex;align-items:center;justify-content:center;padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:500;cursor:pointer}
 .ty-vp-btn:hover{border-color:var(--color-border-accent)}
-.ty-vp-input{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);min-width:260px}
-.ty-vp-list{margin:0;padding-left:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}
+.ty-vp-input{padding-block:0;padding-inline:var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-body-sm);min-width:200px;flex:1 1 200px}
+.ty-vp-list{margin:0;padding-inline-start:var(--space-5);display:grid;gap:var(--space-1);font-size:var(--text-caption);color:var(--color-text-muted)}
 .ty-vp-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption)}
 .ty-vp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 `;
@@ -62,7 +63,7 @@ function DuplicatePrompt(props: { readonly matches: readonly DuplicateMatch[]; r
 
 function ByokStatusBanner(props: { readonly state: ByokRequestState }) {
   const { state } = props;
-  if (state.status === "IDLE") return <p className="ty-vp-muted">Opt-in only. Validation runs when you save a key.</p>;
+  if (state.status === "IDLE") return <p className="ty-vp-muted">Optional. Validation runs only when you save a key.</p>;
   if (state.status === "INITIALIZING" || state.status === "PROCESSING") return <p className="ty-vp-pill" role="status">Checking key with provider…</p>;
   if (state.status === "SUCCESS") return <p className="ty-vp-pill ty-vp-ok" role="status">Key validated · {state.data.modelId}</p>;
   const is429 = state.error.code === "RateLimited" || state.error.message.includes("429");
@@ -79,15 +80,15 @@ function VaultSection(props: VaultAndByokPanelProps) {
     <section className="ty-vp-card" aria-label="Client Vault and File Explorer">
       <h2 className="ty-vp-title">Client Vault &amp; Snapshots</h2>
       <div className="ty-vp-row">
-        <input className="ty-touch-target ty-vp-input" type="search" aria-label="Search saved clients" placeholder="Search clients by name, date of birth, or phone" value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} />
+        <input className="ty-touch-target ty-vp-input" type="search" aria-label="Search saved clients" placeholder="Search by name, birth date, or phone" value={props.searchQuery} onChange={(e) => props.onSearchChange(e.target.value)} />
+      </div>
+      <div className="ty-vp-row">
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>Save Client</button>
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>Save Snapshot</button>
-      </div>
-      <DuplicatePrompt matches={duplicates} onResolve={props.onResolveDuplicate} />
-      <div className="ty-vp-row">
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : "Download JSON"}</button>
         <label className="ty-touch-target ty-vp-btn">Import JSON<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label>
       </div>
+      <DuplicatePrompt matches={duplicates} onResolve={props.onResolveDuplicate} />
       <p className="ty-vp-muted ty-numeric">{formatClientCount(filtered.length)}</p>
       {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {s.createdAtIso}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>Restore</button></div>)}
     </section>
@@ -100,17 +101,17 @@ function ByokSection(props: VaultAndByokPanelProps) {
   const masked = maskApiKey(props.byokMaskedKey);
   const onProvider = (e: ChangeEvent<HTMLSelectElement>): void => setProvider(e.target.value === "OpenAI" ? "OpenAI" : "Gemini");
   return (
-    <section className="ty-vp-card" aria-label="3-Tier Interpretation and BYOK">
-      <h2 className="ty-vp-title">3-Tier Interpretation &amp; Opt-In BYOK</h2>
-      <p className="ty-vp-pill ty-vp-ok">Tier 1 (Offline Rule Engine): {props.offlineSummary}</p>
+    <section className="ty-vp-card" aria-label="Interpretation and Optional AI Key">
+      <h2 className="ty-vp-title">Interpretation &amp; Optional AI Key</h2>
+      {props.offlineSummary ? <p className="ty-vp-pill ty-vp-ok">Local Rule Summary: {props.offlineSummary}</p> : null}
       <div className="ty-vp-row">
-        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onCopyPrompt}>Copy JSON + LLM Prompt</button>
-        <span className="ty-vp-muted">Excludes API keys and local backups.</span>
+        <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onCopyPrompt}>Copy JSON + Prompt</button>
+        <span className="ty-vp-muted">Excludes API keys and backups.</span>
       </div>
       <ol className="ty-vp-list" aria-label="Google AI Studio setup guide">{AI_STUDIO_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
-      <p className="ty-vp-pill ty-vp-warn">Reminder: configure a monthly billing cap in your provider console before enabling BYOK.</p>
+      <p className="ty-vp-pill ty-vp-warn">Set a monthly billing cap in your provider console before using an API key.</p>
       <div className="ty-vp-row">
-        <select className="ty-touch-target ty-vp-input" style={{ minWidth: 120 }} aria-label="BYOK provider" value={provider} onChange={onProvider}><option value="Gemini">Gemini</option><option value="OpenAI">OpenAI</option></select>
+        <select className="ty-touch-target ty-vp-input" style={{ flex: "0 0 120px", minWidth: 120 }} aria-label="BYOK provider" value={provider} onChange={onProvider}><option value="Gemini">Gemini</option><option value="OpenAI">OpenAI</option></select>
         <input className="ty-touch-target ty-vp-input" type="password" autoComplete="off" aria-label="BYOK API key" placeholder="Paste API key" value={draftKey} onChange={(e) => setDraftKey(e.target.value)} />
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={() => { props.onSaveByok(provider, draftKey); setDraftKey(""); }}>Validate &amp; Save</button>
         <button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onClearByok}>Clear Key</button>

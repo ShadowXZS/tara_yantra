@@ -1,5 +1,5 @@
 //! Pure, zero-I/O Kutumba immediate-family bidirectional impact & household analysis.
-//! Enforces strict 5-role cap (`Father | Mother | Son | Daughter | Wife`) and `from_id != to_id`.
+//! Enforces strict 6-role cap (`Father | Mother | Son | Daughter | Wife | Sister`) and `from_id != to_id`.
 
 use crate::contracts::{Ayanamsha, ChartOutput, DomainError, DomainErrorCode, FamilyImpactEdge, GrahaId, ImmediateRelation};
 use crate::dashas::{lookup_vimshottari_at, DAYS_PER_YEAR};
@@ -59,14 +59,29 @@ pub struct KutumbaReport {
     pub parental_cross_checks: Vec<ParentalCrossCheck>, pub combined_lo_shu: CombinedLoShu,
 }
 
-/// Strictly parses the 5 allowed immediate-family roles; rejects any other label.
+/// Strictly parses the 6 allowed immediate-family roles; rejects any other label.
 pub fn parse_immediate_relation(raw: &str) -> Result<ImmediateRelation, DomainError> {
     match raw.trim() {
         "Father" => Ok(ImmediateRelation::Father), "Mother" => Ok(ImmediateRelation::Mother),
         "Son" => Ok(ImmediateRelation::Son), "Daughter" => Ok(ImmediateRelation::Daughter),
-        "Wife" => Ok(ImmediateRelation::Wife),
-        _ => Err(err_with(DomainErrorCode::InvalidFamilyEdge, "relation must be Father|Mother|Son|Daughter|Wife", "relation")),
+        "Wife" => Ok(ImmediateRelation::Wife), "Sister" => Ok(ImmediateRelation::Sister),
+        _ => Err(err_with(DomainErrorCode::InvalidFamilyEdge, "relation must be Father|Mother|Son|Daughter|Wife|Sister", "relation")),
     }
+}
+/// Returns the compact chart initial for an immediate-family role (`F | M | So | Da | W | Si`).
+pub fn relation_initial(relation: ImmediateRelation) -> &'static str {
+    match relation {
+        ImmediateRelation::Father => "F", ImmediateRelation::Mother => "M", ImmediateRelation::Son => "So",
+        ImmediateRelation::Daughter => "Da", ImmediateRelation::Wife => "W", ImmediateRelation::Sister => "Si",
+    }
+}
+/// Formats compact chart overlay initials such as `Si:Ju` or `F:Su`.
+pub fn format_compact_relation_graha(relation: ImmediateRelation, graha: GrahaId) -> String {
+    let g = match graha {
+        GrahaId::Sun => "Su", GrahaId::Moon => "Mo", GrahaId::Mars => "Ma", GrahaId::Mercury => "Me",
+        GrahaId::Jupiter => "Ju", GrahaId::Venus => "Ve", GrahaId::Saturn => "Sa", GrahaId::Rahu => "Ra", GrahaId::Ketu => "Ke",
+    };
+    format!("{}:{g}", relation_initial(relation))
 }
 
 /// Rejects self-referential edges and flags duplicate sole roles lacking `alternate_note`.
@@ -161,7 +176,7 @@ fn build_directed_edge(a: &ChartOutput, b: &ChartOutput, relation: Option<Immedi
             if orb <= CONJ_ORB_DEG { tight_conjunctions.push(TightConjunction { from_graha: ga.graha, to_graha: gb.graha, orb_deg: orb }); }
         }
     }
-    let dasha_ripple = compute_dasha_ripple(a, b, target_jd);
+    let dasha_ripple = dasha_ripple_opt(a, b, target_jd);
     let ang_hits = house_overlays.iter().filter(|o| matches!(o.into_target_house, 1 | 4 | 5 | 7 | 9 | 10)).count() as f64;
     let conj_pts: f64 = tight_conjunctions.iter().map(|c| (CONJ_ORB_DEG - c.orb_deg + 1.0) * 3.0).sum();
     let dasha_pts = dasha_ripple.as_ref().map_or(0.0, |r| if r.shared_md_lord { 20.0 } else if r.cross_md_ad { 12.0 } else { 0.0 });
@@ -171,11 +186,8 @@ fn build_directed_edge(a: &ChartOutput, b: &ChartOutput, relation: Option<Immedi
     }
 }
 
-fn compute_dasha_ripple(a: &ChartOutput, b: &ChartOutput, target_jd: f64) -> Option<DashaRipple> {
-    let (sa, sb) = (
-        lookup_vimshottari_at(graha_lon(a, GrahaId::Moon)?, a.julian_day_ut, target_jd).ok()?,
-        lookup_vimshottari_at(graha_lon(b, GrahaId::Moon)?, b.julian_day_ut, target_jd).ok()?,
-    );
+fn dasha_ripple_opt(a: &ChartOutput, b: &ChartOutput, target_jd: f64) -> Option<DashaRipple> {
+    let (sa, sb) = (lookup_vimshottari_at(graha_lon(a, GrahaId::Moon)?, a.julian_day_ut, target_jd).ok()?, lookup_vimshottari_at(graha_lon(b, GrahaId::Moon)?, b.julian_day_ut, target_jd).ok()?);
     let (from_md, to_md) = (sa.mahadasha.lord?, sb.mahadasha.lord?);
     let (shared_md_lord, cross_md_ad) = (from_md == to_md, Some(from_md) == sb.antardasha.lord || Some(to_md) == sa.antardasha.lord);
     Some(DashaRipple { from_md, to_md, shared_md_lord, cross_md_ad, active_signal: shared_md_lord || cross_md_ad })
@@ -228,11 +240,8 @@ fn saturn_sign_at(eph: &Ephemeris, jd_ut: f64) -> Result<u8, DomainError> {
 fn parse_cal_date(raw: &str) -> Result<CalendarDate, DomainError> {
     let mut p = raw.trim().split('-');
     let (Some(ys), Some(ms), Some(ds), None) = (p.next(), p.next(), p.next(), p.next()) else { return Err(err_with(DomainErrorCode::InvalidInput, "expected YYYY-MM-DD", "birthDateIso")); };
-    Ok(CalendarDate {
-        year: ys.parse().map_err(|_| err_with(DomainErrorCode::InvalidInput, "bad year", "birthDateIso"))?,
-        month: ms.parse().map_err(|_| err_with(DomainErrorCode::InvalidInput, "bad month", "birthDateIso"))?,
-        day: ds.parse().map_err(|_| err_with(DomainErrorCode::InvalidInput, "bad day", "birthDateIso"))?,
-    })
+    let bad = |f| err_with(DomainErrorCode::InvalidInput, f, "birthDateIso");
+    Ok(CalendarDate { year: ys.parse().map_err(|_| bad("bad year"))?, month: ms.parse().map_err(|_| bad("bad month"))?, day: ds.parse().map_err(|_| bad("bad day"))? })
 }
 fn dasha_valence(lord: GrahaId) -> i8 { match lord { GrahaId::Jupiter | GrahaId::Venus | GrahaId::Mercury | GrahaId::Moon => 1, GrahaId::Saturn | GrahaId::Mars | GrahaId::Rahu | GrahaId::Ketu => -1, GrahaId::Sun => 0 } }
 fn moon_sign(chart: &ChartOutput) -> u8 { chart.grahas.iter().find(|g| g.graha == GrahaId::Moon).map_or(0, |g| g.sign_index % 12) }

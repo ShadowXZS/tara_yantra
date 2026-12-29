@@ -8,13 +8,14 @@
  * - Zero React, DOM, storage, or network imports are permitted in this module.
  */
 
-/** Strict 5-value immediate family cap. Step/alternate flags use `alternateNote`. */
+/** Strict 6-value immediate family cap. Step/alternate flags use `alternateNote`. */
 export type ImmediateRelation =
   | "Father"
   | "Mother"
   | "Son"
   | "Daughter"
-  | "Wife";
+  | "Wife"
+  | "Sister";
 
 export const IMMEDIATE_RELATIONS: readonly ImmediateRelation[] = [
   "Father",
@@ -22,6 +23,7 @@ export const IMMEDIATE_RELATIONS: readonly ImmediateRelation[] = [
   "Son",
   "Daughter",
   "Wife",
+  "Sister",
 ] as const;
 
 /** Supported sidereal ayanamsha systems. */

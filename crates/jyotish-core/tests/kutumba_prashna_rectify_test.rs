@@ -7,7 +7,8 @@ use jyotish_core::contracts::{
 };
 use jyotish_core::ephemeris::compute_chart;
 use jyotish_core::kutumba::{
-    analyze_kutumba, compute_combined_lo_shu, evaluate_saturn_phase, parse_immediate_relation,
+    analyze_kutumba, compute_combined_lo_shu, evaluate_saturn_phase,
+    format_compact_relation_graha, parse_immediate_relation, relation_initial,
     validate_family_edges, HeatmapWindow, KutumbaRequest, SaturnTransitPhase,
 };
 use jyotish_core::prashna::{
@@ -58,18 +59,23 @@ fn mk_edge(id: &str, from: &str, to: &str, rel: ImmediateRelation, alt: Option<&
 }
 
 #[test]
-fn immediate_relation_parser_enforces_strict_five_roles() {
+fn immediate_relation_parser_enforces_strict_six_roles() {
     let valid = [
-        ("Father", ImmediateRelation::Father),
-        ("Mother", ImmediateRelation::Mother),
-        ("Son", ImmediateRelation::Son),
-        ("Daughter", ImmediateRelation::Daughter),
-        ("Wife", ImmediateRelation::Wife),
+        ("Father", ImmediateRelation::Father, "F"),
+        ("Mother", ImmediateRelation::Mother, "M"),
+        ("Son", ImmediateRelation::Son, "So"),
+        ("Daughter", ImmediateRelation::Daughter, "Da"),
+        ("Wife", ImmediateRelation::Wife, "W"),
+        ("Sister", ImmediateRelation::Sister, "Si"),
     ];
-    for (raw, expected) in valid {
-        assert_eq!(parse_immediate_relation(raw).expect(raw), expected);
+    for (raw, expected, initial) in valid {
+        let parsed = parse_immediate_relation(raw).expect(raw);
+        assert_eq!(parsed, expected);
+        assert_eq!(relation_initial(parsed), initial);
     }
-    for invalid in ["Brother", "Sister", "Husband", "Friend", "Uncle", ""] {
+    assert_eq!(format_compact_relation_graha(ImmediateRelation::Sister, GrahaId::Jupiter), "Si:Ju");
+    assert_eq!(format_compact_relation_graha(ImmediateRelation::Father, GrahaId::Sun), "F:Su");
+    for invalid in ["Brother", "Husband", "Friend", "Uncle", ""] {
         let err = parse_immediate_relation(invalid).expect_err(invalid);
         assert_eq!(err.code, DomainErrorCode::InvalidFamilyEdge);
     }
@@ -84,19 +90,64 @@ fn validate_family_edges_rejects_self_overlay_and_warns_duplicate_sole_roles() {
     let dup_edges = [
         mk_edge("e1", "f1", "self", ImmediateRelation::Father, None),
         mk_edge("e2", "f2", "self", ImmediateRelation::Father, None),
+        mk_edge("e3", "m1", "self", ImmediateRelation::Mother, None),
+        mk_edge("e4", "m2", "self", ImmediateRelation::Mother, None),
+        mk_edge("e5", "w1", "self", ImmediateRelation::Wife, None),
+        mk_edge("e6", "w2", "self", ImmediateRelation::Wife, None),
     ];
     let warnings = validate_family_edges(&dup_edges).expect("duplicate emits warning");
-    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings.len(), 3);
     assert_eq!(warnings[0].relation, ImmediateRelation::Father);
+    assert_eq!(warnings[1].relation, ImmediateRelation::Mother);
+    assert_eq!(warnings[2].relation, ImmediateRelation::Wife);
 
-    let step_edges = [
+    let multi_edges = [
         mk_edge("e1", "f1", "self", ImmediateRelation::Father, None),
         mk_edge("e2", "f2", "self", ImmediateRelation::Father, Some("stepfather")),
         mk_edge("e3", "s1", "self", ImmediateRelation::Son, None),
         mk_edge("e4", "s2", "self", ImmediateRelation::Son, None),
+        mk_edge("e5", "d1", "self", ImmediateRelation::Daughter, None),
+        mk_edge("e6", "d2", "self", ImmediateRelation::Daughter, None),
+        mk_edge("e7", "si1", "self", ImmediateRelation::Sister, None),
+        mk_edge("e8", "si2", "self", ImmediateRelation::Sister, None),
     ];
-    let step_warnings = validate_family_edges(&step_edges).expect("step & multiple sons allowed");
-    assert!(step_warnings.is_empty());
+    let multi_warnings = validate_family_edges(&multi_edges).expect("step & multiple multi-roles allowed");
+    assert!(multi_warnings.is_empty());
+}
+
+#[test]
+fn kutumba_supports_multiple_sisters_with_distinct_bidirectional_edges() {
+    let mut members = sample_family_charts();
+    members.push(compute_chart(&mk_input("sis1", "1988-02-14", "07:10:00")).expect("sis1"));
+    members.push(compute_chart(&mk_input("sis2", "1994-10-03", "18:40:00")).expect("sis2"));
+    let edges = vec![
+        mk_edge("ef", "father", "self", ImmediateRelation::Father, None),
+        mk_edge("em", "mother", "self", ImmediateRelation::Mother, None),
+        mk_edge("ew", "wife", "self", ImmediateRelation::Wife, None),
+        mk_edge("esi1", "sis1", "self", ImmediateRelation::Sister, None),
+        mk_edge("esi2", "sis2", "self", ImmediateRelation::Sister, None),
+    ];
+    let req = KutumbaRequest {
+        primary_id: "self".into(),
+        members,
+        edges,
+        target_jd_ut: 2461403.0,
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("kutumba with multiple sisters");
+    assert!(report.role_warnings.is_empty());
+    // N * (N - 1) = 6 * 5 = 30 directed edges, all with from_id != to_id.
+    assert_eq!(report.matrix.len(), 30);
+    assert!(report.matrix.iter().all(|e| e.from_id != e.to_id));
+    let sis1_to_self = report.matrix.iter().find(|e| e.from_id == "sis1" && e.to_id == "self").expect("sis1->self");
+    let sis2_to_self = report.matrix.iter().find(|e| e.from_id == "sis2" && e.to_id == "self").expect("sis2->self");
+    assert_eq!(sis1_to_self.relation, Some(ImmediateRelation::Sister));
+    assert_eq!(sis2_to_self.relation, Some(ImmediateRelation::Sister));
+    assert!(report.matrix.iter().any(|e| e.from_id == "self" && e.to_id == "sis1"));
+    assert!(report.matrix.iter().any(|e| e.from_id == "self" && e.to_id == "sis2"));
+    assert!(report.matrix.iter().any(|e| e.from_id == "sis1" && e.to_id == "sis2"));
+    assert!(report.matrix.iter().any(|e| e.from_id == "sis2" && e.to_id == "sis1"));
+    assert_eq!(report.parental_cross_checks.len(), 2);
 }
 
 #[test]

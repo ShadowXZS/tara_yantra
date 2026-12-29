@@ -4,7 +4,7 @@ import { getAscendantGlyph, translate } from "../i18n/i18n";
 import { loadPersistedKutumbaMembers } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
-import { buildDossierSections, loadSelectedMuhurtaSlip } from "./pdfExport";
+import { PDF_API_KEY_NOT_CONFIGURED, buildDossierSections, getSectionMeaningGuide, loadSelectedMuhurtaSlip, resolvePdfAiSummaryText } from "./pdfExport";
 
 export type PrintPresetId = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
 export interface PrintPresetMeta { readonly id: PrintPresetId; readonly label: string; readonly heading: string; }
@@ -27,6 +27,7 @@ export interface PrintReportSheetProps {
   readonly chartLayout?: "south" | "north"; readonly matchRows?: readonly MatchSummaryRow[];
   readonly kutumbaMembers?: readonly KutumbaMemberCard[]; readonly dashaRows?: readonly KutumbaDashaSpan[];
   readonly sharedRemedies?: readonly string[]; readonly muhurtaSlots?: readonly MuhurtaSlot[]; readonly ganttStartYear?: number;
+  readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string;
 }
 
 const noop = (): void => undefined;
@@ -47,49 +48,42 @@ export function buildQrMatrix(payload: string, size = 21): readonly (readonly bo
     return ((seed >>> 24) & 1) === 1;
   }));
 }
-function QrCodeSvg(props: { readonly payload: string }) {
-  const matrix = buildQrMatrix(props.payload, 21);
-  return <svg viewBox="0 0 21 21" className="ty-print-qr ty-print-avoid-break" role="img" aria-label={`Verification QR code for ${props.payload}`} data-qr-matrix="deterministic" data-qr-payload={props.payload}><rect x={0} y={0} width={21} height={21} fill="var(--palette-light-elevated)" />{matrix.map((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="var(--palette-light-ink)" /> : null)))}</svg>;
-}
-function LetterheadBlock(props: { readonly letterhead: ClinicLetterheadPrefs; readonly qrPayload: string }) {
-  const lh = props.letterhead;
+const QrCodeSvg = (p: { readonly payload: string }) => {
+  const matrix = buildQrMatrix(p.payload, 21);
+  return <svg viewBox="0 0 21 21" className="ty-print-qr ty-print-avoid-break" role="img" aria-label={`Verification QR code for ${p.payload}`} data-qr-matrix="deterministic" data-qr-payload={p.payload}><rect x={0} y={0} width={21} height={21} fill="var(--palette-light-elevated)" />{matrix.map((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="var(--palette-light-ink)" /> : null)))}</svg>;
+};
+const LetterheadBlock = (p: { readonly letterhead: ClinicLetterheadPrefs; readonly qrPayload: string }) => {
+  const lh = p.letterhead;
+  return <header className="ty-print-letterhead ty-print-avoid-break" aria-label="Clinic letterhead"><div className="ty-print-brand"><img src={resolveEmblemSrc(lh)} alt="Tara Yantra" width={36} height={36} className="ty-print-logo" /><div><p className="ty-print-clinic">{lh.clinicName || "Tara Yantra"}</p>{lh.titleQualifications ? <p className="ty-print-meta">{lh.titleQualifications}</p> : null}<p className="ty-print-meta ty-numeric">{[lh.phoneWhatsapp, lh.addressCity].filter(Boolean).join(" · ")}</p></div></div><QrCodeSvg payload={p.qrPayload} /></header>;
+};
+const EmptyCta = (p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "kutumba" | "panchang"; readonly onNavigate?: (t: "milan" | "kutumba" | "panchang") => void }) => (
+  <div className="ty-print-cta ty-print-avoid-break" role="status"><p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p><button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button></div>
+);
+const AiAndGuideSections = (p: { readonly preset: PrintPresetId; readonly aiSummary?: string | null; readonly aiConfigured?: boolean; readonly providerLabel?: string; readonly modelId?: string }) => {
+  const hasText = Boolean(p.aiSummary && p.aiSummary.trim().length > 0);
+  const badge = hasText ? [p.providerLabel, p.modelId].filter(Boolean).join(" · ") || "AI Summary" : PDF_API_KEY_NOT_CONFIGURED;
+  const boxStyle = { display: "grid", gap: "var(--space-1)", padding: "var(--space-2) var(--space-3)", border: "1px solid var(--palette-light-border-standard)", borderRadius: "var(--radius-sm)", background: "var(--palette-light-base)", color: "var(--palette-light-ink)", fontSize: "var(--text-body-sm)" } as const;
   return (
-    <header className="ty-print-letterhead ty-print-avoid-break" aria-label="Clinic letterhead">
-      <div className="ty-print-brand"><img src={resolveEmblemSrc(lh)} alt="Tara Yantra" width={36} height={36} className="ty-print-logo" /><div><p className="ty-print-clinic">{lh.clinicName || "Tara Yantra"}</p>{lh.titleQualifications ? <p className="ty-print-meta">{lh.titleQualifications}</p> : null}<p className="ty-print-meta ty-numeric">{[lh.phoneWhatsapp, lh.addressCity].filter(Boolean).join(" · ")}</p></div></div>
-      <QrCodeSvg payload={props.qrPayload} />
-    </header>
+    <>
+      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-ai-summary"><div className="ty-print-badge-row" style={{ justifyContent: "space-between" }}><h3 className="ty-print-section-title" style={{ border: 0, padding: 0 }}>AI Summary</h3><span className="ty-print-badge">{badge}</span></div><div style={boxStyle}>{resolvePdfAiSummaryText(p.aiSummary, p.aiConfigured)}</div></section>
+      <section className="ty-print-section ty-print-avoid-break" data-section="pdf-section-guide"><h3 className="ty-print-section-title">What Each Section Means</h3><div style={boxStyle}>{getSectionMeaningGuide(p.preset).map((line) => <p key={line} className="ty-print-meta">{line}</p>)}</div></section>
+    </>
   );
-}
-function EmptyCta(p: { readonly lang: Language; readonly msgKey: string; readonly ctaKey: string; readonly target: "milan" | "kutumba" | "panchang"; readonly onNavigate?: (t: "milan" | "kutumba" | "panchang") => void }) {
-  return (
-    <div className="ty-print-cta ty-print-avoid-break" role="status">
-      <p className="ty-print-meta">{translate(p.msgKey, p.lang)}</p>
-      <button type="button" className="no-print ty-touch-target ty-print-toggle" onClick={() => p.onNavigate?.(p.target)}>{translate(p.ctaKey, p.lang)}</button>
-    </div>
-  );
-}
-function DashaGanttRows(props: { readonly rows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly heading: string }) {
-  return (
-    <div className="ty-print-section" data-section="kutumba-dasha-gantt">
-      <h3 className="ty-print-section-title">{props.heading} ({props.startYear}–{props.startYear + 10})</h3>
-      {props.rows.map((row) => {
-        const leftPct = Math.max(0, Math.min(100, ((row.startYear - props.startYear) / 10) * 100));
-        const widthPct = Math.max(6, Math.min(100 - leftPct, ((row.endYear - row.startYear) / 10) * 100));
-        return <div key={`${row.memberName}-${row.periodLabel}`} className="ty-print-dasha-row ty-print-avoid-break"><strong>{row.memberName}</strong><span className="ty-numeric">{row.periodLabel} ({row.startYear}–{row.endYear})</span><div className="ty-gantt-track" aria-hidden="true"><div className="ty-gantt-bar" style={{ insetInlineStart: `${leftPct}%`, width: `${widthPct}%` }} /></div></div>;
-      })}
-    </div>
-  );
-}
+};
+const DashaGanttRows = (props: { readonly rows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly heading: string }) => (
+  <div className="ty-print-section" data-section="kutumba-dasha-gantt"><h3 className="ty-print-section-title">{props.heading} ({props.startYear}–{props.startYear + 10})</h3>{props.rows.map((row) => {
+    const leftPct = Math.max(0, Math.min(100, ((row.startYear - props.startYear) / 10) * 100));
+    const widthPct = Math.max(6, Math.min(100 - leftPct, ((row.endYear - row.startYear) / 10) * 100));
+    return <div key={`${row.memberName}-${row.periodLabel}`} className="ty-print-dasha-row ty-print-avoid-break"><strong>{row.memberName}</strong><span className="ty-numeric">{row.periodLabel} ({row.startYear}–{row.endYear})</span><div className="ty-gantt-track" aria-hidden="true"><div className="ty-gantt-bar" style={{ insetInlineStart: `${leftPct}%`, width: `${widthPct}%` }} /></div></div>;
+  })}</div>
+);
 function KundaliDossier(p: { readonly chart: ChartOutput; readonly lang: Language }) {
   const d = buildDossierSections(p.chart, p.lang);
   return (
     <>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.planetaryTable", p.lang)}</h3><table className="ty-print-table ty-numeric"><thead><tr><th>Graha</th><th>Sign / Deg</th><th>H</th><th>Nakshatra</th><th>St</th></tr></thead><tbody>{d.planetaryRows.map((r) => <tr key={r.graha}><td>{r.graha}</td><td>{r.signDeg}</td><td>{r.house}</td><td>{r.nakPada}</td><td>{r.status}</td></tr>)}</tbody></table></section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.housesBhavadhipati", p.lang)}</h3><div className="ty-print-sav ty-numeric">{d.houseRows.map((h) => <div key={h.house} className="ty-print-badge">{`H${h.house} ${h.rashi.slice(0, 2)} · ${h.lord} (${h.lordHouse})`}</div>)}</div></section>
-      <div className="ty-print-grid2">
-        <div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.activeDasha", p.lang)}</strong><span className="ty-numeric">{d.dashaActive}</span><span className="ty-print-meta ty-numeric">{`${translate("print.birthBalance", p.lang)}: ${d.dashaBalance}`}</span></div>
-        <div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.numerologySummary", p.lang)}</strong><span className="ty-numeric">{d.numerology}</span></div>
-      </div>
+      <div className="ty-print-grid2"><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.activeDasha", p.lang)}</strong><span className="ty-numeric">{d.dashaActive}</span><span className="ty-print-meta ty-numeric">{`${translate("print.birthBalance", p.lang)}: ${d.dashaBalance}`}</span></div><div className="ty-print-chart-box ty-print-avoid-break"><strong>{translate("print.numerologySummary", p.lang)}</strong><span className="ty-numeric">{d.numerology}</span></div></div>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.savBindus", p.lang)}</h3><div className="ty-print-sav ty-numeric">{d.savBindus.map((b, i) => <span key={i} className="ty-print-badge">{`H${i + 1}: ${b}`}</span>)}</div></section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.yogasDoshas", p.lang)}</h3>{d.yogas.map((y) => <div key={y} className="ty-print-remedy-card">{y}</div>)}</section>
       <section className="ty-print-section ty-print-avoid-break"><h3 className="ty-print-section-title">{translate("print.plainNotes", p.lang)}</h3>{d.plainNotes.map((n) => <p key={n} className="ty-print-meta">{n}</p>)}</section>
@@ -140,6 +134,7 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
       {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} qrPayload={props.verificationUrl} /> : null}
       <div className="ty-print-header"><div><h2 className="ty-print-title">{props.title}</h2><p className="ty-print-meta">{meta.heading} · {meta.label}</p></div></div>
       <PresetContent {...props} />
+      <AiAndGuideSections preset={props.preset} aiSummary={props.aiSummary ?? null} {...(props.aiConfigured !== undefined ? { aiConfigured: props.aiConfigured } : {})} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
       {!props.showLetterhead ? <div className="ty-print-footer ty-print-avoid-break" style={{ justifyContent: "flex-end" }}><QrCodeSvg payload={props.verificationUrl} /></div> : null}
     </article>
   );

@@ -4,7 +4,7 @@ import { saveActiveLanguage, type StorageLike } from "../storage/localPrefs";
 import type { Language } from "../types/contracts";
 import type { ReduceMotionPreference } from "../types/storage";
 
-export type SidebarPageId = "chart" | "milan" | "kutumba" | "numerology" | "panchang" | "prashna" | "vault";
+export type SidebarPageId = "chart" | "milan" | "kutumba" | "numerology" | "panchang" | "prashna" | "ai_summaries" | "vault";
 
 export const SIDEBAR_PAGES: ReadonlyArray<{ readonly id: SidebarPageId; readonly label: string }> = [
   { id: "chart", label: "Kundali / Chart" },
@@ -13,6 +13,7 @@ export const SIDEBAR_PAGES: ReadonlyArray<{ readonly id: SidebarPageId; readonly
   { id: "numerology", label: "Numerology" },
   { id: "panchang", label: "Panchang & Muhurta" },
   { id: "prashna", label: "Prashna & Rectify" },
+  { id: "ai_summaries", label: "AI Summaries" },
   { id: "vault", label: "Vault & Export" },
 ];
 

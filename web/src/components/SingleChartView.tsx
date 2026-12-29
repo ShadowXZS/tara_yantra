@@ -18,6 +18,7 @@ export interface SingleChartViewProps {
   readonly chartMode?: ChartDisplayMode; readonly transitDateIso?: string; readonly detailsExpanded?: boolean; readonly familyMarkers?: readonly FamilyChartMarker[];
   readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>; readonly timeline?: GocharaDashaTimelineProps; readonly decadeTimeline?: DecadeTimelineSpan;
   readonly timelineShiftHouses?: readonly number[]; readonly clientName?: string; readonly motionReduced?: boolean;
+  readonly viewportMode?: "desktop" | "mobile"; readonly onRequestMobileFocus?: (houseNumber: number) => void;
   readonly aiSummaryOpen?: boolean; readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string; readonly aiState?: ByokRequestState; readonly aiCachedEntry?: AiSummaryCacheEntry | null;
   readonly onToggleAiSummary?: (open: boolean) => void; readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
   readonly onLayoutChange: (next: ChartLayoutStyle) => void; readonly onChartModeChange?: (next: ChartDisplayMode) => void; readonly onSelectHouse: (houseNumber: number) => void; readonly onSelectGraha?: (graha: GrahaId) => void; readonly onToggleDetails?: (expanded: boolean) => void;
@@ -119,10 +120,11 @@ export function SingleChartView(props: SingleChartViewProps) {
   const activeDate = props.transitDateIso ?? props.timeline?.cursorDateIso ?? "2026-12-29";
   const displayChart = mode === "gochara" ? projectChartForMode(props.chart, "gochara", activeDate, props.chart.input.birthTimeApproximate) : props.chart;
   const shiftHouses = deriveTimelineShiftHouses(props, displayChart);
-  const shared = { chart: displayChart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: props.onSelectHouse, ...(shiftHouses.length > 0 ? { timelineShiftHouses: shiftHouses } : {}), ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}), ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}), ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}), ...(props.motionReduced !== undefined ? { motionReduced: props.motionReduced } : {}), ...(props.clientName !== undefined ? { clientName: props.clientName } : {}), ...(props.onSelectGraha !== undefined ? { onSelectGraha: props.onSelectGraha } : {}) };
+  const handleHouse = (n: number): void => { props.onSelectHouse(n); if (props.viewportMode === "mobile") props.onRequestMobileFocus?.(n); };
+  const shared = { chart: displayChart, language: props.language, selectedHouseNumber: props.selectedHouseNumber, onSelectHouse: handleHouse, ...(shiftHouses.length > 0 ? { timelineShiftHouses: shiftHouses } : {}), ...(props.selectedGraha !== undefined ? { selectedGraha: props.selectedGraha } : {}), ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}), ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}), ...(props.motionReduced !== undefined ? { motionReduced: props.motionReduced } : {}), ...(props.clientName !== undefined ? { clientName: props.clientName } : {}), ...(props.onSelectGraha !== undefined ? { onSelectGraha: props.onSelectGraha } : {}) };
   return (
     <><style>{VIEW_CSS}</style>
-      <div className="ty-scv" data-active-layout={props.layout} data-chart-mode={mode}>
+      <div className="ty-scv" data-active-layout={props.layout} data-chart-mode={mode} data-mobile-focus-ready={props.viewportMode === "mobile" ? "true" : undefined}>
         <div className="ty-scv-bar no-print">
           <div role="group" aria-label={translate("chartView.layoutAria", props.language)} className="ty-scv-seg">
             <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>{translate("chart.northIndian", props.language)}</button>
@@ -139,7 +141,7 @@ export function SingleChartView(props: SingleChartViewProps) {
         <div key={props.layout} className="ty-scv-canvas">{props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}</div>
         <ChartSummaryStrip chart={displayChart} lang={props.language} mode={mode} transitDateIso={activeDate} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
         {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} lang={props.language} /> : null}
-        {props.detailsExpanded ? <HouseDetailsTable chart={displayChart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
+        {props.detailsExpanded ? <HouseDetailsTable chart={displayChart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={handleHouse} /> : null}
         {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} language={props.timeline.language ?? props.language} /></div> : null}
       </div>
     </>

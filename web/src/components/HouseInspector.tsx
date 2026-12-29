@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type TouchEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { translate } from "../i18n/i18n";
 import type { InspectorTab, SheetDetent } from "../state/consultationStore";
 import { clampDateIso, isValidIsoDate } from "../state/timeTravel";
@@ -31,25 +31,30 @@ export interface HouseInspectorProps {
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
 const TAB_HINT: Record<InspectorTab, ShastricTermKey> = { summary: "lagna", planets: "nakshatra", dasha: "mahadashaAntardasha", transits: "gochara" };
 const HOUSE_CSS = `
-.ty-insp{box-sizing:border-box;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:auto}
-.ty-insp-head,.ty-insp-nav{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle)}
-.ty-insp-head{justify-content:space-between}
+.ty-insp{box-sizing:border-box;background:var(--color-surface-elevated);color:var(--color-text-primary);border:1px solid var(--color-border-standard);box-shadow:var(--shadow-elevation-3);display:flex;flex-direction:column;font-family:var(--font-sans);overflow:hidden}
+.shrink-0{flex-shrink:0}.flex-1{flex:1 1 0%}.min-h-0{min-height:0}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ty-insp-head,.ty-insp-nav{flex-shrink:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border-subtle)}
+.ty-insp-head{justify-content:space-between}.ty-insp-head-mob{cursor:pointer}
 .ty-insp-title{margin:0;font-size:var(--text-h2);font-weight:600}
 .ty-insp-sub{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-snug)}
-.ty-insp-btn,.ty-insp-sel,.ty-insp-tab{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);padding:0 var(--space-2);cursor:pointer}
-.ty-insp-btn:hover,.ty-insp-sel:hover,.ty-insp-tab:hover{border-color:var(--color-border-accent)}
-.ty-insp-sel{flex:1;min-width:0}
-.ty-insp-tab{flex:1;min-width:68px}
-.ty-insp-tab[aria-selected="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}
-.ty-insp-tabs{position:relative;display:flex;gap:var(--space-1);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-border-subtle);overflow-x:auto}
-.ty-insp-body{padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}
-.ty-insp-card{border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;gap:var(--space-1)}
-.ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
-.ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}
-.ty-insp-list{margin:0;padding-left:var(--space-4);display:grid;gap:var(--space-1)}
+.ty-insp-btn,.ty-insp-sel,.ty-insp-tab{border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);padding:0 var(--space-2);cursor:pointer}.ty-insp-btn:hover,.ty-insp-sel:hover,.ty-insp-tab:hover{border-color:var(--color-border-accent)}
+.ty-insp-sel{flex:1;min-width:0}.ty-insp-tab{flex:1;min-width:68px;flex-shrink:0}.ty-insp-tab[aria-selected="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}
+.ty-insp-tabs{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;gap:var(--space-1);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);overflow-x:auto}
+.ty-insp-body{flex:1 1 0%;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}
+.ty-insp-card{border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;gap:var(--space-1)}.ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
+.ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}.ty-insp-list{margin:0;padding-left:var(--space-4);display:grid;gap:var(--space-1)}.ty-insp-backdrop{position:fixed;inset:0;z-index:calc(var(--z-sheet) - 1);background:var(--color-surface-scrim)}
 @media (min-width:768px){.ty-insp{width:var(--size-inspector-rail);min-width:var(--size-inspector-rail);position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}}
 @media (max-width:767px){.ty-insp{position:fixed;left:0;right:0;bottom:0;z-index:var(--z-sheet);height:92dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;transition:transform var(--duration-sheet) var(--ease-standard)}.ty-insp[data-detent="peek"]{transform:translateY(calc(100% - 76px))}.ty-insp[data-detent="half"]{transform:translateY(48%)}.ty-insp[data-detent="full"]{transform:translateY(0)}}
 `;
+
+let bodyLockCount = 0; let savedOverflow = ""; let savedOverscroll = "";
+/** Ref-counted, idempotent document.body scroll lock for mobile focused overlay mode. */
+export function acquireBodyScrollLock(): () => void {
+  if (typeof document === "undefined" || !document.body?.style) return () => undefined;
+  if (bodyLockCount === 0) { savedOverflow = document.body.style.overflow; savedOverscroll = document.body.style.overscrollBehavior; document.body.style.overflow = "hidden"; document.body.style.overscrollBehavior = "none"; }
+  bodyLockCount += 1; let released = false;
+  return () => { if (released) return; released = true; bodyLockCount = Math.max(0, bodyLockCount - 1); if (bodyLockCount === 0 && typeof document !== "undefined" && document.body?.style) { document.body.style.overflow = savedOverflow; document.body.style.overscrollBehavior = savedOverscroll; } };
+}
 
 const resolveCursor = (chart: ChartOutput, exp?: string): string =>
   exp && isValidIsoDate(exp) ? clampDateIso(exp) : (isValidIsoDate(chart.badge.computedAtIso?.slice(0, 10) ?? "") ? chart.badge.computedAtIso.slice(0, 10) : "2026-12-29");
@@ -75,7 +80,7 @@ function InspectorTabs(p: { readonly activeTab: InspectorTab; readonly lang: Lan
   };
   const activeIdx = Math.max(0, TABS.indexOf(p.activeTab));
   return (
-    <div role="tablist" aria-label={translate("ui.inspectorAria", p.lang)} className="ty-insp-tabs no-print">
+    <div role="tablist" aria-label={translate("ui.inspectorAria", p.lang)} className="ty-insp-tabs shrink-0 no-print">
       {TABS.map((tab, idx) => (
         <button key={tab} type="button" role="tab" aria-selected={p.activeTab === tab} className="ty-touch-target ty-insp-tab ty-seg-opt" onClick={() => p.onTabChange(tab)} onKeyDown={(e) => onKey(idx, e)}>
           {translate(`inspector.tabs.${tab}`, p.lang)}
@@ -107,10 +112,11 @@ function buildTabProps(props: HouseInspectorProps, house: number, cursorIso: str
 }
 
 export function HouseInspector(props: HouseInspectorProps) {
-  const touchY = useRef<number | null>(null);
-  const house = Math.min(12, Math.max(1, props.selectedHouseNumber));
+  const touchY = useRef<number | null>(null); const house = Math.min(12, Math.max(1, props.selectedHouseNumber));
   const cursorIso = resolveCursor(props.chart, props.cursorDateIso);
-  const isMobFull = props.viewportMode === "mobile" && props.sheetDetent === "full";
+  const isMob = props.viewportMode === "mobile"; const isMobFull = isMob && props.sheetDetent === "full";
+  useEffect(() => (isMobFull ? acquireBodyScrollLock() : undefined), [isMobFull]);
+  const toggleFocus = (): void => props.onDetentChange(isMobFull ? "peek" : "full");
   const onEsc = (e: KeyboardEvent<HTMLElement>): void => { if (e.key === "Escape" && props.sheetDetent !== "peek") props.onDetentChange("peek"); };
   const onTouchEnd = (e: TouchEvent<HTMLElement>): void => {
     const s = touchY.current; touchY.current = null; const end = e.changedTouches[0]?.clientY ?? null;
@@ -118,13 +124,14 @@ export function HouseInspector(props: HouseInspectorProps) {
   };
   const body = (
     <>
-      <div className="ty-insp-head">
+      <div className={isMob ? "ty-insp-head ty-insp-head-mob shrink-0" : "ty-insp-head"} onClick={isMob ? toggleFocus : undefined}>
         <h2 className="ty-insp-title ty-numeric">{translate("chart.houseLabel", props.language, { house })}</h2>
+        {isMob ? <button type="button" data-mobile-focus-toggle="true" className="ty-touch-target ty-insp-btn" aria-label={translate(isMobFull ? "inspector.closeFocus" : "inspector.focusDetails", props.language)} onClick={(e) => { e.stopPropagation(); toggleFocus(); }}>{translate(isMobFull ? "inspector.closeFocus" : "inspector.focusDetails", props.language)}</button> : null}
       </div>
       <HouseControls house={house} lang={props.language} onSelectHouse={props.onSelectHouse} />
       <InspectorTabs activeTab={props.activeTab} lang={props.language} onTabChange={props.onTabChange} />
-      <div className="ty-insp-nav no-print" style={{ justifyContent: "space-between", flexWrap: "wrap" }}><ShastricTermHint term={TAB_HINT[props.activeTab]} language={props.language} /><span className="ty-insp-sub ty-numeric">{formatDDMMYYYY(cursorIso)}</span></div>
-      <div key={props.activeTab} className="ty-insp-body ty-tab-panel" role="tabpanel">
+      <div className="ty-insp-nav shrink-0 no-print" style={{ justifyContent: "space-between", flexWrap: "wrap" }}><ShastricTermHint term={TAB_HINT[props.activeTab]} language={props.language} /><span className="ty-insp-sub ty-numeric">{formatDDMMYYYY(cursorIso)}</span></div>
+      <div key={props.activeTab} className="ty-insp-body ty-tab-panel flex-1 min-h-0 overflow-y-auto overscroll-contain" role="tabpanel">
         {props.chart.badge.birthTimeApproximate ? <p className="ty-insp-card ty-insp-warn" role="status">{translate("states.consultation.warningApproxTime", props.language)}</p> : null}
         {renderInspectorTab(props.activeTab, buildTabProps(props, house, cursorIso))}
       </div>
@@ -132,8 +139,9 @@ export function HouseInspector(props: HouseInspectorProps) {
   );
   return (
     <><style>{HOUSE_CSS}</style>
-      {props.viewportMode === "mobile"
-        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
+      {isMobFull ? <div className="ty-insp-backdrop no-print" data-focus-backdrop="true" aria-hidden="true" onClick={() => props.onDetentChange("peek")} /> : null}
+      {isMob
+        ? <section className="ty-insp" data-layout="mobile-sheet" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section>
         : <aside className="ty-insp" data-layout="desktop-rail" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );

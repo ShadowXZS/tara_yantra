@@ -95,6 +95,10 @@
     "emptyMuhurta": "अभी कोई मुहूर्त समय चयनित नहीं है।",
     "downloadPdf": "PDF डाउनलोड करें",
     "shareWhatsapp": "WhatsApp पर साझा करें",
+    "whatsappSharedPdf": "PDF रिपोर्ट WhatsApp पर साझा की गई।",
+    "whatsappAttachFallback": "PDF डाउनलोड हो गई है। साझा करने के लिए कृपया WhatsApp में डाउनलोड की गई PDF फ़ाइल संलग्न करें।",
+    "whatsappShareCancelled": "PDF साझाकरण रद्द किया गया।",
+    "a4PreviewTitle": "प्रिंट और PDF पूर्वावलोकन (1:1)",
     "copyMagicLink": "मैजिक सेटअप लिंक कॉपी करें",
     "pdfDownloaded": "PDF रिपोर्ट डाउनलोड हो गई।",
     "linkCopied": "मैजिक सेटअप लिंक कॉपी हो गया।",
@@ -223,7 +227,10 @@
     },
     "note": "टिप्पणी",
     "expandDetails": "विवरण खोलें",
-    "collapseDetails": "विवरण बंद करें"
+    "collapseDetails": "विवरण बंद करें",
+    "focusDetails": "विवरण केंद्रित करें",
+    "closeFocus": "केंद्रित दृश्य बंद करें",
+    "backdropDismiss": "केंद्रित भाव विवरण बंद करें"
   },
   "states": {
     "consultation": {

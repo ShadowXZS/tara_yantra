@@ -1,4 +1,4 @@
-/** Pure-browser light A4 PDF 1.4 exporter & shared dossier calculators (Inter / Kannada / Devanagari). */
+/** Single light-mode A4 layout source, PDF 1.4 exporter & Web Share PDF file helper. */
 import { getAscendantGlyph, getGrahaName, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, Language, RemedyGuardrailClass, RemedyGuardrailEntry } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
@@ -19,9 +19,24 @@ export interface DossierSections {
   readonly savBindus: readonly number[]; readonly yogas: readonly string[];
   readonly numerology: string; readonly plainNotes: readonly string[]; readonly remedyNote: string;
 }
-
+export const A4_LAYOUT_SPEC = {
+  pageWidthPx: 794, pageHeightPx: 1123, pageWidthPt: 595.28, pageHeightPt: 841.89,
+  marginPx: 36, marginPt: 27, canvasWidth: 1240, canvasHeight: 1754,
+  chartSizePx: 280, aspectRatio: 794 / 1123, theme: "light", titleSizePx: 20, bodySizePx: 12,
+} as const;
+export interface UnifiedA4Document {
+  readonly spec: typeof A4_LAYOUT_SPEC; readonly theme: "light"; readonly clinicLine: string; readonly title: string;
+  readonly subtitle: string; readonly language: Language; readonly preset: PdfPresetKey; readonly chartLayout: ChartLayout;
+  readonly chart?: ChartOutput; readonly chartSvg?: string; readonly dossier: DossierSections | null;
+  readonly customRemedyNote: string | null; readonly aiSummary: string | null;
+  readonly sectionGuide: readonly string[]; readonly footer: string; readonly lines: readonly string[];
+}
+export interface PdfShareResult {
+  readonly mode: "shared" | "downloaded" | "cancelled" | "failed";
+  readonly filename: string; readonly file: File | null; readonly messageKey: string;
+}
 export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
-const A4_W = 595.28; const A4_H = 841.89; const CW = 1240; const CH = 1754;
+const { pageWidthPt: A4_W, pageHeightPt: A4_H, marginPt: M_PT, canvasWidth: CW, canvasHeight: CH } = A4_LAYOUT_SPEC;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
 const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"]; const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
@@ -36,6 +51,7 @@ const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArr
   { h: 11, pts: [[400,0],[400,200],[300,100]], cx: 362, cy: 100, sx: 322, sy: 104 }, { h: 12, pts: [[200,0],[400,0],[300,100]], cx: 300, cy: 40, sx: 300, sy: 84 },
 ];
 const GUIDE_KEYS: Record<PdfPresetKey, readonly string[]> = { single_kundali: ["pdfGuideSingle1", "pdfGuideSingle2", "pdfGuideSingle3", "pdfGuideSingle4"], vivaha_milan: ["pdfGuideMilan1", "pdfGuideMilan2", "pdfGuideMilan3", "pdfGuideMilan4"], kutumba_summary: ["pdfGuideKutumba1", "pdfGuideKutumba2", "pdfGuideKutumba3", "pdfGuideKutumba4"], muhurta_slip: ["pdfGuideMuhurta1", "pdfGuideMuhurta2", "pdfGuideMuhurta3"] };
+const CLASS_LABELS: Record<Language, Record<RemedyGuardrailClass, string>> = { en: { Yogakaraka: "Yogakaraka", FunctionalBenefic: "Functional Benefic", FunctionalMalefic: "Functional Malefic", Maraka: "Maraka", Badhaka: "Badhaka" }, kn: { Yogakaraka: "ಯೋಗಕಾರಕ", FunctionalBenefic: "ಶುಭ ಕಾರಕ", FunctionalMalefic: "ಪಾಪ ಕಾರಕ", Maraka: "ಮಾರಕ", Badhaka: "ಬಾಧಕ" }, hi: { Yogakaraka: "योगकारक", FunctionalBenefic: "शुभ कारक", FunctionalMalefic: "पाप कारक", Maraka: "मारक", Badhaka: "बाधक" } };
 const escXml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escPdf = (s: string): string => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 108);
 const ascii = (s: string): Uint8Array => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 0xff);
@@ -46,12 +62,15 @@ const dSum = (s: string): number => s.replace(/\D/g, "").split("").reduce((a, c)
 const root = (n: number): number => { let v = Math.abs(Math.trunc(n)); while (v > 9) v = dSum(String(v)); return v; };
 const fontStack = (lang: Language): string => lang === "kn" ? "'Noto Sans Kannada', 'Inter', system-ui, sans-serif" : lang === "hi" ? "'Noto Sans Devanagari', 'Inter', system-ui, sans-serif" : "'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', system-ui, sans-serif";
 const base64ToBytes = (b64: string): Uint8Array => { const bin = atob(b64); return Uint8Array.from(bin, (_, i) => bin.charCodeAt(i)); };
-
-export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] =>
-  GUIDE_KEYS[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
-const CLASS_LABELS: Record<Language, Record<RemedyGuardrailClass, string>> = { en: { Yogakaraka: "Yogakaraka", FunctionalBenefic: "Functional Benefic", FunctionalMalefic: "Functional Malefic", Maraka: "Maraka", Badhaka: "Badhaka" }, kn: { Yogakaraka: "ಯೋಗಕಾರಕ", FunctionalBenefic: "ಶುಭ ಕಾರಕ", FunctionalMalefic: "ಪಾಪ ಕಾರಕ", Maraka: "ಮಾರಕ", Badhaka: "ಬಾಧಕ" }, hi: { Yogakaraka: "योगकारक", FunctionalBenefic: "शुभ कारक", FunctionalMalefic: "पाप कारक", Maraka: "मारक", Badhaka: "बाधक" } };
+const toTitleCaseLabel = (raw: string): string => raw.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase());
 const polishNoteText = (raw: string): string => { const c = raw.replace(/\s+/g, " ").replace(/\bdusthana\b/gi, "Dusthana").replace(/\(6th\/8th\/12th\)/gi, "(6th, 8th, or 12th)").replace(/\bNeutral\/malefic\b/gi, "Neutral or malefic").replace(/:\s+([a-z])/g, (_, ch: string) => `: ${ch.toUpperCase()}`).trim(); if (!c) return ""; const cap = c[0]!.toUpperCase() + c.slice(1); return /[.!?।]$/.test(cap) ? cap : `${cap}.`; };
-const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lang: Language): string => entries.length === 0 ? translate("ui.pdfRemedyDefault", lang) : entries.map((r) => { const b = `${getGrahaName(r.graha, lang)}: ${CLASS_LABELS[lang][r.classification]}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ");
+const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lang: Language): string => {
+  const head = translate("print.remedyGuardrail", lang);
+  if (entries.length === 0) return `${head}: ${translate("ui.pdfRemedyDefault", lang)}`;
+  const body = entries.map((r) => { const cls = lang === "en" ? toTitleCaseLabel(CLASS_LABELS.en[r.classification]) : CLASS_LABELS[lang][r.classification]; const b = `${getGrahaName(r.graha, lang)}: ${cls}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ");
+  return `${head}: ${body}`;
+};
+export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] => GUIDE_KEYS[preset === "vivaha_milan" || preset === "kutumba_summary" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
 export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/api key not configured/i.test(aiSummary ?? ""));
 export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
@@ -70,30 +89,19 @@ export function loadSelectedMuhurtaSlip(): StoredMuhurtaSlip | null {
   } catch { return null; }
 }
 export const sanitizePdfFilename = (rawTitle: string): string => `${rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "tara-yantra-report"}.pdf`;
-
 function computeSavArray(chart: ChartOutput): number[] {
   const asc = ascSignOf(chart); const refs = [...SEVEN.map((g) => chart.grahas.find((p) => p.graha === g)?.signIndex ?? -1), asc];
-  return Array.from({ length: 12 }, (_, h) => {
-    const sIdx = (asc + h) % 12; let total = 0;
-    for (let t = 0; t < 7; t += 1) { const row = BAV_MASKS[t] ?? []; for (let c = 0; c < 8; c += 1) { const r = refs[c]; if (r !== undefined && r >= 0 && ((row[c] ?? 0) & (1 << ((sIdx - r + 12) % 12))) !== 0) total += 1; } }
-    return total;
-  });
+  return Array.from({ length: 12 }, (_, h) => { const sIdx = (asc + h) % 12; let total = 0; for (let t = 0; t < 7; t += 1) { const row = BAV_MASKS[t] ?? []; for (let c = 0; c < 8; c += 1) { const r = refs[c]; if (r !== undefined && r >= 0 && ((row[c] ?? 0) & (1 << ((sIdx - r + 12) % 12))) !== 0) total += 1; } } return total; });
 }
 function computeDashaSummary(chart: ChartOutput, lang: Language): { readonly balance: string; readonly active: string } {
   const moon = chart.grahas.find((g) => g.graha === "Moon"); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
   if (!moon || !m) return { balance: "—", active: "—" };
   const span = 360 / 27; const lon = norm(moon.longitudeDeg); const nak = Math.floor(lon / span); const sIdx = nak % 9;
   const el = (lon - nak * span) / span; const balY = (VIM_YRS[sIdx] ?? 7) * (1 - el);
-  const bMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.badge.computedAtIso?.slice(0, 10) ?? "");
+  const bMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])); const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.badge.computedAtIso?.slice(0, 10) ?? "");
   const tMs = Math.max(bMs, cm ? Date.UTC(Number(cm[1]), Number(cm[2]) - 1, Number(cm[3])) : bMs);
-  let cur = bMs - el * (VIM_YRS[sIdx] ?? 7) * 365.25 * 86_400_000;
-  const balance = `${getGrahaName(VIM_ORDER[sIdx] ?? "Ketu", lang)} · ${Math.floor(balY)}/${Math.floor((balY % 1) * 12)}`;
-  for (let i = 0; i < 18; i += 1) {
-    const mi = (sIdx + i) % 9; const dur = (VIM_YRS[mi] ?? 7) * 365.25 * 86_400_000;
-    if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${getGrahaName(VIM_ORDER[mi] ?? "Ketu", lang)} / ${getGrahaName(VIM_ORDER[ai] ?? "Ketu", lang)} (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} – ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } }
-    cur += dur;
-  }
+  let cur = bMs - el * (VIM_YRS[sIdx] ?? 7) * 365.25 * 86_400_000; const balance = `${getGrahaName(VIM_ORDER[sIdx] ?? "Ketu", lang)} · ${Math.floor(balY)}/${Math.floor((balY % 1) * 12)}`;
+  for (let i = 0; i < 18; i += 1) { const mi = (sIdx + i) % 9; const dur = (VIM_YRS[mi] ?? 7) * 365.25 * 86_400_000; if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${getGrahaName(VIM_ORDER[mi] ?? "Ketu", lang)} / ${getGrahaName(VIM_ORDER[ai] ?? "Ketu", lang)} (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} – ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } } cur += dur; }
   return { balance, active: "—" };
 }
 function deriveYogas(chart: ChartOutput, lang: Language): readonly string[] {
@@ -111,55 +119,47 @@ export function buildDossierSections(chart: ChartOutput, lang: Language): Dossie
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
   const numerology = dm ? translate("ui.pdfMulankBhagyank", lang, { m: root(Number(dm[3])), b: root(dSum(`${dm[1]}${dm[2]}${dm[3]}`)) }) : "—";
   const maxIdx = sav.indexOf(Math.max(...sav)); const minIdx = sav.indexOf(Math.min(...sav));
-  const plainNotes = [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })];
-  const remedyNote = formatRemedyGuardrailNote(chart.remedyGuardrails, lang);
-  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes, remedyNote };
-}
-function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0)); let off = 0;
-  for (const chunk of chunks) { out.set(chunk, off); off += chunk.byteLength; }
-  return out;
+  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes: [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })], remedyNote: formatRemedyGuardrailNote(chart.remedyGuardrails, lang) };
 }
 export function buildChartSvgMarkup(chart: ChartOutput, language: Language, layout: ChartLayout = "south"): string {
   const ascSign = ascSignOf(chart); const asc = escXml(getAscendantGlyph(language)); const ff = escXml(fontStack(language));
   const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="${ff}" role="img" aria-label="${layout === "north" ? "North Indian" : "South Indian"} chart"><rect x="0" y="0" width="400" height="400" fill="rgb(255,255,255)" stroke="rgb(148,163,184)" stroke-width="2"/>`;
-  if (layout === "north") return `${head}${NORTH_SLOTS.map((sl) => {
-    const sIdx = (ascSign + sl.h - 1) % 12; const gs = chart.grahas.filter((g) => g.signIndex === sIdx);
-    const txt = gs.slice(0, 4).map((g, i) => `<text x="${sl.cx}" y="${sl.cy - 8 + i * 13}" text-anchor="middle" font-size="11" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join("");
-    const aEl = sl.h === 1 ? `<text x="${sl.cx}" y="${sl.cy - 26}" text-anchor="middle" font-size="12" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : "";
-    return `<polygon points="${sl.pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${sl.sx}" y="${sl.sy}" text-anchor="middle" font-size="10" fill="rgb(71,85,105)">${sIdx + 1}</text>${aEl}${txt}`;
-  }).join("")}</svg>`;
-  return `${head}${SOUTH_SLOTS.map(([sign, r, c]) => {
-    const x = c * 100; const y = r * 100; const h = ((sign - ascSign + 12) % 12) + 1;
-    const gs = chart.grahas.filter((g) => g.signIndex === sign);
-    const aEl = sign === ascSign ? `<text x="${x + 92}" y="${y + 16}" text-anchor="end" font-size="11" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : "";
-    const txt = gs.slice(0, 6).map((g, i) => `<text x="${x + (i < 4 ? 8 : 54)}" y="${y + 34 + (i % 4) * 14}" font-size="10.5" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join("");
-    return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">${escXml(`${h} ${getRashiShort(sign, language)}`)}</text>${aEl}${txt}`;
-  }).join("")}<rect x="100" y="100" width="200" height="200" fill="rgb(248,250,252)" stroke="rgb(203,213,225)" stroke-width="1"/></svg>`;
+  if (layout === "north") return `${head}${NORTH_SLOTS.map((sl) => { const sIdx = (ascSign + sl.h - 1) % 12; const gs = chart.grahas.filter((g) => g.signIndex === sIdx); const txt = gs.slice(0, 4).map((g, i) => `<text x="${sl.cx}" y="${sl.cy - 8 + i * 13}" text-anchor="middle" font-size="11" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); const aEl = sl.h === 1 ? `<text x="${sl.cx}" y="${sl.cy - 26}" text-anchor="middle" font-size="12" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; return `<polygon points="${sl.pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${sl.sx}" y="${sl.sy}" text-anchor="middle" font-size="10" fill="rgb(71,85,105)">${sIdx + 1}</text>${aEl}${txt}`; }).join("")}</svg>`;
+  return `${head}${SOUTH_SLOTS.map(([sign, r, c]) => { const x = c * 100; const y = r * 100; const h = ((sign - ascSign + 12) % 12) + 1; const gs = chart.grahas.filter((g) => g.signIndex === sign); const aEl = sign === ascSign ? `<text x="${x + 92}" y="${y + 16}" text-anchor="end" font-size="11" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; const txt = gs.slice(0, 6).map((g, i) => `<text x="${x + (i < 4 ? 8 : 54)}" y="${y + 34 + (i % 4) * 14}" font-size="10.5" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">${escXml(`${h} ${getRashiShort(sign, language)}`)}</text>${aEl}${txt}`; }).join("")}<rect x="100" y="100" width="200" height="200" fill="rgb(248,250,252)" stroke="rgb(203,213,225)" stroke-width="1"/></svg>`;
 }
-function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
-  const ox = 160; const oy = 490; const scale = 0.62; const ascSign = ascSignOf(chart);
-  const ops: string[] = ["q", "1 1 1 rg", `${ox} ${oy} 248 248 re f`, "0.75 w", "0.39 0.45 0.55 RG"];
-  if (layout === "north") {
-    for (const sl of NORTH_SLOTS) { const p0 = sl.pts[0] ?? [0, 0]; ops.push(`${(ox + p0[0] * scale).toFixed(1)} ${(oy + (400 - p0[1]) * scale).toFixed(1)} m`, ...sl.pts.slice(1).map((pt) => `${(ox + pt[0] * scale).toFixed(1)} ${(oy + (400 - pt[1]) * scale).toFixed(1)} l`), "h S"); }
-  } else {
-    for (const [sign, r, c] of SOUTH_SLOTS) {
-      const x = ox + c * 100 * scale; const y = oy + (3 - r) * 100 * scale; const sz = 100 * scale;
-      const gList = chart.grahas.filter((g) => g.signIndex === sign).map((g) => g.graha.slice(0, 2)).join(" ");
-      ops.push(`${x.toFixed(1)} ${y.toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)} re S`, `0.06 0.09 0.16 rg BT /F1 7 Tf ${(x + 4).toFixed(1)} ${(y + sz - 11).toFixed(1)} Td (H${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, "en")}${sign === ascSign ? " Asc" : ""}) Tj ET`);
-      if (gList) ops.push(`BT /F1 7.5 Tf ${(x + 4).toFixed(1)} ${(y + sz - 24).toFixed(1)} Td (${escPdf(gList)}) Tj ET`);
-    }
+export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali", aiConfigured?: boolean, customRemedyNote?: string | null): readonly string[] {
+  const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
+  if (chart) {
+    const d = buildDossierSections(chart, lang);
+    lines.push(`${translate("ui.pdfLineDob", lang)}: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `${translate("ui.pdfLineBalance", lang)}: ${d.dashaBalance} | ${translate("ui.pdfLineActive", lang)}: ${formatIsoDatesInText(d.dashaActive)}`, `${translate("ui.pdfLineNumerology", lang)}: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | ${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `${translate("ui.pdfLineYoga", lang)}: ${y}`), d.remedyNote);
   }
-  return [...ops, "Q"];
+  const remedy = (customRemedyNote ?? "").trim(); if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
+  const isConf = aiConfigured ?? Boolean(aiSummary && aiSummary.trim().length > 0);
+  if (hasConfiguredAiSummary(aiSummary, isConf)) lines.push(`${translate("print.aiSummaryHeading", lang)}: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, isConf))}`);
+  return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset, lang).map((g) => `- ${g}`)];
 }
-function buildPdfLinesWithGuides(payload: PdfReportPayload): readonly string[] {
-  const raw = payload.lines.map((l) => formatIsoDatesInText(l)); const lang = payload.language;
-  const aiH = translate("print.aiSummaryHeading", lang); const remH = translate("print.customRemedyHeading", lang); const gH = translate("ai.whatEachSectionMeans", lang);
-  const remedy = (payload.customRemedyNote ?? "").trim();
-  if (remedy && !raw.some((l) => l.includes(`${remH}:`))) raw.push(`${remH}: ${formatIsoDatesInText(remedy)}`);
-  if (hasConfiguredAiSummary(payload.aiSummary, payload.aiConfigured) && !raw.some((l) => l.includes(`${aiH}:`))) raw.push(`${aiH}: ${formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured))}`);
-  if (!raw.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) raw.push(`${gH}:`, ...getSectionMeaningGuide(payload.preset, lang).map((g) => `- ${g}`));
-  return raw.flatMap((line) => wrapTextLines(line, 92));
+/** Single canonical light-mode A4 layout source consumed by both PrintReportSheet preview and PDF output. */
+export function buildUnifiedA4Document(payload: PdfReportPayload): UnifiedA4Document {
+  const lang = payload.language; const preset: PdfPresetKey = payload.preset ?? "single_kundali"; const chartLayout: ChartLayout = payload.chartLayout ?? "south";
+  const dossier = payload.chart ? buildDossierSections(payload.chart, lang) : null;
+  const rawRem = (payload.customRemedyNote ?? "").trim(); const customRemedyNote = rawRem ? formatIsoDatesInText(rawRem) : null;
+  const aiSummary = hasConfiguredAiSummary(payload.aiSummary, payload.aiConfigured) ? formatIsoDatesInText(resolvePdfAiSummaryText(payload.aiSummary, payload.aiConfigured)) : null;
+  const sectionGuide = getSectionMeaningGuide(preset, lang);
+  const baseLines = payload.lines.length > 0 ? payload.lines.map((l) => formatIsoDatesInText(l)) : [...chartToPdfLines(payload.chart, "", lang, aiSummary, preset, Boolean(aiSummary), customRemedyNote)];
+  const remH = translate("print.customRemedyHeading", lang); const aiH = translate("print.aiSummaryHeading", lang); const gH = translate("ai.whatEachSectionMeans", lang);
+  if (customRemedyNote && !baseLines.some((l) => l.includes(`${remH}:`))) baseLines.push(`${remH}: ${customRemedyNote}`);
+  if (aiSummary && !baseLines.some((l) => l.includes(`${aiH}:`))) baseLines.push(`${aiH}: ${aiSummary}`);
+  if (!baseLines.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) baseLines.push(`${gH}:`, ...sectionGuide.map((g) => `- ${g}`));
+  const lines = baseLines.flatMap((l) => wrapTextLines(l, 92));
+  return { spec: A4_LAYOUT_SPEC, theme: "light", clinicLine: payload.clinicLine || translate("app.name", lang), title: payload.title, subtitle: payload.subtitle, language: lang, preset, chartLayout, ...(payload.chart ? { chart: payload.chart, chartSvg: payload.chartSvg ?? buildChartSvgMarkup(payload.chart, lang, chartLayout) } : {}), dossier, customRemedyNote, aiSummary, sectionGuide, footer: payload.footer ?? "", lines };
+}
+function concatBytes(chunks: readonly Uint8Array[]): Uint8Array { const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0)); let off = 0; for (const chunk of chunks) { out.set(chunk, off); off += chunk.byteLength; } return out; }
+function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
+  const ox = (A4_W - 248) / 2; const oy = 504; const scale = 0.62; const ascSign = ascSignOf(chart);
+  const ops: string[] = ["q", "1 1 1 rg", `${ox.toFixed(1)} ${oy} 248 248 re f`, "0.75 w", "0.39 0.45 0.55 RG"];
+  if (layout === "north") { for (const sl of NORTH_SLOTS) { const p0 = sl.pts[0] ?? [0, 0]; ops.push(`${(ox + p0[0] * scale).toFixed(1)} ${(oy + (400 - p0[1]) * scale).toFixed(1)} m`, ...sl.pts.slice(1).map((pt) => `${(ox + pt[0] * scale).toFixed(1)} ${(oy + (400 - pt[1]) * scale).toFixed(1)} l`), "h S"); } }
+  else { for (const [sign, r, c] of SOUTH_SLOTS) { const x = ox + c * 100 * scale; const y = oy + (3 - r) * 100 * scale; const sz = 100 * scale; const gList = chart.grahas.filter((g) => g.signIndex === sign).map((g) => g.graha.slice(0, 2)).join(" "); ops.push(`${x.toFixed(1)} ${y.toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)} re S`, `0.06 0.09 0.16 rg BT /F1 7 Tf ${(x + 4).toFixed(1)} ${(y + sz - 11).toFixed(1)} Td (H${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, "en")}${sign === ascSign ? " Asc" : ""}) Tj ET`); if (gList) ops.push(`BT /F1 7.5 Tf ${(x + 4).toFixed(1)} ${(y + sz - 24).toFixed(1)} Td (${escPdf(gList)}) Tj ET`); } }
+  return [...ops, "Q"];
 }
 function assemblePdf(objects: readonly Uint8Array[]): Uint8Array {
   const chunks: Uint8Array[] = [ascii("%PDF-1.4\n")]; const offsets: number[] = [0]; let cursor = chunks[0]?.byteLength ?? 0;
@@ -167,72 +167,58 @@ function assemblePdf(objects: readonly Uint8Array[]): Uint8Array {
   const xref = [`xref\n0 ${objects.length + 1}\n`, "0000000000 65535 f \n", ...offsets.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`), `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${cursor}\n%%EOF\n`];
   return concatBytes([...chunks, ascii(xref.join(""))]);
 }
-function buildTextPdf(payload: PdfReportPayload): Uint8Array {
-  const entries = [payload.clinicLine ?? "Tara Yantra", payload.title, payload.subtitle].filter((l) => l.trim().length > 0);
-  const bodyLines = buildPdfLinesWithGuides(payload);
-  const cmds: string[] = ["1 1 1 rg", `0 0 ${A4_W} ${A4_H} re f`, "0.06 0.09 0.16 rg", "BT", "/F1 15 Tf", "48 800 Td", `(${escPdf(entries[0] ?? "Tara Yantra")}) Tj`, "/F1 10.5 Tf", ...entries.slice(1).flatMap((e) => ["0 -15 Td", `(${escPdf(e)}) Tj`]), "ET"];
-  if (payload.chart) cmds.push(...pdfVectorChartOps(payload.chart, payload.chartLayout ?? "south"));
-  cmds.push("0.06 0.09 0.16 rg", "BT", "/F1 8.5 Tf", `48 ${payload.chart ? 468 : 736} Td`, ...bodyLines.slice(0, 38).map((l, i) => i === 0 ? `(${escPdf(l)}) Tj` : `0 -11 Td (${escPdf(l)}) Tj`));
-  if (payload.footer?.trim()) cmds.push(`0 -16 Td (${escPdf(payload.footer)}) Tj`);
+function buildTextPdf(doc: UnifiedA4Document): Uint8Array {
+  const entries = [doc.clinicLine, doc.title, doc.subtitle].filter((l) => l.trim().length > 0);
+  const cmds: string[] = ["1 1 1 rg", `0 0 ${A4_W} ${A4_H} re f`, "0.06 0.09 0.16 rg", "BT", "/F1 15 Tf", `${M_PT} ${A4_H - M_PT - 14} Td`, `(${escPdf(entries[0] ?? "Tara Yantra")}) Tj`, "/F1 10.5 Tf", ...entries.slice(1).flatMap((e) => ["0 -15 Td", `(${escPdf(e)}) Tj`]), "ET"];
+  if (doc.chart) cmds.push(...pdfVectorChartOps(doc.chart, doc.chartLayout));
+  cmds.push("0.06 0.09 0.16 rg", "BT", "/F1 8.5 Tf", `${M_PT} ${doc.chart ? 484 : A4_H - M_PT - 72} Td`, ...doc.lines.slice(0, 40).map((l, i) => i === 0 ? `(${escPdf(l)}) Tj` : `0 -11 Td (${escPdf(l)}) Tj`));
+  if (doc.footer.trim()) cmds.push(`0 -16 Td (${escPdf(doc.footer)}) Tj`);
   const stream = ascii([...cmds, "ET"].join("\n"));
   return assemblePdf([ascii("<< /Type /Catalog /Pages 2 0 R >>"), ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`), ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"), concatBytes([ascii(`<< /Length ${stream.byteLength} >>\nstream\n`), stream, ascii("\nendstream")])]);
 }
 function drawCanvasChart(ctx: CanvasRenderingContext2D, chart: ChartOutput, lang: Language, layout: ChartLayout, ox: number, oy: number, size: number): void {
   const s = size / 400; const ascSign = ascSignOf(chart); const asc = getAscendantGlyph(lang); const ff = fontStack(lang);
   ctx.save(); ctx.translate(ox, oy); ctx.strokeStyle = "rgb(100,116,139)"; ctx.lineWidth = 2;
-  if (layout === "north") {
-    for (const sl of NORTH_SLOTS) {
-      const p0 = sl.pts[0] ?? [0, 0]; ctx.beginPath(); ctx.moveTo(p0[0] * s, p0[1] * s); for (const pt of sl.pts.slice(1)) ctx.lineTo(pt[0] * s, pt[1] * s);
-      ctx.closePath(); ctx.fillStyle = "rgb(255,255,255)"; ctx.fill(); ctx.stroke();
-      const sIdx = (ascSign + sl.h - 1) % 12; ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `600 15px ${ff}`; ctx.fillText(String(sIdx + 1), sl.sx * s - 6, sl.sy * s);
-      if (sl.h === 1) { ctx.fillStyle = "rgb(29,78,216)"; ctx.font = `700 17px ${ff}`; ctx.fillText(asc, sl.cx * s - 12, sl.cy * s - 28 * s); }
-      ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `500 15px ${ff}`; chart.grahas.filter((g) => g.signIndex === sIdx).slice(0, 4).forEach((g, i) => ctx.fillText(token(g, lang), sl.cx * s - 16, sl.cy * s - 4 + i * 20));
-    }
-  } else {
-    for (const [sign, r, c] of SOUTH_SLOTS) {
-      const x = c * 100 * s; const y = r * 100 * s; const sz = 100 * s;
-      ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(x, y, sz, sz); ctx.strokeRect(x, y, sz, sz);
-      ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 15px ${ff}`; ctx.fillText(`${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, lang)}`, x + 10, y + 24);
-      if (sign === ascSign) { ctx.fillStyle = "rgb(29,78,216)"; ctx.font = `700 16px ${ff}`; ctx.fillText(asc, x + sz - 42, y + 24); }
-      ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `500 16px ${ff}`; chart.grahas.filter((g) => g.signIndex === sign).slice(0, 6).forEach((g, i) => ctx.fillText(token(g, lang), x + (i < 4 ? 12 : sz / 2 + 4), y + 52 + (i % 4) * 22));
-    }
-  }
+  if (layout === "north") { for (const sl of NORTH_SLOTS) { const p0 = sl.pts[0] ?? [0, 0]; ctx.beginPath(); ctx.moveTo(p0[0] * s, p0[1] * s); for (const pt of sl.pts.slice(1)) ctx.lineTo(pt[0] * s, pt[1] * s); ctx.closePath(); ctx.fillStyle = "rgb(255,255,255)"; ctx.fill(); ctx.stroke(); const sIdx = (ascSign + sl.h - 1) % 12; ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `600 15px ${ff}`; ctx.fillText(String(sIdx + 1), sl.sx * s - 6, sl.sy * s); if (sl.h === 1) { ctx.fillStyle = "rgb(29,78,216)"; ctx.font = `700 17px ${ff}`; ctx.fillText(asc, sl.cx * s - 12, sl.cy * s - 28 * s); } ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `500 15px ${ff}`; chart.grahas.filter((g) => g.signIndex === sIdx).slice(0, 4).forEach((g, i) => ctx.fillText(token(g, lang), sl.cx * s - 16, sl.cy * s - 4 + i * 20)); } }
+  else { for (const [sign, r, c] of SOUTH_SLOTS) { const x = c * 100 * s; const y = r * 100 * s; const sz = 100 * s; ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(x, y, sz, sz); ctx.strokeRect(x, y, sz, sz); ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 15px ${ff}`; ctx.fillText(`${((sign - ascSign + 12) % 12) + 1} ${getRashiShort(sign, lang)}`, x + 10, y + 24); if (sign === ascSign) { ctx.fillStyle = "rgb(29,78,216)"; ctx.font = `700 16px ${ff}`; ctx.fillText(asc, x + sz - 42, y + 24); } ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `500 16px ${ff}`; chart.grahas.filter((g) => g.signIndex === sign).slice(0, 6).forEach((g, i) => ctx.fillText(token(g, lang), x + (i < 4 ? 12 : sz / 2 + 4), y + 52 + (i % 4) * 22)); } }
   ctx.restore();
 }
-function renderCanvasJpeg(payload: PdfReportPayload): Uint8Array | null {
+function renderCanvasJpeg(doc: UnifiedA4Document): Uint8Array | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas"); canvas.width = CW; canvas.height = CH; const ctx = canvas.getContext("2d"); if (!ctx) return null;
-  const ff = fontStack(payload.language); ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(0, 0, CW, CH); ctx.fillStyle = "rgb(29,78,216)"; ctx.fillRect(0, 0, CW, 14);
-  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 38px ${ff}`; ctx.fillText(payload.clinicLine || "Tara Yantra", 68, 98); ctx.font = `700 28px ${ff}`; ctx.fillText(payload.title, 68, 148);
-  ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 20px ${ff}`; ctx.fillText(payload.subtitle, 68, 184);
-  let y = 236; if (payload.chart) { drawCanvasChart(ctx, payload.chart, payload.language, payload.chartLayout ?? "south", 340, 212, 540); y = 790; }
-  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `400 18px ${ff}`;
-  for (const line of buildPdfLinesWithGuides(payload).slice(0, payload.chart ? 36 : 56)) { ctx.fillText(line, 68, y); y += 25; }
-  if (payload.footer?.trim()) { ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `400 16px ${ff}`; ctx.fillText(payload.footer, 68, CH - 52); }
+  const k = CW / doc.spec.pageWidthPx; const m = Math.round(doc.spec.marginPx * k); const ff = fontStack(doc.language);
+  ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(0, 0, CW, CH); ctx.fillStyle = "rgb(29,78,216)"; ctx.fillRect(0, 0, CW, 12);
+  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 ${Math.round(doc.spec.titleSizePx * k)}px ${ff}`; ctx.fillText(doc.clinicLine, m, m + 36);
+  ctx.font = `700 ${Math.round(16 * k)}px ${ff}`; ctx.fillText(doc.title, m, m + 76);
+  ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `500 ${Math.round(doc.spec.bodySizePx * k)}px ${ff}`; ctx.fillText(doc.subtitle, m, m + 106);
+  let y = m + 142; if (doc.chart) { const cs = Math.round(doc.spec.chartSizePx * k); drawCanvasChart(ctx, doc.chart, doc.language, doc.chartLayout, (CW - cs) / 2, y, cs); y += cs + 40; }
+  ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `400 ${Math.round(doc.spec.bodySizePx * k * 0.9)}px ${ff}`;
+  for (const line of doc.lines.slice(0, doc.chart ? 42 : 60)) { ctx.fillText(line, m, y); y += 24; }
+  if (doc.footer.trim()) { ctx.fillStyle = "rgb(71,85,105)"; ctx.font = `400 16px ${ff}`; ctx.fillText(doc.footer, m, CH - m); }
   const url = canvas.toDataURL("image/jpeg", 0.92); const comma = url.indexOf(","); return comma < 0 ? null : base64ToBytes(url.slice(comma + 1));
 }
 export function buildPdfDocument(payload: PdfReportPayload): Uint8Array {
-  const jpeg = renderCanvasJpeg(payload); if (!jpeg) return buildTextPdf(payload);
+  const doc = buildUnifiedA4Document(payload); const jpeg = renderCanvasJpeg(doc); if (!jpeg) return buildTextPdf(doc);
   const drawCmd = ascii(`q ${A4_W} 0 0 ${A4_H} 0 0 cm /Im0 Do Q`);
   return assemblePdf([ascii("<< /Type /Catalog /Pages 2 0 R >>"), ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`), concatBytes([ascii(`<< /Type /XObject /Subtype /Image /Width ${CW} /Height ${CH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`), jpeg, ascii("\nendstream")]), concatBytes([ascii(`<< /Length ${drawCmd.byteLength} >>\nstream\n`), drawCmd, ascii("\nendstream")])]);
 }
-export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali", aiConfigured?: boolean, customRemedyNote?: string | null): readonly string[] {
-  const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
-  if (chart) {
-    const d = buildDossierSections(chart, lang);
-    lines.push(`${translate("ui.pdfLineDob", lang)}: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `${translate("ui.pdfLineBalance", lang)}: ${d.dashaBalance} | ${translate("ui.pdfLineActive", lang)}: ${formatIsoDatesInText(d.dashaActive)}`, `${translate("ui.pdfLineNumerology", lang)}: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | ${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `${translate("ui.pdfLineYoga", lang)}: ${y}`), `${translate("ui.pdfLineRemedy", lang)}: ${d.remedyNote}`);
-  }
-  const remedy = (customRemedyNote ?? "").trim();
-  if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
-  const isConf = aiConfigured ?? Boolean(aiSummary && aiSummary.trim().length > 0);
-  if (hasConfiguredAiSummary(aiSummary, isConf)) lines.push(`${translate("print.aiSummaryHeading", lang)}: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, isConf))}`);
-  return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset, lang).map((g) => `- ${g}`)];
-}
-export function downloadReportPdf(payload: PdfReportPayload): boolean {
-  if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;
+export function buildReportPdfBlob(payload: PdfReportPayload): { readonly blob: Blob; readonly filename: string } {
   const bytes = buildPdfDocument(payload); const copy = new Uint8Array(bytes.byteLength); copy.set(bytes);
-  const objectUrl = URL.createObjectURL(new Blob([copy], { type: "application/pdf" }));
-  const link = document.createElement("a"); link.href = objectUrl; link.download = sanitizePdfFilename(payload.title); link.rel = "noopener";
-  document.body.appendChild(link); link.click(); document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); return true;
+  return { blob: new Blob([copy], { type: "application/pdf" }), filename: sanitizePdfFilename(payload.title) };
+}
+export const buildReportPdfFile = (payload: PdfReportPayload): File => { const { blob, filename } = buildReportPdfBlob(payload); return new File([blob], filename, { type: "application/pdf" }); };
+function triggerBlobDownload(blob: Blob, filename: string): boolean {
+  if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;
+  const objectUrl = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = objectUrl; link.download = filename; link.rel = "noopener";
+  document.body.appendChild(link); link.click(); document.body.removeChild(link); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); return true;
+}
+export function downloadReportPdf(payload: PdfReportPayload): boolean { const { blob, filename } = buildReportPdfBlob(payload); return triggerBlobDownload(blob, filename); }
+export async function shareReportPdfOnWhatsApp(payload: PdfReportPayload, nav: Pick<Navigator, "canShare" | "share"> | undefined = typeof navigator !== "undefined" ? navigator : undefined): Promise<PdfShareResult> {
+  const file = buildReportPdfFile(payload); const title = payload.title.trim() || "Tara Yantra Report";
+  if (nav && typeof nav.canShare === "function" && typeof nav.share === "function" && nav.canShare({ files: [file] })) {
+    try { await nav.share({ files: [file], title }); return { mode: "shared", filename: file.name, file, messageKey: "print.whatsappSharedPdf" }; }
+    catch (err) { if (err instanceof Error && err.name === "AbortError") return { mode: "cancelled", filename: file.name, file, messageKey: "print.whatsappShareCancelled" }; }
+  }
+  const ok = triggerBlobDownload(file, file.name);
+  return { mode: ok ? "downloaded" : "failed", filename: file.name, file, messageKey: ok ? "print.whatsappAttachFallback" : "print.actionFailed" };
 }

@@ -95,6 +95,10 @@
     "emptyMuhurta": "ಇನ್ನೂ ಯಾವುದೇ ಮುಹೂರ್ತ ಸಮಯವನ್ನು ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ.",
     "downloadPdf": "PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
     "shareWhatsapp": "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ",
+    "whatsappSharedPdf": "PDF ವರದಿಯನ್ನು WhatsApp ಮೂಲಕ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ.",
+    "whatsappAttachFallback": "PDF ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ. ಹಂಚಿಕೊಳ್ಳಲು WhatsApp ನಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಆದ PDF ಫೈಲ್ ಅನ್ನು ಲಗತ್ತಿಸಿ.",
+    "whatsappShareCancelled": "PDF ಹಂಚಿಕೆಯನ್ನು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
+    "a4PreviewTitle": "ಮುದ್ರಣ ಮತ್ತು PDF ಪೂರ್ವವೀಕ್ಷಣೆ (1:1)",
     "copyMagicLink": "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಿ",
     "pdfDownloaded": "PDF ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.",
     "linkCopied": "ಮ್ಯಾಜಿಕ್ ಸೆಟಪ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ.",
@@ -223,7 +227,10 @@
     },
     "note": "ಟಿಪ್ಪಣಿ",
     "expandDetails": "ವಿವರಗಳನ್ನು ತೆರೆಯಿರಿ",
-    "collapseDetails": "ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ"
+    "collapseDetails": "ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ",
+    "focusDetails": "ವಿವರಗಳನ್ನು ಕೇಂದ್ರೀಕರಿಸಿ",
+    "closeFocus": "ಕೇಂದ್ರೀಕೃತ ನೋಟ ಮುಚ್ಚಿ",
+    "backdropDismiss": "ಕೇಂದ್ರೀಕೃತ ಭಾವ ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ"
   },
   "states": {
     "consultation": {

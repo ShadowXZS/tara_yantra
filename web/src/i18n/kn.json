@@ -1043,6 +1043,12 @@
     "loading": "ದಶಾ ಅವಧಿಗಳನ್ನು ಗಣಿಸಲಾಗುತ್ತಿದೆ…",
     "unavailable": "ಈ ದಿನಾಂಕಕ್ಕೆ ದಶಾ ವಿವರ ಲಭ್ಯವಿಲ್ಲ.",
     "noSubPeriods": "ಉಪ-ಅವಧಿಗಳು ಲೋಡ್ ಆಗಿಲ್ಲ.",
+    "cardsTitle": "ದಶಾ ಅವಧಿಗಳು",
+    "activeBadge": "ಸಕ್ರಿಯ",
+    "durationLabel": "ಅವಧಿ",
+    "yearShort": "ವ",
+    "monthShort": "ತಿ",
+    "dayShort": "ದಿ",
     "categories": {
       "Nakshatra": "ನಕ್ಷತ್ರ ಆಧಾರಿತ",
       "RashiJaimini": "ರಾಶಿ / ಜೈಮಿನಿ",
@@ -1115,6 +1121,10 @@
     "ratio": "ಅನುಪಾತ",
     "strong": "ಬಲಯುತ",
     "moderate": "ಸಮತೋಲಿತ",
+    "strongest": "ಅತ್ಯಂತ ಬಲಯುತ",
+    "weakest": "ಕಡಿಮೆ ಬಲ",
+    "needsSupport": "ಬೆಂಬಲ ಅಗತ್ಯ",
+    "avgRupas": "ಸರಾಸರಿ ರೂಪ",
     "showDetails": "ವಿವರ",
     "hideDetails": "ಮರೆಮಾಡಿ"
   }

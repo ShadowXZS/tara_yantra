@@ -1043,6 +1043,12 @@
     "loading": "Calculating Dasha periods…",
     "unavailable": "Dasha data unavailable for this date.",
     "noSubPeriods": "No sub-periods loaded.",
+    "cardsTitle": "Dasha Periods",
+    "activeBadge": "Active",
+    "durationLabel": "Duration",
+    "yearShort": "y",
+    "monthShort": "m",
+    "dayShort": "d",
     "categories": {
       "Nakshatra": "Nakshatra-Based",
       "RashiJaimini": "Rashi / Jaimini",
@@ -1115,6 +1121,10 @@
     "ratio": "Ratio",
     "strong": "Strong",
     "moderate": "Balanced",
+    "strongest": "Strongest",
+    "weakest": "Weakest",
+    "needsSupport": "Needs Support",
+    "avgRupas": "Avg Rupas",
     "showDetails": "Details",
     "hideDetails": "Hide"
   }

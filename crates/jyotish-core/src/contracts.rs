@@ -237,3 +237,12 @@ pub struct ActiveDashaLookup {
 pub struct MultiDashaRequest { pub system: MultiDashaSystemId, pub chart: ChartOutput, #[serde(skip_serializing_if = "Option::is_none")] pub target_iso_date: Option<String>, #[serde(skip_serializing_if = "Option::is_none")] pub depth: Option<u8> }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct MultiDashaResult { pub meta: DashaMeta, pub mahadashas: Vec<UnifiedDashaPeriod>, #[serde(skip_serializing_if = "Option::is_none")] pub active: Option<ActiveDashaLookup> }
+/// Deterministic Shadbala consultation grade derived from `shadbala_ratio`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ShadbalaGrade { Strong, Balanced, NeedsSupport }
+/// Ranked 6-fold Shadbala summary record for one classical graha.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct ShadbalaSummaryEntry { pub graha: GrahaId, pub sthana_bala: f64, pub dig_bala: f64, pub kala_bala: f64, pub chesta_bala: f64, pub naisargika_bala: f64, pub drik_bala: f64, pub total_shashtiamsa: f64, pub total_rupas: f64, pub required_rupas: f64, pub shadbala_ratio: f64, pub rank: u8, pub is_strong: bool, pub grade: ShadbalaGrade }
+/// Ranked Shadbala summary across all 7 classical grahas for consultation views.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
+pub struct ShadbalaSummaryReport { pub entries: Vec<ShadbalaSummaryEntry>, pub strongest_graha: GrahaId, pub weakest_graha: GrahaId, pub average_rupas: f64, pub average_ratio: f64, pub strong_count: u8 }

@@ -1043,6 +1043,12 @@
     "loading": "दशा अवधियों की गणना हो रही है…",
     "unavailable": "इस तिथि के लिए दशा डेटा उपलब्ध नहीं है।",
     "noSubPeriods": "उप-अवधियां लोड नहीं हुईं।",
+    "cardsTitle": "दशा अवधियाँ",
+    "activeBadge": "सक्रिय",
+    "durationLabel": "अवधि",
+    "yearShort": "व",
+    "monthShort": "म",
+    "dayShort": "दि",
     "categories": {
       "Nakshatra": "नक्षत्र आधारित",
       "RashiJaimini": "राशि / जैमिनी",
@@ -1115,6 +1121,10 @@
     "ratio": "अनुपात",
     "strong": "बलवान",
     "moderate": "संतुलित",
+    "strongest": "सबसे बलवान",
+    "weakest": "सबसे कमजोर",
+    "needsSupport": "सहयोग आवश्यक",
+    "avgRupas": "औसत रूप",
     "showDetails": "विवरण",
     "hideDetails": "छुपाएँ"
   }

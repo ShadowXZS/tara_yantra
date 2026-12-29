@@ -7,7 +7,7 @@ import { loadActiveProfileId, loadPersistedCustomRemedy, loadPersistedKutumbaMem
 import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, ImmediateRelation, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
-import { A4_LAYOUT_SPEC, buildUnifiedA4Document, loadSelectedMuhurtaSlip, type DossierSections, type UnifiedA4Document } from "./pdfExport";
+import { A4_LAYOUT_SPEC, buildUnifiedA4Document, loadSelectedMuhurtaSlip, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
 
 export type PrintPresetId = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
 export interface PrintPresetMeta { readonly id: PrintPresetId; readonly label: string; readonly heading: string; }
@@ -124,7 +124,9 @@ export function PrintReportSheet(props: PrintReportSheetProps) {
   const lang = props.language; const profileId = props.primaryProfileId ?? loadActiveProfileId(props.storage);
   const customRemedy = props.customRemedyNote !== undefined ? props.customRemedyNote : loadPersistedCustomRemedy(props.storage, profileId);
   const presetLbl = translate(props.preset === "single_kundali" ? "ui.pdfPresetClinic" : props.preset === "vivaha_milan" ? "ui.pdfPresetMatch" : props.preset === "kutumba_summary" ? "ui.pdfPresetKutumba" : "ui.pdfPresetMuhurta", lang);
-  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), chartLayout: props.chartLayout ?? "south", aiSummary: resolveMilanAi(props, profileId), aiConfigured: props.aiConfigured ?? false, customRemedyNote: customRemedy, lines: [], ...(props.chart ? { chart: props.chart } : {}) });
+  const safeAiConf = props.aiConfigured ?? false;
+  syncActiveClinicSnapshot({ title: props.title, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: safeAiConf ? (props.aiSummary ?? null) : null, customRemedyNote: customRemedy || null });
+  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", aiSummary: resolveMilanAi(props, profileId), aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(props.chart ? { chart: props.chart } : {}) });
   const sheetStyle = props.fitToContainer ? { width: `${A4_LAYOUT_SPEC.pageWidthPx}px`, maxWidth: "none", minHeight: `${A4_LAYOUT_SPEC.pageHeightPx}px`, padding: `${A4_LAYOUT_SPEC.marginPx}px`, fontSize: `${A4_LAYOUT_SPEC.bodySizePx}px` } : undefined;
   return (
     <ScaledA4Frame fit={Boolean(props.fitToContainer)} {...(props.previewScale !== undefined ? { explicitScale: props.previewScale } : {})}>

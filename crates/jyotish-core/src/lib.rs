@@ -3,7 +3,7 @@
 pub mod contracts; pub mod dasha_engine; pub mod dasha_jaimini; pub mod dasha_nakshatra; pub mod dasha_special;
 pub mod dashas; pub mod ephemeris; pub mod houses; pub mod jaimini; pub mod metadata;
 pub mod kp; pub mod kutumba; pub mod matching; pub mod muhurta; pub mod numerology;
-pub mod panchang; pub mod prashna; pub mod rectify; pub mod remedies; pub mod strengths;
+pub mod panchang; pub mod prashna; pub mod rectify; pub mod remedies; pub mod shadbala_summary; pub mod strengths;
 pub mod vargas; pub mod varshaphal; pub mod yogas;
 
 use wasm_bindgen::prelude::{wasm_bindgen, JsValue};
@@ -82,11 +82,9 @@ pub fn compute_varshaphal(chart: JsValue, target_year: i32) -> Result<JsValue, J
     to_js(&varshaphal::compute_varshaphal(&parsed, target_year).map_err(domain_result_err)?)
 }
 /// Computes 6-fold Shadbala strength report for all 7 classical grahas from `ChartOutput`.
-#[wasm_bindgen]
-pub fn compute_shadbala(chart: JsValue) -> Result<JsValue, JsValue> {
-    let p: contracts::ChartOutput = from_js(chart)?;
-    to_js(&strengths::compute_shadbala(p.julian_day_ut, p.ascendant_deg, &p.grahas).map_err(domain_result_err)?)
-}
+#[wasm_bindgen] pub fn compute_shadbala(chart: JsValue) -> Result<JsValue, JsValue> { let p: contracts::ChartOutput = from_js(chart)?; to_js(&strengths::compute_shadbala(p.julian_day_ut, p.ascendant_deg, &p.grahas).map_err(domain_result_err)?) }
+/// Computes ranked 6-fold Shadbala summary report for all 7 classical grahas.
+#[wasm_bindgen] pub fn compute_shadbala_summary(chart: JsValue) -> Result<JsValue, JsValue> { let p: contracts::ChartOutput = from_js(chart)?; to_js(&shadbala_summary::compute_shadbala_summary(p.julian_day_ut, p.ascendant_deg, &p.grahas).map_err(domain_result_err)?) }
 /// Computes Bhinnashtakavarga (BAV) and Sarvashtakavarga (SAV) tables from `ChartOutput`.
 #[wasm_bindgen]
 pub fn compute_ashtakavarga(chart: JsValue) -> Result<JsValue, JsValue> {

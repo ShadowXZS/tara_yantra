@@ -3,13 +3,13 @@ import type { SessionStorageLike } from "../ai/aiSummaryCache";
 import { runBatchAiSummaries, type BatchItemStatus, type BatchRunState } from "../ai/batchSummaryRunner";
 import { LLM_PROVIDERS, validateLlmConfig, type LlmModelMode, type LlmProviderId } from "../ai/llmClient";
 import { translate } from "../i18n/i18n";
-import { PrintReportSheet, type PrintPresetId } from "../print/PrintReportSheet";
-import { downloadReportPdf, shareReportPdfOnWhatsApp, type ChartLayout, type PdfReportPayload, type PdfShareResult } from "../print/pdfExport";
+import { type PrintPresetId } from "../print/PrintReportSheet";
+import { type ChartLayout, type PdfShareResult } from "../print/pdfExport";
 import { getExportPreviewFallback, getExportToastMessage } from "../prompts/buildExportBundle";
 import { hydrateVerifiedJyotishPrompt, type JyotishClientJsonInput } from "../prompts/masterJyotishPrompt";
 import { getActiveExportFallback } from "../state/consultationStore";
 import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
-import { getActiveByokConfig, getByokRevision, getClinicLetterhead, isByokConfigured, maskApiKey, subscribeByokConfig, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
+import { getActiveByokConfig, getByokRevision, isByokConfigured, maskApiKey, subscribeByokConfig, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import { findDuplicateClients, type DuplicateMatch, type VaultClientRecord } from "../storage/vaultDb";
 import type { Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
@@ -18,7 +18,6 @@ export type ByokProvider = "Gemini" | "OpenAI" | "Anthropic" | "OpenRouter" | "O
 export interface ByokSaveOptions { readonly modelId?: string; readonly discoveredModel?: string; readonly isValidated?: boolean; readonly modelMode?: LlmModelMode; readonly endpointUrl?: string; }
 export interface SnapshotItem { readonly snapshotId: string; readonly label: string; readonly createdAtIso: string; }
 type CopyToastState = { readonly status: "IDLE" } | { readonly status: "SUCCESS"; readonly message: string } | { readonly status: "WARNING"; readonly message: string };
-type ShareToastState = { readonly mode: "IDLE" } | { readonly mode: PdfShareResult["mode"]; readonly message: string };
 export interface VaultAndByokPanelProps {
   readonly clients: readonly VaultClientRecord[]; readonly searchQuery: string;
   readonly candidateClient?: VaultClientRecord | null; readonly snapshots?: readonly SnapshotItem[];
@@ -118,29 +117,6 @@ function ByokSection(props: VaultAndByokPanelProps) {
     </section>
   );
 }
-function ExportPreviewSection(props: VaultAndByokPanelProps) {
-  const [shareToast, setShareToast] = useState<ShareToastState>({ mode: "IDLE" });
-  const lang = resolveLang(props); const exportInput = buildExportInput(props);
-  const lh = props.letterhead ?? getClinicLetterhead(props.storage);
-  const preset: PrintPresetId = props.preset ?? "single_kundali";
-  const layout: ChartLayout = props.chartLayout ?? "south";
-  const rawChart = exportInput?.chart ?? undefined;
-  const chart = rawChart ? { ...rawChart, input: { ...rawChart.input, clientId: translate("app.name", lang) } } : undefined;
-  const activeCfg = getActiveByokConfig(props.storage);
-  const aiConf = props.aiConfigured ?? (isByokConfigured(activeCfg) || props.byokState.status === "SUCCESS" || Boolean(maskApiKey(props.byokMaskedKey)));
-  const title = lh.clinicName || translate("app.name", lang);
-  const presetLbl = translate(preset === "single_kundali" ? "ui.pdfPresetClinic" : preset === "vivaha_milan" ? "ui.pdfPresetMatch" : preset === "kutumba_summary" ? "ui.pdfPresetKutumba" : "ui.pdfPresetMuhurta", lang);
-  const pdfPayload: PdfReportPayload = { title, subtitle: presetLbl, language: lang, preset, clinicLine: lh.clinicName || translate("app.name", lang), chartLayout: layout, aiConfigured: aiConf, aiSummary: props.aiSummary ?? null, lines: [], ...(chart ? { chart } : {}) };
-  const onDownload = (): void => { const ok = downloadReportPdf(pdfPayload); setShareToast({ mode: ok ? "downloaded" : "failed", message: translate(ok ? "print.pdfDownloaded" : "print.actionFailed", lang) }); };
-  const onWhatsApp = (): void => { void shareReportPdfOnWhatsApp(pdfPayload).then((res) => { setShareToast({ mode: res.mode, message: translate(res.messageKey, lang) }); props.onSharePdfWhatsApp?.(res); }); };
-  return (
-    <section className="ty-vp-card ty-vp-full" lang={lang} aria-label={translate("print.a4PreviewTitle", lang)}>
-      <div className="ty-vp-row" style={{ justifyContent: "space-between" }}><h2 className="ty-vp-title">{translate("print.a4PreviewTitle", lang)}</h2><div className="ty-vp-row"><button type="button" data-action="download-pdf-report" className="ty-touch-target ty-vp-btn ty-vp-btn-primary" onClick={onDownload}>{translate("print.downloadPdf", lang)}</button><button type="button" data-action="share-pdf-whatsapp" className="ty-touch-target ty-vp-btn" onClick={onWhatsApp}>{translate("print.shareWhatsapp", lang)}</button></div></div>
-      {shareToast.mode !== "IDLE" ? <p className={`ty-vp-pill ${shareToast.mode === "failed" ? "ty-vp-err" : shareToast.mode === "downloaded" ? "ty-vp-warn" : "ty-vp-ok"}`} data-whatsapp-share-toast={shareToast.mode} role="status" aria-live="polite">{shareToast.message}</p> : null}
-      <PrintReportSheet preset={preset} language={lang} title={title} letterhead={lh} showLetterhead fitToContainer verificationUrl={props.verificationUrl ?? "https://tarayantra.local"} chartLayout={layout} aiConfigured={aiConf} aiSummary={props.aiSummary ?? null} {...(props.storage !== undefined ? { storage: props.storage } : {})} {...(chart ? { chart } : {})} />
-    </section>
-  );
-}
 export function VaultAndByokPanel(props: VaultAndByokPanelProps) {
-  return <><style>{VP_CSS}</style><div className="ty-vp"><VaultSection {...props} /><ByokSection {...props} /><ExportPreviewSection {...props} /></div></>;
+  return <><style>{VP_CSS}</style><div className="ty-vp"><VaultSection {...props} /><ByokSection {...props} /></div></>;
 }

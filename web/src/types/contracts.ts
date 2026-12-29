@@ -158,3 +158,17 @@ export interface MultiDashaResult {
   readonly meta: DashaMeta; readonly mahadashas: readonly UnifiedDashaPeriod[];
   readonly active?: ActiveDashaLookup;
 }
+/** Deterministic Shadbala consultation grade derived from `shadbalaRatio`. */
+export type ShadbalaGrade = "Strong" | "Balanced" | "NeedsSupport";
+export interface ShadbalaSummaryEntry {
+  readonly graha: GrahaId; readonly sthanaBala: number; readonly digBala: number;
+  readonly kalaBala: number; readonly chestaBala: number; readonly naisargikaBala: number;
+  readonly drikBala: number; readonly totalShashtiamsa: number; readonly totalRupas: number;
+  readonly requiredRupas: number; readonly shadbalaRatio: number; readonly rank: number;
+  readonly isStrong: boolean; readonly grade: ShadbalaGrade;
+}
+export interface ShadbalaSummaryReport {
+  readonly entries: readonly ShadbalaSummaryEntry[]; readonly strongestGraha: GrahaId;
+  readonly weakestGraha: GrahaId; readonly averageRupas: number;
+  readonly averageRatio: number; readonly strongCount: number;
+}

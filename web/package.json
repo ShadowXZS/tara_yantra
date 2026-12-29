@@ -9,7 +9,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "cap:add:android": "cd .. && npx cap add android",
+    "cap:sync": "cd .. && npx cap sync android",
+    "build:android": "vite build && cd .. && npx cap sync android"
   },
   "dependencies": {
     "react": "18.3.1",

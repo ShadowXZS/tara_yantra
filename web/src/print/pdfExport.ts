@@ -2,6 +2,7 @@
 import { getAscendantGlyph, getGrahaName, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, Language, RemedyGuardrailClass, RemedyGuardrailEntry } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
+import { sharePdfFileWithFallback, triggerBlobDownload, type CapacitorBridge, type PdfShareOutcome, type WebShareNavigator } from "./nativeShare";
 
 export type ChartLayout = "south" | "north";
 export type PdfPresetKey = "single_kundali" | "vivaha_milan" | "kutumba_summary" | "muhurta_slip";
@@ -31,10 +32,7 @@ export interface UnifiedA4Document {
   readonly customRemedyNote: string | null; readonly aiSummary: string | null;
   readonly sectionGuide: readonly string[]; readonly footer: string; readonly lines: readonly string[];
 }
-export interface PdfShareResult {
-  readonly mode: "shared" | "downloaded" | "cancelled" | "failed";
-  readonly filename: string; readonly file: File | null; readonly messageKey: string;
-}
+export type PdfShareResult = PdfShareOutcome;
 export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
 const { pageWidthPt: A4_W, pageHeightPt: A4_H, marginPt: M_PT, canvasWidth: CW, canvasHeight: CH } = A4_LAYOUT_SPEC;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
@@ -207,18 +205,13 @@ export function buildReportPdfBlob(payload: PdfReportPayload): { readonly blob: 
   return { blob: new Blob([copy], { type: "application/pdf" }), filename: sanitizePdfFilename(payload.title) };
 }
 export const buildReportPdfFile = (payload: PdfReportPayload): File => { const { blob, filename } = buildReportPdfBlob(payload); return new File([blob], filename, { type: "application/pdf" }); };
-function triggerBlobDownload(blob: Blob, filename: string): boolean {
-  if (typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;
-  const objectUrl = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = objectUrl; link.download = filename; link.rel = "noopener";
-  document.body.appendChild(link); link.click(); document.body.removeChild(link); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); return true;
-}
 export function downloadReportPdf(payload: PdfReportPayload): boolean { const { blob, filename } = buildReportPdfBlob(payload); return triggerBlobDownload(blob, filename); }
-export async function shareReportPdfOnWhatsApp(payload: PdfReportPayload, nav: Pick<Navigator, "canShare" | "share"> | undefined = typeof navigator !== "undefined" ? navigator : undefined): Promise<PdfShareResult> {
-  const file = buildReportPdfFile(payload); const title = payload.title.trim() || "Tara Yantra Report";
-  if (nav && typeof nav.canShare === "function" && typeof nav.share === "function" && nav.canShare({ files: [file] })) {
-    try { await nav.share({ files: [file], title }); return { mode: "shared", filename: file.name, file, messageKey: "print.whatsappSharedPdf" }; }
-    catch (err) { if (err instanceof Error && err.name === "AbortError") return { mode: "cancelled", filename: file.name, file, messageKey: "print.whatsappShareCancelled" }; }
-  }
-  const ok = triggerBlobDownload(file, file.name);
-  return { mode: ok ? "downloaded" : "failed", filename: file.name, file, messageKey: ok ? "print.whatsappAttachFallback" : "print.actionFailed" };
+export async function shareReportPdfOnWhatsApp(payload: PdfReportPayload, nav: WebShareNavigator | undefined = typeof navigator !== "undefined" ? navigator : undefined, capacitor?: CapacitorBridge | null): Promise<PdfShareResult> {
+  const bytes = buildPdfDocument(payload); const copy = new Uint8Array(bytes.byteLength); copy.set(bytes);
+  const file = new File([copy], sanitizePdfFilename(payload.title), { type: "application/pdf" });
+  return sharePdfFileWithFallback({
+    file, bytes: copy, title: payload.title.trim() || "Tara Yantra Report",
+    ...(nav !== undefined ? { nav } : {}), ...(capacitor !== undefined ? { capacitor } : {}),
+    download: triggerBlobDownload,
+  });
 }

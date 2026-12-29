@@ -23,6 +23,21 @@ dist/
 *.tsbuildinfo
 .eslintcache
 
+# Android / Capacitor build outputs & signing secrets
+android/app/build/
+android/build/
+android/.gradle/
+android/.idea/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
 # Environment, OS & Editor files
 .env*
 !.env.example

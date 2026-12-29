@@ -232,7 +232,7 @@ describe("Phase 8.4e Print A4 removal, Light A4 Dossier & Live Empty CTAs", () =
     expect(html).toContain("Note");
     expect(html).toContain("Remedy Guardrail");
     expect(html).toContain("Tara Jyotish Clinic");
-    expect(html).toContain('data-qr-matrix="deterministic"');
+    expect(html).not.toContain('data-qr-matrix="deterministic"');
 
     const pdfBytes = buildPdfDocument({
       title: "Client Dossier",

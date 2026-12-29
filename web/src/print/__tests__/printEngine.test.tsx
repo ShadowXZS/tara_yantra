@@ -252,7 +252,7 @@ describe("Letterhead toggle, /logo.svg fallback, QR determinism, and trilingual 
     expect(hidden).toContain('lang="hi"');
   });
 
-  it("generates a deterministic QR code SVG matrix for identical payloads", () => {
+  it("renders identical HTML output with no QR matrix for identical payloads", () => {
     const urlA = "https://tarayantra.local/?clinic=Tara&lang=kn";
     const urlB = "https://tarayantra.local/?clinic=Other&lang=en";
     expect(buildQrMatrix(urlA)).toEqual(buildQrMatrix(urlA));
@@ -265,8 +265,7 @@ describe("Letterhead toggle, /logo.svg fallback, QR determinism, and trilingual 
       <PrintReportSheet preset="muhurta_slip" language="en" title="Slip" letterhead={SAMPLE_LETTERHEAD} showLetterhead={false} verificationUrl={urlA} muhurtaSlots={MUHURTA_SLOTS} />,
     );
     expect(htmlA1).toBe(htmlA2);
-    expect(htmlA1).toContain('data-qr-matrix="deterministic"');
-    expect(htmlA1).toContain('role="img"');
+    expect(htmlA1).not.toContain('data-qr-matrix="deterministic"');
   });
 });
 

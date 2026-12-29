@@ -103,7 +103,7 @@ describe("Phase 8.21 High-Density Consultation Data View", () => {
     expect(formatUtcOffsetLabel(0)).toBe("UTC+00:00");
   });
 
-  it("renders compact Calculation Metadata pill and Unified Timing & Transit strip on SingleChartView", () => {
+  it("omits removed Calculation Metadata bar and renders Unified Timing & Transit strip on SingleChartView", () => {
     const html = renderToStaticMarkup(
       createElement(SingleChartView, {
         chart: SAMPLE_CHART,
@@ -116,10 +116,7 @@ describe("Phase 8.21 High-Density Consultation Data View", () => {
       }),
     );
 
-    expect(html).toContain('data-calc-meta-bar="true"');
-    expect(html).toContain("Lahiri");
-    expect(html).toContain("Moshier");
-    expect(html).toContain("UTC+05:30");
+    expect(html).not.toContain('data-calc-meta-bar="true"');
     expect(html).toContain('data-unified-timing-bar="true"');
     expect(html).toContain("29/12/2026");
     expect(html).toContain("MD / AD / PD");

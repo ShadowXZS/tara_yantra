@@ -389,7 +389,7 @@ describe("Phase 8.18 — WhatsApp PDF File Sharing & Fallback Download", () => {
     }
   });
 
-  it("renders scaled 1:1 A4 preview and PDF-file WhatsApp share button (not a link) inside VaultAndByokPanel", () => {
+  it("omits duplicate A4 preview inside VaultAndByokPanel while keeping clinic preview and share flow clean", () => {
     const html = renderToStaticMarkup(
       createElement(VaultAndByokPanel, {
         clients: [],
@@ -413,12 +413,26 @@ describe("Phase 8.18 — WhatsApp PDF File Sharing & Fallback Download", () => {
         onClearByok: vi.fn(),
       }),
     );
-    expect(html).toContain('data-a4-canvas="true"');
-    expect(html).toContain('data-theme="light"');
-    expect(html).toContain('data-action="share-pdf-whatsapp"');
-    expect(html).toContain(translate("print.shareWhatsapp", "en"));
+    expect(html).not.toContain('data-a4-canvas="true"');
+    expect(html).toContain('id="byok-settings-panel"');
     expect(html).not.toContain("https://wa.me/");
     expect(html).not.toContain('data-section="pdf-ai-summary"');
+
+    const previewHtml = renderToStaticMarkup(
+      createElement(PrintReportSheet, {
+        preset: "single_kundali",
+        language: "en",
+        title: "Clinic Report",
+        letterhead: LETTERHEAD,
+        showLetterhead: true,
+        verificationUrl: "https://tarayantra.local",
+        chart: SAMPLE_CHART,
+        chartLayout: "south",
+      }),
+    );
+    expect(previewHtml).toContain('data-a4-canvas="true"');
+    expect(previewHtml).toContain('data-theme="light"');
+    expect(previewHtml).not.toContain('data-section="pdf-ai-summary"');
   });
 });
 

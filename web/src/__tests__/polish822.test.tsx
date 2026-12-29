@@ -116,7 +116,7 @@ describe("Phase 8.22 — Single Vault Preview & Matching Clinic PDF Export", () 
     expect(html).toContain('id="byok-settings-panel"');
   });
 
-  it("matches Download PDF output to the visible clinic preview with letterhead/QR/tables and omits unconfigured AI", () => {
+  it("matches Download PDF output to the visible clinic preview with letterhead/tables and omits QR and unconfigured AI", () => {
     const previewHtml = renderToStaticMarkup(
       createElement(PrintReportSheet, {
         preset: "single_kundali",
@@ -134,7 +134,7 @@ describe("Phase 8.22 — Single Vault Preview & Matching Clinic PDF Export", () 
     );
 
     expect(previewHtml).toContain("Hide Clinic Letterhead");
-    expect(previewHtml).toContain('data-qr-matrix="deterministic"');
+    expect(previewHtml).not.toContain('data-qr-matrix="deterministic"');
     expect(previewHtml).not.toContain('data-section="pdf-ai-summary"');
     expect(previewHtml).not.toContain("PrivateClient822");
 

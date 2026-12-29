@@ -127,12 +127,12 @@ describe("E2E WASM Moshier engine & Shastric invariants", () => {
     expect(() => compute_chart({ ...SAMPLE_INPUT, backend: "Se1Memory" })).toThrow();
   });
 
-  it("enforces strict 6-role ImmediateRelation cap across Rust WASM and TypeScript", () => {
-    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife", "Sister"]);
+  it("enforces strict 8-role ImmediateRelation cap across Rust WASM and TypeScript", () => {
+    expect(IMMEDIATE_RELATIONS).toEqual(["Father", "Mother", "Son", "Daughter", "Wife", "Husband", "Sister", "Brother"]);
     for (const rel of IMMEDIATE_RELATIONS) {
       expect(parse_immediate_relation(rel)).toBe(rel);
     }
-    for (const rejected of ["Brother", "Husband", "Uncle", "Friend", ""]) {
+    for (const rejected of ["Uncle", "Friend", ""]) {
       expect(() => parse_immediate_relation(rejected)).toThrow();
     }
   });

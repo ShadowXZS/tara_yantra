@@ -486,11 +486,11 @@ describe("vaultDb", () => {
     expect(findDuplicateClients(existing[0]!, existing)).toHaveLength(0);
   });
 
-  it("strictly enforces the 5-value ImmediateRelation cap and rejects self-links", () => {
-    for (const rel of ["Father", "Mother", "Son", "Daughter", "Wife"]) {
+  it("strictly enforces the 8-value ImmediateRelation cap and rejects self-links", () => {
+    for (const rel of ["Father", "Mother", "Son", "Daughter", "Wife", "Husband", "Sister", "Brother"]) {
       expect(isImmediateRelation(rel)).toBe(true);
     }
-    for (const bad of ["Uncle", "Husband", "Brother", "Friend", "", null]) {
+    for (const bad of ["Uncle", "Friend", "", null]) {
       expect(isImmediateRelation(bad)).toBe(false);
     }
 
@@ -498,7 +498,7 @@ describe("vaultDb", () => {
       edgeId: "e-1",
       fromId: "c-1",
       toId: "c-2",
-      relation: "Husband",
+      relation: "Uncle",
       createdAtIso: "2026-01-01T00:00:00.000Z",
       updatedAtIso: "2026-01-01T00:00:00.000Z",
     });

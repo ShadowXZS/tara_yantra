@@ -1,6 +1,8 @@
 # Antigravity & AI workspace
 .antigravity/
 .antigravity
+Agents.md
+antigravityrules.md
 
 # Rust & Cargo
 target/

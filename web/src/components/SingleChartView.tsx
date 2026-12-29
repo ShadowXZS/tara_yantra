@@ -11,7 +11,7 @@ export interface SingleChartViewProps {
   readonly selectedHouseNumber: number | null; readonly selectedGraha?: GrahaId | null;
   readonly detailsExpanded?: boolean; readonly familyMarkers?: readonly FamilyChartMarker[];
   readonly chalitSignByGraha?: Readonly<Partial<Record<GrahaId, number>>>;
-  readonly timeline?: GocharaDashaTimelineProps;
+  readonly timeline?: GocharaDashaTimelineProps; readonly clientName?: string;
   readonly motionReduced?: boolean; readonly onLayoutChange: (next: ChartLayoutStyle) => void;
   readonly onSelectHouse: (houseNumber: number) => void; readonly onSelectGraha?: (graha: GrahaId) => void;
   readonly onToggleDetails?: (expanded: boolean) => void;
@@ -35,7 +35,7 @@ const VIEW_CSS = `
 function HouseDetailsTable(p: { readonly chart: ChartOutput; readonly lang: Language; readonly selectedHouse: number | null; readonly onSelectHouse: (n: number) => void }) {
   const ascSign = Math.floor((((p.chart.ascendantDeg % 360) + 360) % 360) / 30);
   return (
-    <div data-chart-details="open" style={{ width: "100%", overflowX: "auto" }}>
+    <div data-chart-details="open" className="ty-expand-panel" style={{ width: "100%", overflowX: "auto" }}>
       <table className="ty-scv-table ty-numeric" aria-label="Expanded house and planet details">
         <thead>
           <tr><th>House / Sign</th><th>Planets</th><th>Nakshatra / KP Sub / Badges</th><th>Meaning / Drishti</th></tr>
@@ -73,23 +73,26 @@ export function SingleChartView(props: SingleChartViewProps) {
     ...(props.familyMarkers !== undefined ? { familyMarkers: props.familyMarkers } : {}),
     ...(props.chalitSignByGraha !== undefined ? { chalitSignByGraha: props.chalitSignByGraha } : {}),
     ...(props.motionReduced !== undefined ? { motionReduced: props.motionReduced } : {}),
+    ...(props.clientName !== undefined ? { clientName: props.clientName } : {}),
     ...(props.onSelectGraha !== undefined ? { onSelectGraha: props.onSelectGraha } : {}),
   };
   return (
     <><style>{VIEW_CSS}</style>
-      <div className="ty-scv" data-active-layout={props.layout}>
+      <div className="ty-scv ty-view-enter" data-active-layout={props.layout}>
         <div className="ty-scv-bar no-print">
           <div role="group" aria-label="Chart layout style" className="ty-scv-seg">
-            <button type="button" className="ty-touch-target ty-scv-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>North Indian</button>
-            <button type="button" className="ty-touch-target ty-scv-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>South Indian</button>
+            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "north"} onClick={() => props.onLayoutChange("north")}>North Indian</button>
+            <button type="button" className="ty-touch-target ty-scv-opt ty-seg-opt" aria-pressed={props.layout === "south"} onClick={() => props.onLayoutChange("south")}>South Indian</button>
           </div>
-          <button type="button" className="ty-touch-target ty-scv-btn" aria-expanded={expanded} onClick={toggleExpanded}>
+          <button type="button" className="ty-touch-target ty-scv-btn ty-seg-opt" aria-expanded={expanded} onClick={toggleExpanded}>
             {expanded ? "Collapse details" : "Expand details"}
           </button>
         </div>
-        {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
+        <div key={props.layout} className="ty-tab-panel" style={{ width: "100%", display: "grid", justifyItems: "center" }}>
+          {props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}
+        </div>
         {expanded ? <HouseDetailsTable chart={props.chart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={props.onSelectHouse} /> : null}
-        {props.timeline ? <div style={{ width: "100%" }}><GocharaDashaTimeline {...props.timeline} /></div> : null}
+        {props.timeline ? <div className="ty-card-lift" style={{ width: "100%" }}><GocharaDashaTimeline {...props.timeline} /></div> : null}
       </div>
     </>
   );

@@ -1,0 +1,166 @@
+/* Tara Yantra GPU-Composited Motion & Edge-Lighting Layer (<= 180 LOC)
+   Animates only transform/opacity (plus SVG stroke-dashoffset on border beams).
+   Zero raw hex colors; respects OS prefers-reduced-motion and @media print. */
+
+@keyframes ty-edge-beam-travel {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+
+@keyframes ty-edge-pulse-opacity {
+  0%, 100% { opacity: 0.34; }
+  50% { opacity: 0.92; }
+}
+
+@keyframes ty-cue-opacity {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+@keyframes ty-view-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ty-tab-fade {
+  from { opacity: 0.35; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ty-expand-reveal {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.985); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+/* Focused / Selected House Traveling Border Beam (pathLength="100") */
+.ty-edge-beam-track {
+  fill: none;
+  stroke: var(--color-border-accent);
+  stroke-opacity: 0.28;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.ty-edge-beam {
+  fill: none;
+  stroke: var(--color-border-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 22 78;
+  animation: ty-edge-beam-travel 3.2s linear infinite;
+  will-change: stroke-dashoffset;
+  pointer-events: none;
+}
+
+.ty-edge-focus {
+  fill: none;
+  stroke: var(--color-border-accent);
+  stroke-width: 1.5;
+  stroke-opacity: 0.65;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+/* Subtle Condition Edge-Pulse Borders (No Muddy Diffuse Radial Glow) */
+.ty-edge-pulse {
+  fill: none;
+  stroke: var(--color-brand-accent);
+  stroke-width: 1.6;
+  animation: ty-edge-pulse-opacity 2.8s var(--ease-standard) infinite;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.ty-edge-pulse-warn {
+  fill: none;
+  stroke: var(--color-warning-text);
+  stroke-width: 1.35;
+  animation: ty-edge-pulse-opacity 3.1s var(--ease-standard) infinite;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.ty-edge-pulse-exalt {
+  fill: none;
+  stroke: var(--color-success-text);
+  stroke-width: 1.35;
+  animation: ty-edge-pulse-opacity 3.4s var(--ease-standard) infinite;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.ty-edge-pulse-node {
+  fill: none;
+  stroke: var(--color-text-accent);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+  animation: ty-edge-pulse-opacity 3.6s var(--ease-standard) infinite;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.ty-cue-pulse {
+  animation: ty-cue-opacity 2.8s var(--ease-standard) infinite;
+  will-change: opacity;
+}
+
+/* Smooth View, Tab & Expand/Collapse Transitions (GPU-Only) */
+.ty-view-enter { animation: ty-view-enter var(--duration-base) var(--ease-standard) both; }
+.ty-tab-panel { animation: ty-tab-fade var(--duration-base) var(--ease-standard) both; will-change: transform, opacity; }
+.ty-expand-panel {
+  transform-origin: top center;
+  animation: ty-expand-reveal var(--duration-sheet) var(--ease-standard) both;
+  will-change: transform, opacity;
+}
+
+.ty-tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: var(--space-4);
+  height: 2px;
+  background: var(--color-border-accent);
+  border-radius: var(--radius-full);
+  transition: transform var(--duration-base) var(--ease-standard);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Subtle Card Hover Elevation & Control Tactile Feedback */
+.ty-card-lift {
+  transition: transform var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+}
+.ty-card-lift:hover { transform: translateY(-2px); }
+.ty-seg-opt {
+  transition: transform var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+}
+.ty-seg-opt:active { transform: scale(0.98); }
+
+/* Programmatic & Silent OS Reduced Motion Override */
+[data-motion="reduce"] .ty-edge-beam, [data-motion="reduce"] .ty-edge-pulse,
+[data-motion="reduce"] .ty-edge-pulse-warn, [data-motion="reduce"] .ty-edge-pulse-exalt,
+[data-motion="reduce"] .ty-edge-pulse-node, [data-motion="reduce"] .ty-cue-pulse,
+[data-motion="reduce"] .ty-view-enter, [data-motion="reduce"] .ty-tab-panel,
+[data-motion="reduce"] .ty-expand-panel { animation: none !important; opacity: 1 !important; transform: none !important; }
+[data-motion="reduce"] .ty-card-lift:hover, [data-motion="reduce"] .ty-seg-opt:active { transform: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ty-edge-beam, .ty-edge-pulse, .ty-edge-pulse-warn, .ty-edge-pulse-exalt,
+  .ty-edge-pulse-node, .ty-cue-pulse, .ty-view-enter, .ty-tab-panel,
+  .ty-expand-panel { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .ty-tab-indicator, .ty-card-lift, .ty-seg-opt { transition: none !important; }
+  .ty-card-lift:hover, .ty-seg-opt:active { transform: none !important; }
+}
+
+/* Static High-Contrast Print Guardrail */
+@media print {
+  .ty-edge-beam, .ty-edge-beam-track, .ty-edge-focus, .ty-edge-pulse,
+  .ty-edge-pulse-warn, .ty-edge-pulse-exalt, .ty-edge-pulse-node, .ty-cue-pulse,
+  .ty-view-enter, .ty-tab-panel, .ty-expand-panel, .ty-tab-indicator,
+  .ty-card-lift, .ty-seg-opt {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+  .ty-edge-beam { display: none !important; }
+}

@@ -3,7 +3,7 @@ import { formatCompactRelationGraha, getAscendantGlyph, translate } from "../i18
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../types/contracts";
 import {
   formatGrahaToken,
-  hasTightConjunction,
+  getConditionEdges,
   isGrahaChalitShifted,
   type ChartCommonProps,
   type FamilyChartMarker,
@@ -47,34 +47,29 @@ function NorthCell(props: {
   readonly chalitMap: Readonly<Partial<Record<GrahaId, number>>>;
   readonly onSelect: () => void; readonly onKeyDown: (e: KeyboardEvent<SVGGElement>) => void;
 }) {
-  const conj = hasTightConjunction(props.grahas);
-  const sandhi = props.grahas.some((g) => props.chart.sandhiAlerts.some((a) => a.graha === g.graha));
+  const { conj, sandhi, warn, exalt, directNode } = getConditionEdges(props.grahas, props.chart);
   const chalit = props.grahas.some((g) => isGrahaChalitShifted(g, props.chart, props.chalitMap));
   const ascGlyph = props.slot.house === 1 ? getAscendantGlyph(props.language) : null;
   const label = diamondLabel(props.slot, props.signIndex, ascGlyph, conj, chalit, sandhi, props.language);
   const fill = props.isSelected ? "var(--color-surface-muted)" : "var(--color-surface-elevated)";
   const stroke = props.isSelected ? "var(--color-border-accent)" : "var(--color-border-standard)";
+  const edge = props.isSelected ? "beam" : conj || warn || exalt || directNode ? "pulse" : "none";
   return (
-    <g
-      role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={label} aria-pressed={props.isSelected}
+    <g role="button" tabIndex={props.isFocused ? 0 : -1} aria-label={label} aria-pressed={props.isSelected}
       data-house={props.slot.house} data-sign-index={props.signIndex} data-conjunction={conj ? "true" : "false"}
-      data-chalit-shift={chalit ? "true" : "false"} data-sandhi={sandhi ? "true" : "false"}
-      onClick={props.onSelect} onKeyDown={props.onKeyDown} style={{ cursor: "pointer" }}
-    >
-      <polygon points={props.slot.points} fill={fill} stroke={stroke} strokeWidth={props.isSelected ? 2.5 : 1} />
-      {conj ? <polygon points={props.slot.points} fill="url(#ty-north-orb)" className="ty-orb-aura" pointerEvents="none" /> : null}
+      data-chalit-shift={chalit ? "true" : "false"} data-sandhi={sandhi ? "true" : "false"} data-edge-light={edge}
+      onClick={props.onSelect} onKeyDown={props.onKeyDown} style={{ cursor: "pointer" }}>
+      <polygon points={props.slot.points} fill={fill} stroke={stroke} strokeWidth={props.isSelected ? 1.5 : 1} />
+      {conj ? <polygon points={props.slot.points} className="ty-edge-pulse" /> : null}
+      {warn ? <polygon points={props.slot.points} className="ty-edge-pulse-warn" /> : null}
+      {exalt ? <polygon points={props.slot.points} className="ty-edge-pulse-exalt" /> : null}
+      {directNode ? <polygon points={props.slot.points} className="ty-edge-pulse-node" /> : null}
+      {props.isSelected ? <><polygon points={props.slot.points} className="ty-edge-beam-track" /><polygon points={props.slot.points} pathLength={100} className="ty-edge-beam" /></> : null}
+      {!props.isSelected && props.isFocused ? <polygon points={props.slot.points} className="ty-edge-focus" /> : null}
       <text x={props.slot.sx} y={props.slot.sy} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--color-text-muted)" className="ty-numeric">{props.signIndex + 1}</text>
       {ascGlyph ? <text x={props.slot.cx} y={props.slot.cy - 28} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--color-text-accent)">{ascGlyph}</text> : null}
-      {props.grahas.slice(0, 4).map((g, i) => (
-        <text key={g.graha} x={props.slot.cx} y={props.slot.cy - 10 + i * 12} textAnchor="middle" fontSize="10" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">
-          {formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}
-        </text>
-      ))}
-      {props.markers.slice(0, 2).map((m, i) => (
-        <text key={`${m.relation}-${m.graha}`} x={props.slot.cx} y={props.slot.cy + 30 + i * 11} textAnchor="middle" fontSize="9.5" fill="var(--color-text-accent)">
-          {formatCompactRelationGraha(m.relation, m.graha, props.language)}
-        </text>
-      ))}
+      {props.grahas.slice(0, 4).map((g, i) => <text key={g.graha} x={props.slot.cx} y={props.slot.cy - 10 + i * 12} textAnchor="middle" fontSize="10" fontWeight="500" fill={props.chart.sandhiAlerts.some((a) => a.graha === g.graha) ? "var(--color-warning-text)" : "var(--color-text-primary)"} className="ty-numeric">{formatGrahaToken(g, props.chart, props.language, isGrahaChalitShifted(g, props.chart, props.chalitMap))}</text>)}
+      {props.markers.slice(0, 2).map((m, i) => <text key={`${m.relation}-${m.graha}`} x={props.slot.cx} y={props.slot.cy + 30 + i * 11} textAnchor="middle" fontSize="9.5" fill="var(--color-text-accent)">{formatCompactRelationGraha(m.relation, m.graha, props.language)}</text>)}
       {conj ? <text x={props.slot.cx} y={props.slot.cy + 46} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-text-accent)" className="ty-cue-pulse">±5°</text> : null}
       {sandhi ? <text x={props.slot.cx + 22} y={props.slot.cy - 18} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--color-warning-text)" className="ty-cue-pulse">S</text> : null}
     </g>
@@ -93,7 +88,6 @@ export function NorthIndianChart(props: NorthIndianChartProps) {
   return (
     <section role="grid" aria-label={heading} data-motion={props.motionReduced ? "reduce" : "active"} className="ty-print-avoid-break" style={{ width: "100%", maxWidth: 520 }}>
       <svg viewBox="0 0 400 400" width="100%" role="presentation" style={{ display: "block", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border-standard)", background: "var(--color-surface-elevated)" }}>
-        <defs><radialGradient id="ty-north-orb" cx="50%" cy="50%" r="55%"><stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.28" /><stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0" /></radialGradient></defs>
         {DIAMOND_SLOTS.map((slot) => {
           const signIndex = (ascSign + slot.house - 1) % 12;
           return (

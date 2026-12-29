@@ -1,41 +1,25 @@
 import { useState } from "react";
 import { getGrahaName, getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
 import type { ClientHouseMeshPair } from "../../state/consultationStore";
-import type { CauseEffectEntry, Language, MeshGrahaHouse } from "../../types/contracts";
+import type { GrahaId, Language, MeshGrahaHouse } from "../../types/contracts";
+import { formatDDMMYYYY } from "../../utils/dateFormat";
 
 export interface HouseMeshInspectorProps {
   readonly pairs: readonly ClientHouseMeshPair[];
   readonly selectedMemberId?: string | null | undefined;
+  readonly cursorDateIso?: string | undefined;
   readonly language: Language;
 }
 
-const HM_CSS = `.ty-hm{display:grid;gap:var(--space-4);background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-elevation-2);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-hm-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-hm-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-normal)}.ty-hm-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-hm-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2)}.ty-hm-btn:hover{border-color:var(--color-border-accent)}.ty-hm-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}.ty-hm-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3)}.ty-hm-box{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-2)}.ty-hm-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-hm-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-hm-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-hm-ce{display:grid;gap:var(--space-2)}.ty-hm-ce-row{padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-base);display:grid;gap:var(--space-1)}`;
-const PHASE_KEY: Record<string, string> = {
-  SadeSatiRising: "ui.phaseRising", SadeSatiPeak: "ui.phasePeak",
-  SadeSatiSetting: "ui.phaseSetting", AshtamaShani: "ui.phaseAshtama",
-};
-
-function localizedCause(ce: CauseEffectEntry, pair: ClientHouseMeshPair, lang: Language): { readonly cause: string; readonly effect: string } {
-  const rel = getRelationLabel(pair.relation, lang);
-  if (ce.causeKind === "houseOverlay" && ce.targetHouse !== undefined) {
-    return ce.direction === "ClientToMember"
-      ? { cause: translate("mesh.causeHouseC2M", lang, { relation: rel, house: ce.targetHouse }), effect: translate("mesh.ceHouseC2M", lang, { relation: rel, house: ce.targetHouse }) }
-      : { cause: translate("mesh.causeHouseM2C", lang, { relation: rel, house: ce.targetHouse }), effect: translate("mesh.ceHouseM2C", lang, { relation: rel, house: ce.targetHouse }) };
-  }
-  if (ce.causeKind === "conjunction") return { cause: translate("mesh.causeConj", lang, { orb: pair.minOrbDeg.toFixed(1) }), effect: translate("mesh.ceConj", lang) };
-  if (ce.causeKind === "drishti") return { cause: translate("mesh.causeDrishti", lang, { count: pair.drishtiCount }), effect: translate("mesh.ceDrishti", lang) };
-  if (ce.causeKind === "dashaRipple") return { cause: translate("mesh.causeDasha", lang), effect: translate("mesh.ceDasha", lang) };
-  const phaseKey = ce.direction === "ClientToMember" ? pair.clientSaturnPhase : pair.memberSaturnPhase;
-  const phaseLbl = phaseKey ? translate(PHASE_KEY[phaseKey] ?? "ui.phaseClear", lang) : translate("ui.phaseClear", lang);
-  return ce.direction === "ClientToMember"
-    ? { cause: translate("mesh.causeSatClient", lang, { phase: phaseLbl }), effect: translate("mesh.ceSatClient", lang) }
-    : { cause: translate("mesh.causeSatMember", lang, { relation: rel, phase: phaseLbl }), effect: translate("mesh.ceSatMember", lang, { relation: rel }) };
-}
+const HM_CSS = `.ty-hm{display:grid;gap:var(--space-4);background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-elevation-2);color:var(--color-text-primary);font-family:var(--font-sans)}.ty-hm-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-hm-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted);line-height:var(--leading-normal)}.ty-hm-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-hm-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.ty-hm-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2)}.ty-hm-btn:hover{border-color:var(--color-border-accent)}.ty-hm-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent);background:var(--color-surface-muted)}.ty-hm-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-4)}.ty-hm-box{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3);align-content:start}.ty-hm-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-hm-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-hm-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-hm-ce-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-3)}.ty-hm-ce-card{padding:var(--space-4);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-base);display:grid;gap:var(--space-2);align-content:start}`;
+const PHASE_KEY: Record<string, string> = { SadeSatiRising: "ui.phaseRising", SadeSatiPeak: "ui.phasePeak", SadeSatiSetting: "ui.phaseSetting", AshtamaShani: "ui.phaseAshtama" };
+const fmtDasha = (md: GrahaId | null, ad: GrahaId | null, lang: Language): string => md && ad ? `${getGrahaName(md, lang)} / ${getGrahaName(ad, lang)}` : md ? getGrahaName(md, lang) : "—";
+const phaseLabel = (phase: string | undefined, lang: Language): string => phase ? translate(PHASE_KEY[phase] ?? "ui.phaseClear", lang) : translate("ui.phaseClear", lang);
 
 function OverlayChips(p: { readonly overlays: readonly MeshGrahaHouse[]; readonly lang: Language }) {
   return (
     <div className="ty-hm-row ty-numeric">
-      {p.overlays.slice(0, 6).map((ov) => (
+      {p.overlays.map((ov) => (
         <span key={`${ov.graha}-${ov.targetHouse}`} className="ty-hm-pill">
           {`${getGrahaName(ov.graha, p.lang)} → ${translate("mesh.houseChip", p.lang, { house: ov.targetHouse })}`}
         </span>
@@ -46,42 +30,61 @@ function OverlayChips(p: { readonly overlays: readonly MeshGrahaHouse[]; readonl
 
 function DirectionCard(p: {
   readonly heading: string; readonly known: boolean; readonly tobUnknown: boolean; readonly moonHouse: number | null;
-  readonly fallbackMoonSign: number; readonly overlays: readonly MeshGrahaHouse[];
-  readonly unknownMsg: string; readonly saturnPhase?: string | undefined; readonly lang: Language;
+  readonly fallbackMoonSign: number; readonly overlays: readonly MeshGrahaHouse[]; readonly unknownMsg: string;
+  readonly dashaMd: GrahaId | null; readonly dashaAd: GrahaId | null;
+  readonly saturnPhase?: string | undefined; readonly saturnSignIndex: number; readonly lang: Language;
 }) {
   return (
     <div className="ty-hm-box">
-      <strong>{p.heading}</strong>
+      <div className="ty-hm-head">
+        <strong>{p.heading}</strong>
+        <span className={p.saturnPhase ? "ty-hm-pill ty-hm-warn" : "ty-hm-pill"}>{phaseLabel(p.saturnPhase, p.lang)}</span>
+      </div>
       {p.known && p.moonHouse !== null ? <>
-        <span className="ty-hm-pill ty-hm-ok ty-numeric">{translate("mesh.moonHouse", p.lang, { house: p.moonHouse })}</span>
+        <div className="ty-hm-row">
+          <span className="ty-hm-pill ty-hm-ok ty-numeric">{translate("mesh.moonHouse", p.lang, { house: p.moonHouse })}</span>
+          <span className="ty-hm-muted">{`${translate("mesh.dashaLabel", p.lang)}: ${fmtDasha(p.dashaMd, p.dashaAd, p.lang)}`}</span>
+        </div>
         <span className="ty-hm-muted">{translate("mesh.keyOverlays", p.lang)}</span>
         <OverlayChips overlays={p.overlays} lang={p.lang} />
       </> : <>
         <span className="ty-hm-pill ty-hm-warn">{translate(p.tobUnknown ? "mesh.rashiFallback" : "chartView.pending", p.lang)}</span>
         <p className="ty-hm-muted">{`${getRashiName(p.fallbackMoonSign, p.lang)} · ${p.unknownMsg}`}</p>
+        <p className="ty-hm-muted">{`${translate("mesh.dashaLabel", p.lang)}: ${fmtDasha(p.dashaMd, p.dashaAd, p.lang)}`}</p>
       </>}
-      {p.saturnPhase ? <span className="ty-hm-pill ty-hm-warn">{translate(PHASE_KEY[p.saturnPhase] ?? "ui.phaseClear", p.lang)}</span> : null}
+      <p className="ty-hm-muted">{`${translate("mesh.saturnStatusLabel", p.lang, { sign: getRashiName(p.saturnSignIndex, p.lang) })}: ${phaseLabel(p.saturnPhase, p.lang)}`}</p>
     </div>
   );
 }
 
+interface CauseCardItem { readonly key: string; readonly badge: string; readonly tone?: "ok" | "warn"; readonly cause: string; readonly effect: string; }
+
+function buildCauseCards(a: ClientHouseMeshPair, lang: Language): readonly CauseCardItem[] {
+  const rel = getRelationLabel(a.relation, lang); const out: CauseCardItem[] = [];
+  if (a.clientToMemberMoonHouse !== null) out.push({ key: "ov-c2m", badge: translate("mesh.clientToMember", lang), tone: "ok", cause: translate("mesh.causeHouseC2M", lang, { relation: rel, house: a.clientToMemberMoonHouse }), effect: translate("mesh.ceHouseC2M", lang, { relation: rel, house: a.clientToMemberMoonHouse }) });
+  if (a.memberToClientMoonHouse !== null) out.push({ key: "ov-m2c", badge: translate("mesh.memberToClient", lang), tone: "ok", cause: translate("mesh.causeHouseM2C", lang, { relation: rel, house: a.memberToClientMoonHouse }), effect: translate("mesh.ceHouseM2C", lang, { relation: rel, house: a.memberToClientMoonHouse }) });
+  for (const c of a.tightConjunctions) out.push({ key: `cj-${c.fromGraha}-${c.toGraha}`, badge: translate("mesh.tightOrb", lang), tone: "warn", cause: translate("mesh.causeConjPair", lang, { from: getGrahaName(c.fromGraha, lang), to: getGrahaName(c.toGraha, lang), relation: rel, orb: c.orbDeg.toFixed(1) }), effect: translate("mesh.ceConj", lang) });
+  for (const [i, d] of a.drishtiLinks.entries()) out.push({ key: `dr-${i}-${d.fromGraha}-${d.toGraha}-${d.aspectHouse}`, badge: translate(d.direction === "A->B" ? "mesh.clientToMember" : "mesh.memberToClient", lang), cause: translate("mesh.causeDrishtiPair", lang, { from: getGrahaName(d.fromGraha, lang), to: getGrahaName(d.toGraha, lang), house: d.aspectHouse }), effect: translate("mesh.ceDrishtiPair", lang, { from: getGrahaName(d.fromGraha, lang), to: getGrahaName(d.toGraha, lang), house: d.aspectHouse }) });
+  out.push({ key: "dasha", badge: translate(a.activeDashaRipple ? "mesh.dashaRipple" : "mesh.dashaSyncClear", lang), ...(a.activeDashaRipple ? { tone: "ok" as const } : {}), cause: translate("mesh.causeDashaPair", lang, { cDasha: fmtDasha(a.clientActiveMd, a.clientActiveAd, lang), mDasha: fmtDasha(a.memberActiveMd, a.memberActiveAd, lang), relation: rel }), effect: translate("mesh.ceDasha", lang) });
+  out.push({ key: "sat-c", badge: translate("mesh.clientToMember", lang), ...(a.clientSaturnPhase ? { tone: "warn" as const } : {}), cause: translate("mesh.causeSatClient", lang, { phase: phaseLabel(a.clientSaturnPhase, lang) }), effect: translate(a.clientSaturnPhase ? "mesh.ceSatClient" : "mesh.ceSatClear", lang) });
+  out.push({ key: "sat-m", badge: translate("mesh.memberToClient", lang), ...(a.memberSaturnPhase ? { tone: "warn" as const } : {}), cause: translate("mesh.causeSatMember", lang, { relation: rel, phase: phaseLabel(a.memberSaturnPhase, lang) }), effect: translate(a.memberSaturnPhase ? "mesh.ceSatMember" : "mesh.ceSatClear", lang, { relation: rel }) });
+  return out;
+}
+
 function CauseEffectList(p: { readonly active: ClientHouseMeshPair; readonly lang: Language }) {
+  const cards = buildCauseCards(p.active, p.lang);
   return (
-    <div className="ty-hm-ce" aria-label={translate("mesh.causeEffectTitle", p.lang)}>
+    <div style={{ display: "grid", gap: "var(--space-3)" }} aria-label={translate("mesh.causeEffectTitle", p.lang)}>
       <strong>{translate("mesh.causeEffectTitle", p.lang)}</strong>
-      {p.active.causeEffects.length === 0 ? <p className="ty-hm-muted">{translate("mesh.noCauses", p.lang)}</p> : p.active.causeEffects.map((ce, idx) => {
-        const txt = localizedCause(ce, p.active, p.lang);
-        return (
-          <div key={`${ce.direction}-${ce.causeKind}-${idx}`} className="ty-hm-ce-row">
-            <div className="ty-hm-row">
-              <span className="ty-hm-pill">{translate(ce.direction === "ClientToMember" ? "mesh.clientToMember" : "mesh.memberToClient", p.lang)}</span>
-              {ce.targetHouse !== undefined ? <span className="ty-hm-pill ty-numeric">{translate("mesh.houseChip", p.lang, { house: ce.targetHouse })}</span> : null}
-            </div>
-            <p className="ty-hm-muted"><strong>{`${translate("mesh.causeLabel", p.lang)}: `}</strong>{txt.cause}</p>
-            <p className="ty-hm-muted"><strong>{`${translate("mesh.effectLabel", p.lang)}: `}</strong>{txt.effect}</p>
+      <div className="ty-hm-ce-grid">
+        {cards.map((it) => (
+          <div key={it.key} className="ty-hm-ce-card">
+            <div><span className={it.tone === "warn" ? "ty-hm-pill ty-hm-warn" : it.tone === "ok" ? "ty-hm-pill ty-hm-ok" : "ty-hm-pill"}>{it.badge}</span></div>
+            <p className="ty-hm-muted ty-numeric"><strong>{`${translate("mesh.causeLabel", p.lang)}: `}</strong>{it.cause}</p>
+            <p className="ty-hm-muted"><strong>{`${translate("mesh.effectLabel", p.lang)}: `}</strong>{it.effect}</p>
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }
@@ -93,7 +96,10 @@ export function HouseMeshInspector(props: HouseMeshInspectorProps) {
 
   return (
     <><style>{HM_CSS}</style><section className="ty-hm" lang={lang} aria-label={translate("mesh.title", lang)}>
-      <div><h3 className="ty-hm-h3">{translate("mesh.title", lang)}</h3><p className="ty-hm-muted">{translate("mesh.desc", lang)}</p></div>
+      <div className="ty-hm-head">
+        <div><h3 className="ty-hm-h3">{translate("mesh.title", lang)}</h3><p className="ty-hm-muted">{translate("mesh.desc", lang)}</p></div>
+        {props.cursorDateIso ? <span className="ty-hm-pill ty-numeric">{`${translate("mesh.evalDateLabel", lang)}: ${formatDDMMYYYY(props.cursorDateIso)}`}</span> : null}
+      </div>
       {pairs.length === 0 ? <p className="ty-hm-muted">{translate("mesh.empty", lang)}</p> : <>
         <div className="ty-hm-row" role="group" aria-label={translate("mesh.title", lang)}>
           {pairs.map((p) => {
@@ -106,11 +112,12 @@ export function HouseMeshInspector(props: HouseMeshInspectorProps) {
           <div className="ty-hm-row ty-numeric">
             <span className={active.isTightConjunction ? "ty-hm-pill ty-hm-warn" : "ty-hm-pill"}>{`${active.isTightConjunction ? `${translate("mesh.tightOrb", lang)} · ` : ""}${translate("mesh.orbBadge", lang, { orb: active.minOrbDeg.toFixed(1) })}`}</span>
             <span className="ty-hm-pill">{translate("mesh.drishtiBadge", lang, { count: active.drishtiCount })}</span>
-            {active.activeDashaRipple ? <span className="ty-hm-pill ty-hm-ok">{translate("mesh.dashaRipple", lang)}</span> : null}
+            <span className={active.activeDashaRipple ? "ty-hm-pill ty-hm-ok" : "ty-hm-pill"}>{`${translate("mesh.dashaSyncClear", lang)}: ${fmtDasha(active.clientActiveMd, active.clientActiveAd, lang)} ↔ ${fmtDasha(active.memberActiveMd, active.memberActiveAd, lang)}`}</span>
+            <span className="ty-hm-pill">{translate("mesh.saturnStatusLabel", lang, { sign: getRashiName(active.saturnSignIndex, lang) })}</span>
           </div>
           <div className="ty-hm-split">
-            <DirectionCard heading={translate("mesh.clientToMember", lang)} known={active.memberLagnaKnown} tobUnknown={active.memberTobUnknown} moonHouse={active.clientToMemberMoonHouse} fallbackMoonSign={active.clientMoonSignIndex} overlays={active.clientToMemberOverlays} unknownMsg={translate("mesh.memberLagnaUnknown", lang)} saturnPhase={active.clientSaturnPhase} lang={lang} />
-            <DirectionCard heading={translate("mesh.memberToClient", lang)} known={active.clientLagnaKnown} tobUnknown={!active.clientLagnaKnown} moonHouse={active.memberToClientMoonHouse} fallbackMoonSign={active.memberMoonSignIndex} overlays={active.memberToClientOverlays} unknownMsg={translate("mesh.clientLagnaUnknown", lang)} saturnPhase={active.memberSaturnPhase} lang={lang} />
+            <DirectionCard heading={translate("mesh.clientToMember", lang)} known={active.memberLagnaKnown} tobUnknown={active.memberTobUnknown} moonHouse={active.clientToMemberMoonHouse} fallbackMoonSign={active.clientMoonSignIndex} overlays={active.clientToMemberOverlays} unknownMsg={translate("mesh.memberLagnaUnknown", lang)} dashaMd={active.clientActiveMd} dashaAd={active.clientActiveAd} saturnPhase={active.clientSaturnPhase} saturnSignIndex={active.saturnSignIndex} lang={lang} />
+            <DirectionCard heading={translate("mesh.memberToClient", lang)} known={active.clientLagnaKnown} tobUnknown={!active.clientLagnaKnown} moonHouse={active.memberToClientMoonHouse} fallbackMoonSign={active.memberMoonSignIndex} overlays={active.memberToClientOverlays} unknownMsg={translate("mesh.clientLagnaUnknown", lang)} dashaMd={active.memberActiveMd} dashaAd={active.memberActiveAd} saturnPhase={active.memberSaturnPhase} saturnSignIndex={active.saturnSignIndex} lang={lang} />
           </div>
           <CauseEffectList active={active} lang={lang} />
         </> : null}

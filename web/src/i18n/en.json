@@ -975,6 +975,15 @@
     "causeDasha": "Shared/Cross MD-AD",
     "causeSatClient": "Client: {{phase}}",
     "causeSatMember": "{{relation}}: {{phase}}",
+    "causeConjPair": "Client {{from}} ↔ {{relation}} {{to}} ({{orb}}° ≤ 5.0°)",
+    "causeDrishtiPair": "{{from}} H{{house}} Drishti → {{to}}",
+    "causeDashaPair": "Client {{cDasha}} ↔ {{relation}} {{mDasha}}",
+    "saturnStatusLabel": "Saturn ({{sign}})",
+    "evalDateLabel": "Evaluated",
+    "dashaSyncClear": "MD/AD Timing",
+    "sisterCheckTitle": "3rd/11th Sister (Mars / Mercury)",
+    "ceDrishtiPair": "{{from}} casts a Parashari {{house}}th-house aspect onto {{to}}, sustaining guidance and coordination.",
+    "ceSatClear": "Outside Sade Sati and Ashtama Shani on this date.",
     "noCauses": "No acute cross-chart triggers at this evaluation date."
   }
 }

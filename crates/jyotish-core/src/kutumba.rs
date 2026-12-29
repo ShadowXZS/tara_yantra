@@ -126,6 +126,7 @@ pub fn compute_kutumba_house_mesh(req: &KutumbaRequest) -> Result<Vec<HouseMeshP
 fn build_member_kundalis(req: &KutumbaRequest) -> Vec<MemberKundaliRecord> {
     req.members.iter().map(|m| {
         let (tob, mo) = (m.input.birth_time_approximate, m.grahas.iter().find(|g| g.graha == GrahaId::Moon));
+        let (nak, pada) = mo.map_or((0, 1), |g| moon_nakshatra_pada(g.longitude_deg));
         let su_sign = m.grahas.iter().find(|g| g.graha == GrahaId::Sun).map_or(0, |g| g.sign_index % 12);
         let dasha = mo.and_then(|g| lookup_vimshottari_at(g.longitude_deg, m.julian_day_ut, req.target_jd_ut).ok());
         let relation = req.edges.iter().find(|e| e.from_id == m.input.client_id && e.to_id == req.primary_id).map(|e| e.relation);
@@ -133,7 +134,7 @@ fn build_member_kundalis(req: &KutumbaRequest) -> Vec<MemberKundaliRecord> {
             member_id: m.input.client_id.clone(), relation, is_primary: m.input.client_id == req.primary_id, tob_unknown: tob,
             lagna_deg: (!tob).then_some(m.ascendant_deg), lagna_sign_index: (!tob).then(|| sign_index(m.ascendant_deg)),
             moon_sign_index: mo.map_or(0, |g| g.sign_index % 12), sun_sign_index: su_sign,
-            moon_nakshatra_index: mo.map_or(0, |g| g.nakshatra_index), moon_pada: mo.map_or(1, |g| g.pada), rashi_nakshatra_fallback: tob,
+            moon_nakshatra_index: nak, moon_pada: pada, rashi_nakshatra_fallback: tob,
             active_md: dasha.as_ref().and_then(|d| d.mahadasha.lord), active_ad: dasha.as_ref().and_then(|d| d.antardasha.lord),
             graha_signs: m.grahas.iter().map(|g| GrahaSignEntry { graha: g.graha, sign_index: g.sign_index % 12 }).collect(),
         }
@@ -147,37 +148,36 @@ fn build_house_mesh(req: &KutumbaRequest, saturn_now: u8) -> Vec<HouseMeshPair> 
         let rel = req.edges.iter().find(|e| e.from_id == mem.input.client_id && e.to_id == req.primary_id).map_or(ImmediateRelation::Sister, |e| e.relation);
         let (m_known, m_lagna, m_moon) = (!mem.input.birth_time_approximate, sign_index(mem.ascendant_deg), moon_sign(mem));
         let (c2m_moon, m2c_moon) = (m_known.then(|| relative_house_overlay(c_moon, m_lagna)), c_known.then(|| relative_house_overlay(m_moon, c_lagna)));
-        let c2m_ov = if m_known { mesh_overlays(client, m_lagna) } else { Vec::new() };
-        let m2c_ov = if c_known { mesh_overlays(mem, c_lagna) } else { Vec::new() };
-        let (conj, dr_cnt) = (count_tight_conj(client, mem), (cross_chart_drishti(client, mem).len() + cross_chart_drishti(mem, client).len()).min(255) as u8);
-        let (ripple, m_phase) = (dasha_ripple_opt(client, mem, req.target_jd_ut).is_some_and(|r| r.active_signal), evaluate_saturn_phase(m_moon, saturn_now).map(saturn_phase_name));
-        let cause_effects = build_cause_effects(rel, c2m_moon, m2c_moon, conj, dr_cnt, ripple, c_phase, m_phase);
+        let (c2m_ov, m2c_ov) = (if m_known { mesh_overlays(client, m_lagna) } else { Vec::new() }, if c_known { mesh_overlays(mem, c_lagna) } else { Vec::new() });
+        let (conjs, dr_c2m, dr_m2c) = (find_tight_conj(client, mem), cross_chart_drishti(client, mem), cross_chart_drishti(mem, client));
+        let (conj, dr_cnt) = (conjs.len().min(255) as u8, (dr_c2m.len() + dr_m2c.len()).min(255) as u8);
+        let (ripple_opt, m_phase) = (dasha_ripple_opt(client, mem, req.target_jd_ut), evaluate_saturn_phase(m_moon, saturn_now).map(saturn_phase_name));
+        let ripple = ripple_opt.as_ref().is_some_and(|r| r.active_signal);
+        let cause_effects = build_cause_effects(rel, (c2m_moon, m2c_moon), &conjs, (&dr_c2m, &dr_m2c), ripple_opt.as_ref(), (c_phase, m_phase));
         HouseMeshPair { member_id: mem.input.client_id.clone(), relation: rel, client_lagna_known: c_known, member_lagna_known: m_known, client_to_member_moon_house: c2m_moon, member_to_client_moon_house: m2c_moon, client_to_member_overlays: c2m_ov, member_to_client_overlays: m2c_ov, tight_conjunction_count: conj, drishti_count: dr_cnt, active_dasha_ripple: ripple, client_saturn_phase: c_phase.map(str::to_string), member_saturn_phase: m_phase.map(str::to_string), cause_effects }
     }).collect()
 }
 fn mesh_overlays(from: &ChartOutput, to_lagna: u8) -> Vec<MeshGrahaHouse> { from.grahas.iter().map(|g| MeshGrahaHouse { graha: g.graha, sign_index: g.sign_index % 12, target_house: relative_house_overlay(g.sign_index, to_lagna) }).collect() }
-fn count_tight_conj(a: &ChartOutput, b: &ChartOutput) -> u8 { a.grahas.iter().flat_map(|ga| b.grahas.iter().filter(move |gb| circular_orb_deg(ga.longitude_deg, gb.longitude_deg) <= CONJ_ORB_DEG)).count().min(255) as u8 }
+fn find_tight_conj(a: &ChartOutput, b: &ChartOutput) -> Vec<TightConjunction> { let mut out = Vec::new(); for ga in &a.grahas { for gb in &b.grahas { let orb = circular_orb_deg(ga.longitude_deg, gb.longitude_deg); if orb <= CONJ_ORB_DEG { out.push(TightConjunction { from_graha: ga.graha, to_graha: gb.graha, orb_deg: orb }); } } } out.sort_by(|x, y| x.orb_deg.partial_cmp(&y.orb_deg).unwrap_or(std::cmp::Ordering::Equal)); out }
 fn saturn_phase_name(p: SaturnTransitPhase) -> &'static str { match p { SaturnTransitPhase::SadeSatiRising => "SadeSatiRising", SaturnTransitPhase::SadeSatiPeak => "SadeSatiPeak", SaturnTransitPhase::SadeSatiSetting => "SadeSatiSetting", SaturnTransitPhase::AshtamaShani => "AshtamaShani" } }
-fn build_cause_effects(rel: ImmediateRelation, c2m: Option<u8>, m2c: Option<u8>, conj: u8, dr: u8, ripple: bool, cp: Option<&str>, mp: Option<&str>) -> Vec<CauseEffectEntry> {
+fn build_cause_effects(rel: ImmediateRelation, moons: (Option<u8>, Option<u8>), conjs: &[TightConjunction], drs: (&[CrossChartDrishti], &[CrossChartDrishti]), ripple: Option<&DashaRipple>, phases: (Option<&str>, Option<&str>)) -> Vec<CauseEffectEntry> {
     let mut out = Vec::new();
     let push = |out: &mut Vec<CauseEffectEntry>, dir, kind: &str, cause: String, h, meaning: String| out.push(CauseEffectEntry { direction: dir, cause_kind: kind.into(), astrological_cause: cause, target_house: h, target_relation: rel, plain_meaning: meaning });
-    if let Some(h) = c2m { push(&mut out, HouseMeshDirection::ClientToMember, "houseOverlay", format!("Client Moon -> H{h}"), Some(h), format!("Client Moon activates {rel:?}'s House {h} priorities.")); }
-    if let Some(h) = m2c { push(&mut out, HouseMeshDirection::MemberToClient, "houseOverlay", format!("{rel:?} Moon -> H{h}"), Some(h), format!("{rel:?}'s Moon shapes Client's House {h} experience.")); }
-    if conj > 0 { push(&mut out, HouseMeshDirection::ClientToMember, "conjunction", format!("{conj} tight orb(s) <= 5.0°"), None, "Close cross-chart planetary contact amplifies shared events.".into()); }
-    if dr > 0 { push(&mut out, HouseMeshDirection::MemberToClient, "drishti", format!("{dr} Parashari Drishti link(s)"), None, "Mutual aspects sustain active communication and guidance.".into()); }
-    if ripple { push(&mut out, HouseMeshDirection::ClientToMember, "dashaRipple", "Shared/Cross MD-AD".into(), None, "Synchronized life-chapter timing links decisions at home.".into()); }
-    if let Some(p) = cp { push(&mut out, HouseMeshDirection::ClientToMember, "saturnTransit", format!("Client {p}"), None, "Client's Saturn cycle requires steady family pacing.".into()); }
-    if let Some(p) = mp { push(&mut out, HouseMeshDirection::MemberToClient, "saturnTransit", format!("{rel:?} {p}"), None, format!("{rel:?}'s Saturn cycle invites calm household support.")); }
+    if let Some(h) = moons.0 { push(&mut out, HouseMeshDirection::ClientToMember, "houseOverlay", format!("Client Moon -> H{h}"), Some(h), format!("Client Moon activates {rel:?}'s House {h} priorities.")); } if let Some(h) = moons.1 { push(&mut out, HouseMeshDirection::MemberToClient, "houseOverlay", format!("{rel:?} Moon -> H{h}"), Some(h), format!("{rel:?}'s Moon shapes Client's House {h} experience.")); }
+    for c in conjs { push(&mut out, HouseMeshDirection::ClientToMember, "conjunction", format!("Client {:?} <-> {rel:?} {:?} ({:.1}° <= 5.0°)", c.from_graha, c.to_graha, c.orb_deg), None, "Close cross-chart planetary contact amplifies shared events.".into()); }
+    for d in drs.0 { push(&mut out, HouseMeshDirection::ClientToMember, "drishti", format!("Client {:?} {}th Drishti -> {rel:?} {:?}", d.from_graha, d.aspect_house, d.to_graha), Some(d.aspect_house), "Parashari Drishti sustains active guidance and alignment.".into()); }
+    for d in drs.1 { push(&mut out, HouseMeshDirection::MemberToClient, "drishti", format!("{rel:?} {:?} {}th Drishti -> Client {:?}", d.from_graha, d.aspect_house, d.to_graha), Some(d.aspect_house), "Parashari Drishti sustains mutual communication and support.".into()); }
+    if let Some(r) = ripple.filter(|r| r.active_signal) { push(&mut out, HouseMeshDirection::ClientToMember, "dashaRipple", format!("Client {:?} MD <-> {rel:?} {:?} MD", r.from_md, r.to_md), None, "Synchronized life-chapter timing links decisions at home.".into()); }
+    if let Some(p) = phases.0 { push(&mut out, HouseMeshDirection::ClientToMember, "saturnTransit", format!("Client {p}"), None, "Client's Saturn cycle requires steady family pacing.".into()); }
+    if let Some(p) = phases.1 { push(&mut out, HouseMeshDirection::MemberToClient, "saturnTransit", format!("{rel:?} {p}"), None, format!("{rel:?}'s Saturn cycle invites calm household support.")); }
     out
 }
 fn build_matrix(req: &KutumbaRequest) -> Vec<DirectedImpactEdge> {
     let mut out = Vec::with_capacity(req.members.len().saturating_mul(req.members.len().saturating_sub(1)));
-    for a in &req.members {
-        for b in req.members.iter().filter(|b| b.input.client_id != a.input.client_id) {
-            let rel = req.edges.iter().find(|e| e.from_id == a.input.client_id && e.to_id == b.input.client_id).map(|e| e.relation);
-            out.push(build_directed_edge(a, b, rel, req.target_jd_ut));
-        }
-    }
+    for a in &req.members { for b in req.members.iter().filter(|b| b.input.client_id != a.input.client_id) {
+        let rel = req.edges.iter().find(|e| e.from_id == a.input.client_id && e.to_id == b.input.client_id).map(|e| e.relation);
+        out.push(build_directed_edge(a, b, rel, req.target_jd_ut));
+    } }
     out
 }
 fn build_directed_edge(a: &ChartOutput, b: &ChartOutput, relation: Option<ImmediateRelation>, target_jd: f64) -> DirectedImpactEdge {
@@ -241,10 +241,10 @@ fn saturn_sign_at(eph: &Ephemeris, jd_ut: f64) -> Result<u8, DomainError> { Ok(s
 fn parse_cal_date(raw: &str) -> Result<CalendarDate, DomainError> {
     let mut p = raw.trim().split('-');
     let (Some(ys), Some(ms), Some(ds), None) = (p.next(), p.next(), p.next(), p.next()) else { return Err(err_with(DomainErrorCode::InvalidInput, "expected YYYY-MM-DD", "birthDateIso")); };
-    let bad = |f| err_with(DomainErrorCode::InvalidInput, f, "birthDateIso");
-    Ok(CalendarDate { year: ys.parse().map_err(|_| bad("bad year"))?, month: ms.parse().map_err(|_| bad("bad month"))?, day: ds.parse().map_err(|_| bad("bad day"))? })
+    let bad = |f| err_with(DomainErrorCode::InvalidInput, f, "birthDateIso"); Ok(CalendarDate { year: ys.parse().map_err(|_| bad("bad year"))?, month: ms.parse().map_err(|_| bad("bad month"))?, day: ds.parse().map_err(|_| bad("bad day"))? })
 }
 fn dasha_valence(lord: GrahaId) -> i8 { match lord { GrahaId::Jupiter | GrahaId::Venus | GrahaId::Mercury | GrahaId::Moon => 1, GrahaId::Saturn | GrahaId::Mars | GrahaId::Rahu | GrahaId::Ketu => -1, GrahaId::Sun => 0 } }
+fn moon_nakshatra_pada(lon_deg: f64) -> (u8, u8) { let l = lon_deg.rem_euclid(360.0); (((l / (360.0 / 27.0)).floor() as u8) % 27, (((l / (360.0 / 108.0)).floor() as u8) % 4) + 1) }
 fn moon_sign(chart: &ChartOutput) -> u8 { chart.grahas.iter().find(|g| g.graha == GrahaId::Moon).map_or(0, |g| g.sign_index % 12) }
 fn graha_lon(chart: &ChartOutput, graha: GrahaId) -> Option<f64> { chart.grahas.iter().find(|g| g.graha == graha).map(|g| g.longitude_deg) }
 fn err_with(code: DomainErrorCode, msg: impl Into<String>, field: &'static str) -> DomainError { DomainError { code, message: msg.into(), field: Some(field.to_string()) } }

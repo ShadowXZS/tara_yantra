@@ -564,3 +564,68 @@ fn house_mesh_computes_bidirectional_asymmetry_orb_drishti_saturn_and_cause_effe
     assert!(!mom_pair.member_to_client_overlays.is_empty());
     assert_eq!(mom_pair.member_saturn_phase.as_deref(), Some("AshtamaShani"));
 }
+
+#[test]
+fn member_kundali_nakshatra_pada_and_mesh_details_derive_from_moon_longitude() {
+    let mut client = compute_chart(&mk_input("client", "1990-05-15", "08:30:00")).expect("client");
+    let mut sister = compute_chart(&mk_input("sister", "1996-08-24", "07:05:00")).expect("sister");
+
+    // Force client Moon to 21.8° Pisces (351.8° => Revati index 26, pada 2) with intentionally stale nakshatra/pada!
+    if let Some(m) = client.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon) {
+        m.longitude_deg = 351.8;
+        m.sign_index = 11;
+        m.degree_in_sign = 21.8;
+        m.nakshatra_index = 3; // stale Rohini!
+        m.pada = 4; // stale pada!
+    }
+    if let Some(mars) = client.grahas.iter_mut().find(|g| g.graha == GrahaId::Mars) {
+        mars.sign_index = 0;
+        mars.longitude_deg = 12.0;
+    }
+    // Sister Moon at 353.0° (1.2° circular orb <= 5.0° from client Moon) & Jupiter in Gemini (3 => 4th from Mars)
+    if let Some(m) = sister.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon) {
+        m.longitude_deg = 353.0;
+        m.sign_index = 11;
+        m.degree_in_sign = 23.0;
+        m.nakshatra_index = 3; // stale Rohini!
+        m.pada = 1; // stale pada!
+    }
+    if let Some(j) = sister.grahas.iter_mut().find(|g| g.graha == GrahaId::Jupiter) {
+        j.sign_index = 3;
+        j.longitude_deg = 98.0;
+    }
+
+    let req = KutumbaRequest {
+        primary_id: "client".into(),
+        members: vec![client, sister],
+        edges: vec![mk_edge("es", "sister", "client", ImmediateRelation::Sister, None)],
+        target_jd_ut: 2461403.0, // Saturn in Pisces (11)
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("phase 2 kutumba report");
+
+    let c_k = report.member_kundalis.iter().find(|k| k.member_id == "client").expect("client k");
+    let s_k = report.member_kundalis.iter().find(|k| k.member_id == "sister").expect("sister k");
+    // 351.8° -> Revati (26), pada 2; 353.0° -> Revati (26), pada 2 (never stale Rohini 3!)
+    assert_eq!(c_k.moon_sign_index, 11);
+    assert_eq!(c_k.moon_nakshatra_index, 26);
+    assert_eq!(c_k.moon_pada, 2);
+    assert_eq!(s_k.moon_sign_index, 11);
+    assert_eq!(s_k.moon_nakshatra_index, 26);
+    assert_eq!(s_k.moon_pada, 2);
+
+    // Sade Sati status matches across saturn_statuses AND house_mesh
+    let c_sat = report.saturn_statuses.iter().find(|s| s.member_id == "client").expect("c sat");
+    let s_sat = report.saturn_statuses.iter().find(|s| s.member_id == "sister").expect("s sat");
+    assert_eq!(c_sat.phase, Some(SaturnTransitPhase::SadeSatiPeak));
+    assert_eq!(s_sat.phase, Some(SaturnTransitPhase::SadeSatiPeak));
+    let pair = report.house_mesh.iter().find(|p| p.member_id == "sister").expect("sister pair");
+    assert_eq!(pair.client_saturn_phase.as_deref(), Some("SadeSatiPeak"));
+    assert_eq!(pair.member_saturn_phase.as_deref(), Some("SadeSatiPeak"));
+
+    // Cause & Effect explicitly names planets, orbs, Parashari Drishti aspect house, and active Dasha!
+    assert!(pair.cause_effects.iter().any(|c| c.cause_kind == "conjunction" && c.astrological_cause.contains("Moon") && c.astrological_cause.contains("1.2°")), "conj cause missing planet/orb");
+    assert!(pair.cause_effects.iter().any(|c| c.cause_kind == "drishti" && c.astrological_cause.contains("Mars") && c.astrological_cause.contains("4")), "drishti cause missing planet/house");
+    let sat_ce = pair.cause_effects.iter().find(|c| c.cause_kind == "saturnTransit").expect("saturn");
+    assert!(sat_ce.astrological_cause.contains("SadeSatiPeak"));
+}

@@ -975,6 +975,15 @@
     "causeDasha": "ಹಂಚಿದ ದಶಾ / ಅಂತರ್ದಶಾ",
     "causeSatClient": "ಗ್ರಾಹಕರು: {{phase}}",
     "causeSatMember": "{{relation}}: {{phase}}",
+    "causeConjPair": "ಗ್ರಾಹಕರು {{from}} ↔ {{relation}} {{to}} ({{orb}}° ≤ 5.0°)",
+    "causeDrishtiPair": "{{from}} ಭಾವ {{house}} ದೃಷ್ಟಿ → {{to}}",
+    "causeDashaPair": "ಗ್ರಾಹಕರು {{cDasha}} ↔ {{relation}} {{mDasha}}",
+    "saturnStatusLabel": "ಶನಿ ({{sign}})",
+    "evalDateLabel": "ಮೌಲ್ಯಮಾಪನ",
+    "dashaSyncClear": "ದಶಾ / ಅಂತರ್ದಶಾ ಸಮಯ",
+    "sisterCheckTitle": "3/11ನೇ ಭಾವ ಸಹೋದರಿ (ಕುಜ / ಬುಧ)",
+    "ceDrishtiPair": "{{from}} ಗ್ರಹವು {{to}} ಮೇಲೆ {{house}}ನೇ ಭಾವ ದೃಷ್ಟಿ ಬೀರಿ ಮಾರ್ಗದರ್ಶನ ಮತ್ತು ಸಮನ್ವಯ ನೀಡುತ್ತದೆ.",
+    "ceSatClear": "ಈ ದಿನಾಂಕದಲ್ಲಿ ಸಾಡೆ ಸಾತಿ ಮತ್ತು ಅಷ್ಟಮ ಶನಿ ಅವಧಿಯಿಂದ ಹೊರಗಿದೆ.",
     "noCauses": "ಈ ದಿನಾಂಕದಲ್ಲಿ ತೀವ್ರ ಪರಸ್ಪರ ಸಂಕೇತಗಳಿಲ್ಲ."
   }
 }

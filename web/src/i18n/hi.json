@@ -975,6 +975,15 @@
     "causeDasha": "साझा दशा / अंतर्दशा",
     "causeSatClient": "जातक: {{phase}}",
     "causeSatMember": "{{relation}}: {{phase}}",
+    "causeConjPair": "जातक {{from}} ↔ {{relation}} {{to}} ({{orb}}° ≤ 5.0°)",
+    "causeDrishtiPair": "{{from}} भाव {{house}} दृष्टि → {{to}}",
+    "causeDashaPair": "जातक {{cDasha}} ↔ {{relation}} {{mDasha}}",
+    "saturnStatusLabel": "शनि ({{sign}})",
+    "evalDateLabel": "मूल्यांकन",
+    "dashaSyncClear": "दशा / अंतर्दशा समय",
+    "sisterCheckTitle": "3/11वां भाव बहन (मंगल / बुध)",
+    "ceDrishtiPair": "{{from}} ग्रह {{to}} पर {{house}}वें भाव दृष्टि डालकर मार्गदर्शन और समन्वय देता है।",
+    "ceSatClear": "इस तिथि पर साढ़ेसाती और अष्टम शनि अवधि से बाहर है।",
     "noCauses": "इस तिथि पर कोई तीव्र पारस्परिक संकेत नहीं है।"
   }
 }

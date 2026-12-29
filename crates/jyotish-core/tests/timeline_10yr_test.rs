@@ -48,7 +48,7 @@ fn decade_timeline_covers_full_10_year_span_within_cap() {
     for event in &span.events {
         assert!(event.iso_date >= span.anchor_iso_date);
         assert!(event.iso_date <= span.end_iso_date);
-        assert!(event.iso_date <= MAX_TIMELINE_ISO_DATE.to_string());
+        assert!(event.iso_date.as_str() <= MAX_TIMELINE_ISO_DATE);
         assert_eq!(event.display_date, format_display_date(&event.iso_date));
         assert_eq!(event.iso_date.len(), 10);
         assert_eq!(event.display_date.len(), 10);

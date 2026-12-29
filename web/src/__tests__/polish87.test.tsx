@@ -1,7 +1,8 @@
+/// <reference types="vite/client" />
 import { renderToStaticMarkup } from "react-dom/server";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { readTextForTest } from "./loadWasmForTest";
+const motionCss = await readTextForTest("../styles/motion.css");
 import en from "../i18n/en.json";
 import hi from "../i18n/hi.json";
 import kn from "../i18n/kn.json";
@@ -195,7 +196,7 @@ describe("Phase 8.7 — Event-Only Kundali Animation Parity (North & South)", ()
   });
 
   it("disables all chart edge-lighting animations in @media print", () => {
-    const css = readFileSync(resolve(process.cwd(), "src/styles/motion.css"), "utf8");
+    const css = motionCss;
     const printIdx = css.indexOf("@media print");
     expect(printIdx).toBeGreaterThan(-1);
     const printBlock = css.slice(printIdx);

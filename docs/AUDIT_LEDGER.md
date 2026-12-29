@@ -166,3 +166,54 @@
 - `cargo test --workspace && npm --prefix web test -- --run`: **`exit 0`** (`77/77` Rust + **`29/29` test files, `236/236` Vitest tests**).
 - `wasm-pack build crates/jyotish-core --target web --out-dir ../../web/src/wasm/pkg && npm --prefix web run build`: **`exit 0`** (`917.51 kB` WASM / `405.85 kB` gzip).
 - Backend / Telemetry / Secrets / Auth: **`N/A`** (zero-backend, local-first client-side WASM architecture).
+
+
+---
+
+## 7. Phase 5 — Dead-Code Removal, Helper Consolidation & Final Release Gate (`2026-12-29`)
+
+> Enforcing `.antigravity/rules/04-code-auditor.md`, `.antigravity/rules/01-software-architect.md`, and `.antigravity/rules/40-acceptance-readiness-verifier.md` under `antigravityrules.md` and `Agents.md`.
+
+### 7.1 Dead Code, Unused Dependencies & Compiler Warnings Removed
+| ID | Category | Target | Action Taken |
+| :--- | :--- | :--- | :--- |
+| `P5-01` | Unused Runtime Dependency | `web/package.json`, `web/package-lock.json` | Removed unused `"apache-arrow": "^21.2.0"` (and 5 transitive packages including `@types/node`, `flatbuffers`, `json-with-bigint`, `tslib`, `undici-types`) offline; zero `apache-arrow` imports in `web/src/`. Runtime deps are now strictly `react` and `react-dom`. |
+| `P5-02` | Test Node Coupling Removal | `web/src/__tests__/loadWasmForTest.ts`, `polish84b.test.tsx`, `polish87.test.tsx`, `polish816*.test.tsx` | Added shared `loadWasmForTest` / `readTextForTest` helper using `import.meta.url` + dynamic `import(/* @vite-ignore */ "node:fs")` (matching `printEngine.test.tsx`), eliminating static `node:fs`/`node:path`/`process.cwd()` coupling across 6 Vitest files so `tsc --noEmit` passes with zero `@types/node`. |
+| `P5-03` | Dead Export / Unused Import | `web/src/print/pdfExport.ts`, `web/src/__tests__/polish85d.test.tsx` | Removed unreferenced `PDF_API_KEY_NOT_CONFIGURED` export and its unused import (`TS6133`). |
+| `P5-04` | Rust Clippy Warnings | `crates/jyotish-core/src/kutumba.rs`, `tests/timeline_10yr_test.rs`, `tests/panchang_muhurta_test.rs`, `tests/kp_jaimini_varshaphal_test.rs` | Fixed `possible_missing_else` (`kutumba.rs:166`, kept at `250 LOC`), `cmp_owned` (`timeline_10yr_test.rs:51`), `len_zero` (`panchang_muhurta_test.rs:218`), and `manual_range_contains` (`kp_jaimini_varshaphal_test.rs:339`). Zero warnings under `cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings`. |
+
+### 7.2 Behavior-Preserving Refactor & Shared Helper Consolidation
+- Created pure TypeScript helper module `web/src/utils/clientNormalize.ts` (`132 LOC`, zero DOM/React/storage/network deps, all functions `<= 40 LOC`) consolidating:
+  - Date/time regexes & normalization (`DATE_ISO_RE`, `DMY_DATE_RE`, `TIME_24H_RE`, `normalizeDateIso`, `isRecord`, `strTrim`, `finNum`, `pickTrimmedString`, `pickFiniteNumber`)
+  - Canonical English astro & Lo Shu tables (`RASHI_NAMES_EN`, `NAKSHATRA_NAMES_EN`, `LO_SHU_PLANES`)
+  - Circular arc & house-overlay math (`normalizeDeg360`, `circularOrbDeg`, `relativeHouseOverlay`)
+  - Recursive personal-name PII redaction (`NAME_PII_KEY_RE`, `collectNameTokens`, `stripPersonalNamesRecursive`)
+- Refactored 9 modules to consume `clientNormalize.ts` without changing external behavior:
+  - `web/src/ai-prompt-prefixes/index.ts` (`109 -> 90 LOC`)
+  - `web/src/prompts/buildExportBundle.ts` (`198 -> 188 LOC`)
+  - `web/src/prompts/masterJyotishPrompt.ts` (`185 -> 150 LOC`)
+  - `web/src/ai/batchSummaryRunner.ts` (`140 -> 136 LOC`) — **also unified `resolveBirthSig` to reuse `buildChartBirthSignature(input.chart)`**, fixing a cache-key hash mismatch between batch generation and `AiSummariesPage.tsx`!
+  - `web/src/state/consultationStore.ts` (`246 LOC`, re-exports `circularOrbDeg` and `relativeHouseOverlay` for compatibility)
+  - `web/src/components/SouthIndianChart.tsx` (`141 LOC`), `web/src/components/kutumba/HouseholdKundaliStrip.tsx` (`142 LOC`), `web/src/components/inspector/HouseTabContent.tsx` (`150 LOC`), `web/src/pages/KutumbaPage.tsx` (`149 LOC`), `web/src/pages/NumerologyPage.tsx` (`148 LOC`), `web/src/workbenches/PrashnaAndRectifyBench.tsx` (`148 LOC`)
+- Unified `web/src/pages/AiSummariesPage.tsx` (`142 LOC`) to reuse `buildChartBirthSignature` from `aiSummaryCache.ts`.
+
+### 7.3 End-to-End Audit Checklist (`EN` / `KN` / `HI`, Privacy, PDF, Kutumba, Timeline, Muhurta)
+- **Strict Language Isolation (`EN` / `KN` / `HI`):** `851/851/851` identical keys in `en.json`/`kn.json`/`hi.json`; **0** real Latin leaks in `kn.json`/`hi.json` (excluding `{{placeholder}}` tokens and approved acronyms). Also fixed remaining script leaks:
+  - `KutumbaPage.tsx`: localized saved family cards' Lagna, Rashi, Nakshatra, and fallback Rashi/Nakshatra via `getRashiName` / `getNakshatraName`.
+  - `HouseTabContent.tsx`: localized `remedyGuardrails` classification (`REM_CLASS_LBL`) and `Kakshya` lord (`locKLord`) for `kn`/`hi`.
+- **`DD/MM/YYYY` Date Consistency:** Updated `NumerologyPage.tsx` header (`formatDDMMYYYY(live.dob)`) and `App.tsx` `VaultPane` `ShareActions` summary (`formatDDMMYYYY(chart.input.birthDateIso)`).
+- **Privacy & PDF Integrity:** Zero personal names in hydrated prompts, `AiInsightCard` prompts, batch prompts, or cache keys (`NAME_PII_KEY_RE` + `stripPersonalNamesRecursive`); unconfigured AI summaries omitted cleanly from PDFs (`hasConfiguredAiSummary`); Remedy Guardrail copy properly capitalized and localized; zero raw hex colors outside `tokens.css`/`print.css`; zero `console.log`/`debugger`/`TODO`/`@ts-ignore`/`any` in production source.
+- **Kutumba, Chart & Timeline Sync:** `Natal (Janma)` / `Current Transit (Gochara)` toggles verified across Client and Family Member charts; calling-card Nakshatras match expanded charts/tables; House Mesh Co-Relation uses exact asymmetric overlays and circular `<= 5.0°` wraparound orb with zero contradictions; 10-year Gochara/Dasha timeline (`timeline_10yr_test`: `6/6`) and 60-day / +1-year / 5-year-cap Muhurta scan verified.
+
+### 7.4 Final Size Ceilings & Verification Exit Gate
+- **LOC Ceilings:** `0` violations across entire repo (`crates/jyotish-core/src/*.rs <= 250 LOC`; `web/src/**/*.tsx <= 150 LOC`; domain/service/print/prompt/cache `<= 250 LOC`; `web/src/ai-prompt-prefixes/* <= 120 LOC`; every function `<= 40 LOC`; `0` inline `#[cfg(test)]` in `src/*.rs`).
+- **Rust Forbidden APIs:** `0` `std::fs`, `std::time`, `Instant::now`, `SystemTime`, `unsafe`, `.unwrap()`, `.expect()`, `panic!()`, or `todo!()` in `crates/jyotish-core/src/`.
+- **Commands Passed (`exit code 0`):**
+  - `cargo clippy -p jyotish-core --target wasm32-unknown-unknown --all-targets -- -D warnings` (0 warnings)
+  - `cargo check -p jyotish-core --tests && cargo check --target wasm32-unknown-unknown --all-targets`
+  - `cargo test --workspace` (`83/83`) & `cargo test -p jyotish-core --test timeline_10yr_test` (`6/6`)
+  - `npm --prefix web run typecheck` & `tsc -p web/tsconfig.json --noEmit --noUnusedLocals --noUnusedParameters` (0 errors)
+  - `npm --prefix web test -- --run` (`42/42` test files, `318/318` tests)
+  - `wasm-pack build crates/jyotish-core --target web --out-dir ../../web/src/wasm/pkg` (`946.94 kB` / `416.50 kB` gzip)
+  - `npm --prefix web run build` (`16.92 kB` CSS / `721.42 kB` JS / `208.97 kB` gzip — reduced from `724.90 kB` JS)
+- **Backend / Telemetry / Secrets / Auth:** `N/A` (zero-backend, local-first client-side WASM architecture).

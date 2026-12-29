@@ -11,7 +11,6 @@ import { SIDEBAR_PAGES, SidebarNav } from "../components/SidebarNav";
 import { AiSummariesPage, AI_SUMMARY_MODULES, buildModuleCacheKeyInput } from "../pages/AiSummariesPage";
 import { PrintReportSheet, PRINT_PRESETS } from "../print/PrintReportSheet";
 import {
-  PDF_API_KEY_NOT_CONFIGURED,
   buildPdfDocument,
   chartToPdfLines,
   getSectionMeaningGuide,

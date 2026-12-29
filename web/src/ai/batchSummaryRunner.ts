@@ -1,11 +1,15 @@
 /** Sequential, rate-safe batch AI summary runner across all 6 consultation modules. */
 import { AI_PROMPT_PREFIXES, buildPrefixedPrompt } from "../ai-prompt-prefixes";
-import { writeCachedAiSummary, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "./aiSummaryCache";
+import { buildChartBirthSignature, writeCachedAiSummary, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "./aiSummaryCache";
 import { generateLlmInsight, LLM_PROVIDERS } from "./llmClient";
 import { buildExportBundle, type ExportBundleInput } from "../prompts/buildExportBundle";
 import { getActiveExportFallback, notifyAiSummaryCacheUpdated } from "../state/consultationStore";
 import { getActiveByokConfig, isByokConfigured, type StorageLike } from "../storage/localPrefs";
 import type { Language } from "../types/contracts";
+import {
+  DATE_ISO_RE, normalizeDateIso,
+  pickFiniteNumber as pickNum, pickTrimmedString as pickStr,
+} from "../utils/clientNormalize";
 
 export const BATCH_SUMMARY_MODULES = [
   "kundali-chart", "marriage-match", "family-reading", "numerology", "panchang-muhurta", "vault-export",
@@ -34,15 +38,7 @@ const CACHE_MODULE_MAP: Readonly<Record<BatchSummaryModuleId, string>> = {
 };
 /** Module prefix constants sourced from `web/src/ai-prompt-prefixes/`. */
 export const BATCH_MODULE_PREFIXES: Readonly<Record<BatchSummaryModuleId, string>> = AI_PROMPT_PREFIXES;
-const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DMY_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const normDate = (raw?: string): string => { const s = (raw ?? "").trim(); const dmy = DMY_RE.exec(s); return DATE_ISO_RE.test(s) ? s : (dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : s); };
-const pickStr = (objs: readonly unknown[], keys: readonly string[]): string => { for (const o of objs) if (isRec(o)) for (const k of keys) if (typeof o[k] === "string" && o[k].trim()) return o[k].trim(); return ""; };
-const pickNum = (objs: readonly unknown[], keys: readonly string[]): number | null => {
-  for (const o of objs) if (isRec(o)) for (const k of keys) { const v = o[k]; if (typeof v === "number" && Number.isFinite(v)) return v; if (typeof v === "string" && v.trim() && Number.isFinite(Number(v.trim()))) return Number(v.trim()); }
-  return null;
-};
+const normDate = (raw?: string): string => { const norm = normalizeDateIso(raw ?? ""); return DATE_ISO_RE.test(norm) ? norm : ""; };
 const replaceItem = (items: readonly BatchModuleState[], next: BatchModuleState): readonly BatchModuleState[] => items.map((it) => (it.moduleId === next.moduleId ? next : it));
 const hasDataKeys = (input: ExportBundleInput | null | undefined): input is ExportBundleInput => Boolean(input && Object.keys(input).length > 0);
 /** Resolves explicit client input or falls back to the active consultation store snapshot. */
@@ -56,15 +52,15 @@ export function createInitialBatchState(): BatchRunState {
   return { status: "IDLE", items: BATCH_SUMMARY_MODULES.map((moduleId) => ({ moduleId, status: "Queued" })) };
 }
 function resolveBirthSig(input: ExportBundleInput | null | undefined): ChartBirthSignature {
-  const sources: readonly unknown[] = [input?.client, input?.activeClient, input?.chart?.input, input];
+  if (input?.chart) return buildChartBirthSignature(input.chart);
+  const sources: readonly unknown[] = [input?.client, input?.activeClient, input];
   const birthDateIso = normDate(pickStr(sources, ["birthDateIso", "dob", "dateOfBirth"]));
   const birthTimeLocal = pickStr(sources, ["birthTimeLocal", "tob", "timeOfBirth"]);
   const latitudeDeg = pickNum(sources, ["latitudeDeg", "lat", "latitude"]);
   const longitudeDeg = pickNum(sources, ["longitudeDeg", "lon", "lng", "longitude"]);
   const timezoneOffsetMinutes = pickNum(sources, ["timezoneOffsetMinutes", "tzOffsetMinutes", "tzOffset"]) ?? 330;
-  const tobUnknown = Boolean(input?.client?.birthTimeApproximate ?? input?.activeClient?.birthTimeApproximate ?? input?.chart?.input?.birthTimeApproximate);
-  const ayanamsha = input?.chart?.badge.ayanamsha ?? input?.chart?.input.ayanamsha ?? "Lahiri";
-  return { birthDateIso, birthTimeLocal, latitudeDeg, longitudeDeg, timezoneOffsetMinutes, ayanamsha, tobUnknown };
+  const tobUnknown = Boolean(input?.client?.birthTimeApproximate ?? input?.activeClient?.birthTimeApproximate);
+  return { birthDateIso, birthTimeLocal, latitudeDeg, longitudeDeg, timezoneOffsetMinutes, ayanamsha: "Lahiri", tobUnknown };
 }
 function checkPrerequisite(mod: BatchSummaryModuleId, input: ExportBundleInput | null | undefined, evalDate: string, lang: Language): string | null {
   if (!input) return "Client data not available.";

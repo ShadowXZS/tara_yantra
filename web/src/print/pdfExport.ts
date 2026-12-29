@@ -21,7 +21,6 @@ export interface DossierSections {
 }
 
 export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
-export const PDF_API_KEY_NOT_CONFIGURED = "API key not configured" as const;
 const A4_W = 595.28; const A4_H = 841.89; const CW = 1240; const CH = 1754;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];

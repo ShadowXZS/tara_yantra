@@ -3,6 +3,11 @@ import { buildDossierSections } from "../print/pdfExport";
 import { computeGocharaPositions, deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type ActiveClientProfile, type KutumbaMemberRecord } from "../state/consultationStore";
 import { computeActiveDashaInfo, getTransitStateAt, isValidIsoDate } from "../state/timeTravel";
 import type { ChartOutput, GrahaId, HouseCusp, Language, VargaSummary } from "../types/contracts";
+import {
+  DATE_ISO_RE, LO_SHU_PLANES, NAKSHATRA_NAMES_EN as NAKSHATRAS, RASHI_NAMES_EN as RASHIS, TIME_24H_RE,
+  isRecord as isRec, normalizeDateIso as normalizeDate, normalizeDeg360 as normDeg,
+  pickFiniteNumber as pickNum, pickTrimmedString as pickStr, strTrim,
+} from "../utils/clientNormalize";
 import { formatDDMMYYYY } from "../utils/dateFormat";
 
 export interface ExportClientRecord {
@@ -58,29 +63,14 @@ export type ExportBundleResult =
   | { readonly ok: false; readonly missingFields: readonly string[]; readonly reason: string; readonly issues: readonly string[] };
 
 const SECRET_KEY_RE = /^(api[_-]?key|authorization|auth[_-]?token|access[_-]?token|secret|password|keyhint)$/i;
-const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/; const DMY_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-const TIME_RE = /^\d{2}:\d{2}(?::\d{2})?$/;
-const LO_SHU_PLANES: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [
-  ["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]],
-  ["9-5-1", [9, 5, 1]], ["2-7-6", [2, 7, 6]], ["4-5-6", [4, 5, 6]], ["2-5-8", [2, 5, 8]],
-];
-const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
-const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
-const normDeg = (d: number): number => ((d % 360) + 360) % 360;
 const TOAST_MSGS: Readonly<Record<Language, { readonly ok: string; readonly warn: string; readonly missing: string; readonly leak: string }>> = {
   en: { ok: "Verified JSON & master prompt copied.", warn: "Cannot copy incomplete export. Missing:", missing: "Add required birth details before copying:", leak: "Export blocked by payload validation:" },
   kn: { ok: "ಪರಿಶೀಲಿಸಿದ JSON ಮತ್ತು ಪ್ರಾಂಪ್ಟ್ ನಕಲಿಸಲಾಗಿದೆ.", warn: "ಅಪೂರ್ಣ ರಫ್ತು ನಕಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಕೊರತೆ:", missing: "ನಕಲಿಸುವ ಮೊದಲು ಅಗತ್ಯ ಜನನ ವಿವರಗಳನ್ನು ಸೇರಿಸಿ:", leak: "ಪೇಲೋಡ್ ಪರಿಶೀಲನೆಯಿಂದ ರಫ್ತು ತಡೆಯಲಾಗಿದೆ:" },
   hi: { ok: "सत्यापित JSON और प्रॉम्प्ट कॉपी किए गए।", warn: "अपूर्ण निर्यात कॉपी नहीं किया जा सकता। अभाव:", missing: "कॉपी करने से पहले आवश्यक जन्म विवरण जोड़ें:", leak: "पेलोड सत्यापन द्वारा निर्यात रोका गया:" },
 };
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const dSum = (s: string): number => s.replace(/\D/g, "").split("").reduce((a, c) => a + Number(c), 0);
 const reduceRoot = (n: number): number => { let v = Math.abs(Math.trunc(n)); while (v > 9) v = dSum(String(v)); return v; };
 const asCleanObj = (v: unknown): Record<string, unknown> => (isRec(v) ? (stripSecrets(v) as Record<string, unknown>) : {});
-const strTrim = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const finNum = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) ? v : (typeof v === "string" && v.trim() && Number.isFinite(Number(v.trim())) ? Number(v.trim()) : null);
-const normalizeDate = (raw: string): string => { const s = raw.trim(); const dmy = DMY_RE.exec(s); return DATE_RE.test(s) ? s : (dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : s); };
-const pickStr = (sources: readonly unknown[], keys: readonly string[]): string => { for (const src of sources) if (isRec(src)) for (const k of keys) { const v = strTrim(src[k]); if (v) return v; } return ""; };
-const pickNum = (sources: readonly unknown[], keys: readonly string[]): number | null => { for (const src of sources) if (isRec(src)) for (const k of keys) { const v = finNum(src[k]); if (v !== null) return v; } return null; };
 export function stripSecrets(value: unknown, depth = 0): unknown {
   if (depth > 6 || value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map((item) => stripSecrets(item, depth + 1));
@@ -98,8 +88,8 @@ function resolveClient(input: ExportBundleInput, lang: Language): { readonly cli
   const longitudeDeg = pickNum(sources, ["longitudeDeg", "lon", "lng", "longitude"]);
   const tz = pickNum(sources, ["timezoneOffsetMinutes", "tzOffsetMinutes", "tzOffset"]) ?? 330;
   const missing: string[] = [];
-  if (!DATE_RE.test(birthDateIso) || !isValidIsoDate(birthDateIso)) missing.push("birthDateIso");
-  if (!TIME_RE.test(birthTimeLocal)) missing.push("birthTimeLocal");
+  if (!DATE_ISO_RE.test(birthDateIso) || !isValidIsoDate(birthDateIso)) missing.push("birthDateIso");
+  if (!TIME_24H_RE.test(birthTimeLocal)) missing.push("birthTimeLocal");
   if (!placeLabel) missing.push("placeLabel");
   if (latitudeDeg === null) missing.push("latitudeDeg");
   if (longitudeDeg === null) missing.push("longitudeDeg");
@@ -132,7 +122,7 @@ function buildChartSection(chart: ChartOutput | null | undefined): ExportChartSe
   };
 }
 function buildNumerologySection(client: ExportClientRecord, evalDate: string, override: unknown): Record<string, unknown> {
-  const m = DATE_RE.exec(client.birthDateIso); const em = DATE_RE.exec(evalDate);
+  const m = DATE_ISO_RE.exec(client.birthDateIso); const em = DATE_ISO_RE.exec(evalDate);
   const day = m ? Number(m[3]) : 1; const mon = m ? Number(m[2]) : 1; const yr = m ? Number(m[1]) : 2000;
   const rawTotal = m ? dSum(`${m[1]}${m[2]}${m[3]}`) : 0;
   const masters = [day, rawTotal].filter((n) => n === 11 || n === 22 || n === 33);

@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import mainSrc from "./../main.tsx?raw";
-const motionCss = readFileSync(resolve(process.cwd(), "src/styles/motion.css"), "utf8");
+import { readTextForTest } from "./loadWasmForTest";
+const motionCss = await readTextForTest("../styles/motion.css");
 import onboardingSrc from "./../components/OnboardingForm.tsx?raw";
 import sidebarSrc from "./../components/SidebarNav.tsx?raw";
 import southSrc from "./../components/SouthIndianChart.tsx?raw";

@@ -2,8 +2,7 @@
 //! Enforces strict 6-role cap (`Father | Mother | Son | Daughter | Wife | Sister`) and `from_id != to_id`.
 use crate::contracts::{Ayanamsha, CauseEffectEntry, ChartOutput, DomainError, DomainErrorCode, FamilyImpactEdge, GrahaId, GrahaSignEntry, HouseMeshDirection, HouseMeshPair, ImmediateRelation, MeshGrahaHouse};
 use crate::dashas::{lookup_vimshottari_at, DAYS_PER_YEAR};
-use crate::ephemeris::build_moshier_config; use crate::houses::sign_index; use crate::kp::sign_lord;
-use crate::numerology::{compute_lo_shu_grid, CalendarDate, LO_SHU_GRID};
+use crate::ephemeris::build_moshier_config; use crate::houses::sign_index; use crate::kp::sign_lord; use crate::numerology::{compute_lo_shu_grid, CalendarDate, LO_SHU_GRID};
 use serde::{Deserialize, Serialize}; use swisseph::{Body, CalcFlags, Ephemeris};
 const CONJ_ORB_DEG: f64 = 5.0; const HEATMAP_YEARS: usize = 20; const SID_FLAGS: CalcFlags = CalcFlags::MOSEPH.union(CalcFlags::SIDEREAL);
 const PLANES: [(&str, [u8; 3]); 8] = [("4-9-2", [4, 9, 2]), ("3-5-7", [3, 5, 7]), ("8-1-6", [8, 1, 6]), ("4-3-8", [4, 3, 8]), ("9-5-1", [9, 5, 1]), ("2-7-6", [2, 7, 6]), ("4-5-6", [4, 5, 6]), ("2-5-8", [2, 5, 8])];
@@ -163,7 +162,8 @@ fn saturn_phase_name(p: SaturnTransitPhase) -> &'static str { match p { SaturnTr
 fn build_cause_effects(rel: ImmediateRelation, moons: (Option<u8>, Option<u8>), conjs: &[TightConjunction], drs: (&[CrossChartDrishti], &[CrossChartDrishti]), ripple: Option<&DashaRipple>, phases: (Option<&str>, Option<&str>)) -> Vec<CauseEffectEntry> {
     let mut out = Vec::new();
     let push = |out: &mut Vec<CauseEffectEntry>, dir, kind: &str, cause: String, h, meaning: String| out.push(CauseEffectEntry { direction: dir, cause_kind: kind.into(), astrological_cause: cause, target_house: h, target_relation: rel, plain_meaning: meaning });
-    if let Some(h) = moons.0 { push(&mut out, HouseMeshDirection::ClientToMember, "houseOverlay", format!("Client Moon -> H{h}"), Some(h), format!("Client Moon activates {rel:?}'s House {h} priorities.")); } if let Some(h) = moons.1 { push(&mut out, HouseMeshDirection::MemberToClient, "houseOverlay", format!("{rel:?} Moon -> H{h}"), Some(h), format!("{rel:?}'s Moon shapes Client's House {h} experience.")); }
+    if let Some(h) = moons.0 { push(&mut out, HouseMeshDirection::ClientToMember, "houseOverlay", format!("Client Moon -> H{h}"), Some(h), format!("Client Moon activates {rel:?}'s House {h} priorities.")); }
+    if let Some(h) = moons.1 { push(&mut out, HouseMeshDirection::MemberToClient, "houseOverlay", format!("{rel:?} Moon -> H{h}"), Some(h), format!("{rel:?}'s Moon shapes Client's House {h} experience.")); }
     for c in conjs { push(&mut out, HouseMeshDirection::ClientToMember, "conjunction", format!("Client {:?} <-> {rel:?} {:?} ({:.1}° <= 5.0°)", c.from_graha, c.to_graha, c.orb_deg), None, "Close cross-chart planetary contact amplifies shared events.".into()); }
     for d in drs.0 { push(&mut out, HouseMeshDirection::ClientToMember, "drishti", format!("Client {:?} {}th Drishti -> {rel:?} {:?}", d.from_graha, d.aspect_house, d.to_graha), Some(d.aspect_house), "Parashari Drishti sustains active guidance and alignment.".into()); }
     for d in drs.1 { push(&mut out, HouseMeshDirection::MemberToClient, "drishti", format!("{rel:?} {:?} {}th Drishti -> Client {:?}", d.from_graha, d.aspect_house, d.to_graha), Some(d.aspect_house), "Parashari Drishti sustains mutual communication and support.".into()); }

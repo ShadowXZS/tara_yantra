@@ -215,7 +215,7 @@ fn kutumba_muhurta_filters_rikta_vishti_amavasya_and_ashtama_chandra() {
     };
     let report = find_kutumba_muhurtas(&strict_req).expect("muhurta scan ok");
     assert_eq!(report.metrics.days_scanned, 60);
-    assert!(report.candidates.len() >= 1 && report.candidates.len() <= 10);
+    assert!(!report.candidates.is_empty() && report.candidates.len() <= 10);
     assert!(report.metrics.rejected_amavasya > 0);
     assert!(report.metrics.rejected_rikta > 0);
     assert!(report.metrics.rejected_vishti > 0);

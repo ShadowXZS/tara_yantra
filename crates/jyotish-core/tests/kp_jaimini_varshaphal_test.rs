@@ -336,7 +336,7 @@ fn varshaphal_solar_return_converges_and_handles_zero_360_wraparound() {
     let cusp_natal = compute_chart(&sample_chart_input("1990-04-14", "08:00", Ayanamsha::Lahiri))
         .expect("cusp chart");
     let cusp_sun = cusp_natal.grahas.iter().find(|g| g.graha == GrahaId::Sun).expect("sun").longitude_deg;
-    assert!(cusp_sun < 2.0 || cusp_sun > 358.0, "expected near 0°/360°, got {cusp_sun}");
+    assert!(!(2.0..=358.0).contains(&cusp_sun), "expected near 0°/360°, got {cusp_sun}");
     let sr_jd = find_solar_return_jd(cusp_natal.julian_day_ut, cusp_sun, 2025, Ayanamsha::Lahiri)
         .expect("wrap solar return");
     let sr_sun = solar_sidereal_lon(sr_jd, Ayanamsha::Lahiri).expect("sr sun");

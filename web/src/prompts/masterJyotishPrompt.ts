@@ -1,5 +1,9 @@
 /** Master Analytical Jyotish & Numerology Engine prompt template and name-free runtime hydrator. */
 import type { GrahaId, Language } from "../types/contracts";
+import {
+  NAKSHATRA_NAMES_EN as NAKSHATRAS, RASHI_NAMES_EN as RASHIS,
+  collectNameTokens, normalizeDeg360 as normDeg, stripPersonalNamesRecursive,
+} from "../utils/clientNormalize";
 import { formatDDMMYYYY } from "../utils/dateFormat";
 import {
   buildExportBundle, getExportPreviewFallback, stripSecrets,
@@ -19,14 +23,7 @@ export type VerifiedHydratedPrompt =
   | { readonly ok: true; readonly prompt: string; readonly bundle: ExportBundlePayload; readonly json: string; readonly warnings: readonly string[] }
   | { readonly ok: false; readonly missingFields: readonly string[]; readonly reason: string; readonly issues: readonly string[] };
 
-const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
-const NAKSHATRAS = [
-  "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha",
-  "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
-  "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati",
-] as const;
 const CLASSICAL_SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
-const NAME_KEY_RE = /^(full[_-]?name|display[_-]?name|client[_-]?name|candidate[_-]?name|member[_-]?name|from[_-]?name|to[_-]?name|name|client[_-]?id|phone|email)$/i;
 const MAX_JSON_CHARS = 18_000;
 const PENDING_CHART = "Pending chart calculation";
 
@@ -66,44 +63,12 @@ const LOCALE_LOCK_DIRECTIVES: Readonly<Record<Language, string>> = {
   kn: "LANGUAGE LOCK: Reply strictly in authentic Kannada script (ಕನ್ನಡ). Do not output English prose, transliteration, or mixed-language text.",
   hi: "LANGUAGE LOCK: Reply strictly in authentic Devanagari Hindi (देवनागरी हिंदी). Do not output English prose, transliteration, or mixed-language text.",
 };
-const normDeg = (d: number): number => ((d % 360) + 360) % 360;
-
-function collectNames(value: unknown, names: Set<string>, depth = 0): void {
-  if (depth > 8 || value === null || value === undefined || typeof value !== "object") return;
-  if (Array.isArray(value)) { for (const item of value) collectNames(item, names, depth + 1); return; }
-  for (const [k, v] of Object.entries(value)) {
-    if (NAME_KEY_RE.test(k) && typeof v === "string") {
-      const full = v.trim();
-      if (full.length >= 2 && full.toLowerCase() !== "client") names.add(full);
-      for (const part of full.split(/\s+/)) if (part.length >= 3 && part.toLowerCase() !== "client") names.add(part);
-    } else collectNames(v, names, depth + 1);
-  }
-}
-function scrubNameTokens(text: string, names: readonly string[]): string {
-  let out = text;
-  for (const name of names) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted]");
-  }
-  return out;
-}
-function stripPromptNames(value: unknown, names: readonly string[], depth = 0): unknown {
-  if (depth > 8 || value === null || value === undefined) return value;
-  if (typeof value === "string") return names.length > 0 ? scrubNameTokens(value, names) : value;
-  if (Array.isArray(value)) return value.map((item) => stripPromptNames(item, names, depth + 1));
-  if (typeof value !== "object") return value;
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (!NAME_KEY_RE.test(k) && v !== undefined) out[k] = stripPromptNames(v, names, depth + 1);
-  }
-  return out;
-}
 function sanitizeForPrompt(value: unknown): unknown {
   const secretFree = stripSecrets(value);
   const nameSet = new Set<string>();
-  collectNames(secretFree, nameSet);
+  collectNameTokens(secretFree, nameSet);
   const sortedNames = [...nameSet].sort((a, b) => b.length - a.length);
-  return stripPromptNames(secretFree, sortedNames);
+  return stripPersonalNamesRecursive(secretFree, sortedNames);
 }
 function formatTzOffset(minutes: number): string {
   const sign = minutes >= 0 ? "+" : "-";

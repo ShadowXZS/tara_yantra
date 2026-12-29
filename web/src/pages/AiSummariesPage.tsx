@@ -1,7 +1,7 @@
 /** Dedicated AI Summaries hub presenting 5 separate module AiInsightCards with Custom Prefix overrides & cache-hash sync. */
 import { useState, useSyncExternalStore } from "react";
 import { buildPrefixedPrompt, type AiPromptModuleKey } from "../ai-prompt-prefixes";
-import { clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "../ai/aiSummaryCache";
+import { buildChartBirthSignature, clearAiSummaryCache, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type ChartBirthSignature, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { AiInsightCard } from "../components/ai/AiInsightCard";
 import { translate } from "../i18n/i18n";
@@ -103,11 +103,11 @@ export async function executeModuleGeneration(
     fetchFn,
   );
 }
-const buildChartSig = (p: AiSummariesPageProps): ChartBirthSignature => ({
-  birthDateIso: p.activeClient.birthDateIso || p.chart?.input.birthDateIso || "", birthTimeLocal: p.activeClient.birthTimeLocal || p.chart?.input.birthTimeLocal || "",
-  latitudeDeg: p.activeClient.latitudeDeg ?? p.chart?.input.latitudeDeg ?? null, longitudeDeg: p.activeClient.longitudeDeg ?? p.chart?.input.longitudeDeg ?? null,
-  timezoneOffsetMinutes: p.activeClient.timezoneOffsetMinutes ?? p.chart?.input.timezoneOffsetMinutes ?? 330, ayanamsha: p.chart?.badge.ayanamsha ?? p.chart?.input.ayanamsha ?? "Lahiri",
-  tobUnknown: p.activeClient.birthTimeApproximate || Boolean(p.chart?.input.birthTimeApproximate),
+const buildChartSig = (p: AiSummariesPageProps): ChartBirthSignature => p.chart ? buildChartBirthSignature(p.chart) : ({
+  birthDateIso: p.activeClient.birthDateIso || "", birthTimeLocal: p.activeClient.birthTimeLocal || "",
+  latitudeDeg: p.activeClient.latitudeDeg ?? null, longitudeDeg: p.activeClient.longitudeDeg ?? null,
+  timezoneOffsetMinutes: p.activeClient.timezoneOffsetMinutes ?? 330, ayanamsha: "Lahiri",
+  tobUnknown: p.activeClient.birthTimeApproximate,
 });
 const readModuleCache = (modId: AiSummaryModuleId, ctx: AiModuleContext, props: AiSummariesPageProps, customPrefix?: string): AiSummaryCacheEntry | null => {
   const base = buildModuleCacheKeyInput(modId, { ...ctx, ...(customPrefix ? { customPrefix } : {}) });

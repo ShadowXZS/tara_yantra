@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { translate } from "../i18n/i18n";
 import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type BidirectionalImpactItem, type ConsultationStore, type FamilyLoShuCoverage, type HouseCrossCheckItem, type KutumbaMemberRecord } from "../state/consultationStore";
 import type { Language } from "../types/contracts";
+import { LO_SHU_PLANES as PLANES } from "../utils/clientNormalize";
+import { formatDDMMYYYY } from "../utils/dateFormat";
 
 export interface NumerologyPageProps {
   readonly store?: ConsultationStore; readonly fullName: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string;
@@ -17,10 +19,6 @@ const CHALDEAN: Readonly<Record<string, number>> = { A: 1, I: 1, J: 1, Q: 1, Y: 
 const ANTI: Readonly<Record<number, readonly number[]>> = { 1: [8], 2: [4, 8, 9], 3: [6], 4: [2, 9], 6: [3], 8: [1, 2, 9], 9: [2, 4, 8] };
 const FRIENDLY: Readonly<Record<number, readonly number[]>> = { 1: [1, 3, 5, 9], 2: [1, 3, 5], 3: [1, 2, 3, 5, 9], 4: [1, 5, 6, 7], 5: [1, 3, 5, 6], 6: [4, 5, 6, 7], 7: [4, 5, 6], 8: [5, 6], 9: [1, 3, 5] };
 const LO_SHU_ORDER: readonly number[] = [4, 9, 2, 3, 5, 7, 8, 1, 6];
-const PLANES: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [
-  ["4-9-2", [4, 9, 2]], ["3-5-7", [3, 5, 7]], ["8-1-6", [8, 1, 6]], ["4-3-8", [4, 3, 8]],
-  ["9-5-1", [9, 5, 1]], ["2-7-6", [2, 7, 6]], ["4-5-6", [4, 5, 6]], ["2-5-8", [2, 5, 8]],
-];
 const numMeaning = (d: number, lang: Language): string => translate(`numerology.meaning.${d}`, lang);
 const remedyChips = (d: number, lang: Language): readonly string[] => [translate(`numerology.remedyChips.${d}.a`, lang), translate(`numerology.remedyChips.${d}.b`, lang)];
 const tNum = (k: string, lang: Language, p?: Readonly<Record<string, string | number>>): string => translate(`numerology.${k}`, lang, p);
@@ -135,7 +133,7 @@ export function NumerologyPage(props: NumerologyPageProps) {
   const missing = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (counts[d - 1] ?? 0) === 0);
   return (
     <><style>{NP_CSS}</style><div className="ty-np" lang={lang}>
-      <div className="ty-np-card"><h2 className="ty-np-title">{translate("numerology.title", lang)}</h2><p className="ty-np-muted">{`${props.fullName || translate("numerology.primaryNative", lang)} · ${live.dob} · ${translate("numerology.syncedCount", lang, { count: live.members.length })}`}</p></div>
+      <div className="ty-np-card"><h2 className="ty-np-title">{translate("numerology.title", lang)}</h2><p className="ty-np-muted ty-numeric">{`${props.fullName || translate("numerology.primaryNative", lang)} · ${formatDDMMYYYY(live.dob)} · ${translate("numerology.syncedCount", lang, { count: live.members.length })}`}</p></div>
       <CoreNumbersCard lang={lang} mRoot={mRoot} bRoot={bRoot} masters={masters} kua={kua} py={py} pm={pm} pd={pd} />
       <section className="ty-np-card" aria-label={tNum("loShuTitle", lang)}>
         <h3 className="ty-np-h3">{tNum("loShuTitle", lang)}</h3><p className="ty-np-muted">{tNum("loShuGuide", lang)}</p>

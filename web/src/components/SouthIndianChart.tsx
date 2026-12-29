@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { formatCompactRelationGraha, getAscendantGlyph, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, GrahaPosition, ImmediateRelation, Language } from "../types/contracts";
+import { circularOrbDeg } from "../utils/clientNormalize";
 
 export interface FamilyChartMarker { readonly relation: ImmediateRelation; readonly graha: GrahaId; readonly signIndex: number; }
 export interface ChartEventFlags { readonly activeFocus: boolean; readonly conjunction: boolean; readonly sandhi: boolean; readonly station: boolean; readonly timelineShift: boolean; readonly edgeLight: "beam" | "pulse" | "none"; readonly eventTypes: readonly string[]; }
@@ -22,8 +23,7 @@ export function hasTightConjunction(grahas: readonly GrahaPosition[]): boolean {
   for (let i = 0; i < grahas.length; i += 1) {
     for (let j = i + 1; j < grahas.length; j += 1) {
       const a = grahas[i]; const b = grahas[j]; if (!a || !b) continue;
-      const d = Math.abs(a.longitudeDeg - b.longitudeDeg) % 360;
-      if (Math.min(d, 360 - d) <= 5) return true;
+      if (circularOrbDeg(a.longitudeDeg, b.longitudeDeg) <= 5) return true;
     }
   }
   return false;

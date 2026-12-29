@@ -1,10 +1,8 @@
 /// <reference types="vite/client" />
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { initSync } from "../wasm/pkg/jyotish_core";
+import { loadWasmForTest } from "./loadWasmForTest";
 import enDict from "../i18n/en.json";
 import knDict from "../i18n/kn.json";
 import hiDict from "../i18n/hi.json";
@@ -26,8 +24,7 @@ import {
 import { getTransitStateAt } from "../state/timeTravel";
 import type { ChartOutput } from "../types/contracts";
 
-const WASM_PATH = resolve(process.cwd(), "src/wasm/pkg/jyotish_core_bg.wasm");
-initSync({ module: readFileSync(WASM_PATH) });
+await loadWasmForTest();
 
 const ALLOWED_LATIN = new Set(["PDF", "JSON", "WhatsApp", "DD", "MM", "YYYY"]);
 

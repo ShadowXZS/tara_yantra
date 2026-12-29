@@ -12,14 +12,12 @@ import { MilanPage, type MilanCandidate } from "./pages/MilanPage";
 import { NumerologyPage } from "./pages/NumerologyPage";
 import { PRINT_PRESETS, PrintReportSheet, type PrintPresetId } from "./print/PrintReportSheet";
 import { ShareActions } from "./print/ShareActions";
-import {
-  consultationReducer, createInitialConsultationState, deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveMuhurtaSeeds,
-  type ActiveClientProfile, type ConsultationAction, type ConsultationState, type ConsultationStore,
-} from "./state/consultationStore";
+import { consultationReducer, createInitialConsultationState, deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveMuhurtaSeeds, type ActiveClientProfile, type ConsultationAction, type ConsultationState, type ConsultationStore } from "./state/consultationStore";
 import { openTaraYantraJson, saveTaraYantraJson } from "./storage/fileExplorer";
 import { clearByokConfig, getActiveByokConfig, getByokRevision, getClinicLetterhead, getMaskedByokConfig, isByokConfigured, saveByokConfig, subscribeByokConfig, type ActiveByokConfig, type StorageLike } from "./storage/localPrefs";
 import type { VaultClientRecord } from "./storage/vaultDb";
 import type { ChartInput } from "./types/contracts";
+import { formatDDMMYYYY } from "./utils/dateFormat";
 import { MilanAndMuhurtaBench, type MuhurtaEvent } from "./workbenches/MilanAndMuhurtaBench";
 import { PrashnaAndRectifyBench, captureLivePrashnaSnapshot, type HoraryScheme, type LivePrashnaSnapshot, type RemedyActionKind, type SignificatorFilterMode } from "./workbenches/PrashnaAndRectifyBench";
 import { VaultAndByokPanel, type ByokProvider, type SnapshotItem } from "./workbenches/VaultAndByokPanel";
@@ -100,7 +98,7 @@ function VaultPane(p: { readonly state: ConsultationState; readonly layout: Char
         <button type="button" className="ty-touch-target ty-btn" aria-pressed={p.layout === "south"} onClick={() => p.setLayout("south")}>{translate("ui.southChartBtn", lang)}</button>
         <button type="button" className="ty-touch-target ty-btn" aria-pressed={p.layout === "north"} onClick={() => p.setLayout("north")}>{translate("ui.northChartBtn", lang)}</button>
       </div>
-      <ShareActions language={lang} title={title} presetLabel={translate(presetKey(preset), lang)} summary={chart ? `${chart.input.placeLabel} · ${chart.input.birthDateIso}` : translate(presetKey(preset), lang)} baseUrl={p.baseUrl} letterhead={lh} chartLayout={p.layout} {...(chart ? { chart } : {})} onPrint={() => { if (typeof window !== "undefined") window.print?.(); }} />
+      <ShareActions language={lang} title={title} presetLabel={translate(presetKey(preset), lang)} summary={chart ? `${chart.input.placeLabel} · ${formatDDMMYYYY(chart.input.birthDateIso)}` : translate(presetKey(preset), lang)} baseUrl={p.baseUrl} letterhead={lh} chartLayout={p.layout} {...(chart ? { chart } : {})} onPrint={() => { if (typeof window !== "undefined") window.print?.(); }} />
       <PrintReportSheet preset={preset} language={lang} title={title} letterhead={lh} showLetterhead={showLh} onToggleLetterhead={setShowLh} verificationUrl={p.baseUrl} chartLayout={p.layout} aiSummary={cachedAi?.content ?? null} aiConfigured={isByokConfigured(byok)} {...(byok?.providerLabel ? { aiProviderLabel: byok.providerLabel } : {})} {...(activeModel ? { aiModelId: activeModel } : {})} {...(chart ? { chart } : {})} />
     </div>
   );

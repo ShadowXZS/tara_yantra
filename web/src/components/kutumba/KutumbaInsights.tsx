@@ -58,7 +58,7 @@ function useKutumbaAi(props: KutumbaInsightsProps) {
   const model = props.aiModelId ?? masked.modelId ?? LLM_PROVIDERS[provider].defaultModel;
   const label = props.aiProviderLabel ?? masked.providerLabel ?? LLM_PROVIDERS[provider].label;
   const configured = props.aiConfigured ?? Boolean(masked.enabled && (provider === "ollama" || masked.hasKey || props.aiApiKey));
-  const memberSig = props.members.map((m) => m.memberId).sort().join(",");
+  const memberSig = props.members.map((m) => `${m.role}:${m.birthDateIso}:${m.tobUnknown ? "u" : "k"}:${m.fallbackRashi}`).sort().join(",");
   const ki: AiSummaryCacheKeyInput = { module: "kutumba", primaryId: props.primaryId || "primary", secondaryId: memberSig || "none", scoreOrDate: props.cursorDateIso, language: props.language ?? "en", provider: provider.toLowerCase(), model, ...(props.primaryBirthDateIso ? { chartSignature: { birthDateIso: props.primaryBirthDateIso, birthTimeLocal: "", latitudeDeg: null, longitudeDeg: null, timezoneOffsetMinutes: 330, tobUnknown: true } } : {}) };
   const cacheKey = buildAiSummaryCacheKey(ki);
   const cached = props.aiCachedEntry !== undefined ? props.aiCachedEntry : readCachedAiSummary(ki, props.sessionStorage);
@@ -67,8 +67,8 @@ function useKutumbaAi(props: KutumbaInsightsProps) {
     if (!force && readCachedAiSummary(ki, props.sessionStorage)) { setAiState({ status: "IDLE" }); return; }
     if (force ? props.onRefreshAi : props.onGenerateAi) { (force ? props.onRefreshAi : props.onGenerateAi)?.(); return; }
     setAiState({ status: "PROCESSING", progress: "Generating family summary…", startedAtMs: Date.now() });
-    const roster = props.members.map((m) => `${m.name} (${m.role})`).join(", ");
-    const res = await generateLlmInsight({ config: { provider, model, ...(props.aiEndpointUrl ?? masked.endpointUrl ? { endpointUrl: props.aiEndpointUrl ?? masked.endpointUrl } : {}), ...(props.aiApiKey ? { apiKey: props.aiApiKey } : {}) }, userPrompt: `Summarize household dynamics as of ${formatDDMMYYYY(props.cursorDateIso)} for: ${roster}. Keep concise and plain-language.` });
+    const roster = props.members.map((m, i) => `${m.role} ${i + 1} (DOB ${formatDDMMYYYY(m.birthDateIso)}${m.tobUnknown ? ", TOB Unknown" : ""})`).join(", ");
+    const res = await generateLlmInsight({ config: { provider, model, ...(props.aiEndpointUrl ?? masked.endpointUrl ? { endpointUrl: props.aiEndpointUrl ?? masked.endpointUrl } : {}), ...(props.aiApiKey ? { apiKey: props.aiApiKey } : {}) }, userPrompt: `Summarize household dynamics as of ${formatDDMMYYYY(props.cursorDateIso)} for roles: ${roster}. Keep concise and plain-language.` });
     if (res.status === "SUCCESS") writeCachedAiSummary(ki, res.data.content, props.sessionStorage);
     setAiState(res);
   };

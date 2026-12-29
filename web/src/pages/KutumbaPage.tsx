@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AiSummaryCacheEntry, SessionStorageLike } from "../ai/aiSummaryCache";
 import type { LlmProviderId } from "../ai/llmClient";
 import { GocharaDashaTimeline } from "../components/GocharaDashaTimeline";
+import { HouseholdKundaliStrip } from "../components/kutumba/HouseholdKundaliStrip";
+import { HouseMeshInspector } from "../components/kutumba/HouseMeshInspector";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { getNakshatraName, getRashiName, getRelationLabel, translate } from "../i18n/i18n";
-import { SOLE_KUTUMBA_ROLES, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
+import { SOLE_KUTUMBA_ROLES, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, validateAddKutumbaMember, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
-import { IMMEDIATE_RELATIONS, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
+import { IMMEDIATE_RELATIONS, type ChartOutput, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 import { formatDDMMYYYY } from "../utils/dateFormat";
 import { to24HourTime, type Meridiem } from "../utils/timeFormat";
@@ -17,6 +19,7 @@ export interface KutumbaPageProps {
   readonly kutumbaError?: string | null; readonly cursorDateIso: string; readonly language?: Language;
   readonly playback: PlaybackStatus; readonly stepUnit: TimeStepUnit;
   readonly birthDateIso?: string; readonly moonLongitudeDeg?: number; readonly primaryId?: string;
+  readonly primaryName?: string; readonly primaryChart?: ChartOutput; readonly memberChartsById?: Readonly<Record<string, ChartOutput>>;
   readonly aiConfigured?: boolean; readonly aiProvider?: LlmProviderId; readonly aiProviderLabel?: string; readonly aiModelId?: string;
   readonly aiApiKey?: string; readonly aiEndpointUrl?: string; readonly aiState?: ByokRequestState; readonly aiCachedEntry?: AiSummaryCacheEntry | null;
   readonly sessionStorage?: SessionStorageLike | null;
@@ -31,17 +34,10 @@ const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", 
 const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"] as const;
 const SRC_KEY: Record<LocationSource, string> = { online: "onboarding.srcOnline", offline: "onboarding.srcOffline", manual: "onboarding.srcManual" };
 const KT_CSS = `.ty-kt{display:grid;gap:var(--space-5);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-kt-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2)}.ty-kt-title{margin:0;font-size:var(--text-h2);font-weight:600}.ty-kt-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-kt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:var(--space-3);align-items:end}.ty-kt-full{grid-column:1 / -1}.ty-kt-field{display:grid;gap:var(--space-1);position:relative}.ty-kt-lbl{font-size:var(--text-caption);font-weight:600;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:var(--tracking-label)}.ty-kt-inp{width:100%;box-sizing:border-box;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-3);font-size:var(--text-body-sm)}.ty-kt-tob{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-kt-seg{width:54px;min-width:44px;text-align:center;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-base);color:var(--color-text-primary);padding:0 var(--space-1);font-size:var(--text-body-sm)}.ty-kt-ampm{display:inline-flex;padding:2px;border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-muted);gap:2px}.ty-kt-ap{min-width:44px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-muted);font-size:var(--text-label);font-weight:600;cursor:pointer;padding:0 var(--space-2)}.ty-kt-ap[aria-pressed="true"]{background:var(--color-surface-elevated);border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-kt-sugg{position:absolute;top:100%;left:0;right:0;z-index:var(--z-modal);background:var(--color-surface-elevated);border:1px solid var(--color-border-accent);border-radius:var(--radius-md);box-shadow:var(--shadow-elevation-4);display:grid;max-height:200px;overflow-y:auto}.ty-kt-opt{width:100%;text-align:left;padding:var(--space-2) var(--space-3);border:0;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;font-size:var(--text-body-sm)}.ty-kt-btn{padding:0 var(--space-4);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-label);font-weight:600;cursor:pointer}.ty-kt-btn:disabled{opacity:0.5;cursor:not-allowed}.ty-kt-btn:hover:not(:disabled){border-color:var(--color-border-accent)}.ty-kt-cta{background:var(--color-brand-primary);border-color:var(--color-brand-primary);color:var(--color-brand-on-primary)}.ty-kt-dng{border-color:var(--color-error-text);color:var(--color-error-text)}.ty-kt-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-kt-guard{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--color-error-text);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-kt-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-muted)}.ty-kt-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:600}.ty-kt-err{padding:var(--space-2) var(--space-3);border:1px solid var(--color-error-text);border-radius:var(--radius-md);color:var(--color-error-text);font-size:var(--text-caption);margin:0}.ty-kt-muted{margin:0;color:var(--color-text-muted);font-size:var(--text-caption);line-height:var(--leading-normal)}`;
-const BLANK_DRAFT: KutumbaMemberRecord = {
-  memberId: "", name: "", role: "Father", birthDateIso: "", tobUnknown: false, birthTimeLocal: "09:00:00",
-  placeLabel: "", latitudeDeg: 0, longitudeDeg: 0, timezoneOffsetMinutes: 330, fallbackNakshatra: "Rohini", fallbackRashi: "Taurus",
-};
+const BLANK_DRAFT: KutumbaMemberRecord = { memberId: "", name: "", role: "Father", birthDateIso: "", tobUnknown: false, birthTimeLocal: "09:00:00", placeLabel: "", latitudeDeg: 0, longitudeDeg: 0, timezoneOffsetMinutes: 330, fallbackNakshatra: "Rohini", fallbackRashi: "Taurus" };
 const digits2 = (raw: string): string => raw.replace(/\D+/g, "").slice(0, 2);
 const safe24 = (hh: string, mm: string, ss: string, m: Meridiem): string => { try { return to24HourTime(hh, mm, ss || "00", m); } catch { return ""; } };
-
-function KutumbaTobField(p: {
-  readonly hh: string; readonly mm: string; readonly ss: string; readonly meridiem: Meridiem; readonly disabled: boolean; readonly lang: Language;
-  readonly onChange: (hh: string, mm: string, ss: string, m: Meridiem) => void;
-}) {
+function KutumbaTobField(p: { readonly hh: string; readonly mm: string; readonly ss: string; readonly meridiem: Meridiem; readonly disabled: boolean; readonly lang: Language; readonly onChange: (hh: string, mm: string, ss: string, m: Meridiem) => void }) {
   const t24 = p.disabled ? "" : safe24(p.hh, p.mm, p.ss, p.meridiem);
   return (
     <div className="ty-kt-field ty-kt-full" data-time-24h={t24}>
@@ -57,10 +53,7 @@ function KutumbaTobField(p: {
   );
 }
 
-function KutumbaPlaceField(p: {
-  readonly draft: KutumbaMemberRecord; readonly src: LocationSource; readonly results: readonly GeocodingResult[]; readonly note: string; readonly lang: Language;
-  readonly onType: (val: string) => void; readonly onLookup: () => void; readonly onPick: (r: GeocodingResult) => void;
-}) {
+function KutumbaPlaceField(p: { readonly draft: KutumbaMemberRecord; readonly src: LocationSource; readonly results: readonly GeocodingResult[]; readonly note: string; readonly lang: Language; readonly onType: (val: string) => void; readonly onLookup: () => void; readonly onPick: (r: GeocodingResult) => void }) {
   return (
     <div className="ty-kt-field ty-kt-full">
       <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><label className="ty-kt-lbl" htmlFor="kt-place">{translate("onboarding.place", p.lang)}</label><span className="ty-kt-pill" data-location-source={p.src}>{translate(SRC_KEY[p.src], p.lang)}</span></div>
@@ -113,11 +106,17 @@ function useLiveKutumba(props: KutumbaPageProps) {
   const [, bump] = useState(0);
   useEffect(() => { if (!props.store) return; return props.store.subscribe(() => bump((n) => n + 1)); }, [props.store]);
   const st = props.store?.getState(); const members = st ? st.kutumbaMembers : props.members;
-  return { members, error: st ? st.kutumbaError : props.kutumbaError, primaryDob: props.birthDateIso ?? st?.activeClient.birthDateIso, primaryId: props.primaryId ?? st?.primaryProfileId, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
+  const pChart = props.primaryChart ?? (st?.chart.status === "SUCCESS" ? st.chart.data : undefined);
+  const pName = props.primaryName ?? st?.activeClient.fullName ?? "";
+  const pDob = props.birthDateIso ?? st?.activeClient.birthDateIso ?? "";
+  const pTobUnk = Boolean(st?.activeClient.birthTimeApproximate || pChart?.input.birthTimeApproximate);
+  return { members, error: st ? st.kutumbaError : props.kutumbaError, primaryDob: pDob, primaryId: props.primaryId ?? st?.primaryProfileId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: st?.activeClient.placeLabel ?? "", primaryTime: st?.activeClient.birthTimeLocal ?? "", primaryLat: st?.activeClient.latitudeDeg ?? 0, primaryLon: st?.activeClient.longitudeDeg ?? 0, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
 }
-
 export function KutumbaPage(props: KutumbaPageProps) {
-  const live = useLiveKutumba(props); const lang: Language = props.language ?? "en"; const kundalis = deriveMemberKundalis(live.members);
+  const live = useLiveKutumba(props); const lang: Language = props.language ?? "en";
+  const kundalis = deriveMemberKundalis(live.members, props.memberChartsById, props.cursorDateIso);
+  const primaryRec: KutumbaMemberRecord = { memberId: live.primaryId || "primary", name: live.primaryName || translate("mesh.activeClient", lang), role: "Father", birthDateIso: live.primaryDob || "1990-01-01", tobUnknown: live.primaryTobUnknown, birthTimeLocal: live.primaryTime, placeLabel: live.primaryPlace, latitudeDeg: live.primaryLat, longitudeDeg: live.primaryLon, fallbackNakshatra: "Ashwini", fallbackRashi: "Aries" };
+  const meshPairs = live.members.length > 0 ? deriveHouseMesh(primaryRec, live.members, props.cursorDateIso, live.primaryChart, props.memberChartsById) : [];
   const handleScan = (): void => { const seeds = props.store ? props.store.scanFamilyMuhurta() : deriveMuhurtaSeeds(live.members); props.onScanFamilyMuhurta?.(seeds); };
   return (
     <><style>{KT_CSS}</style><div className="ty-kt" lang={lang}>
@@ -129,13 +128,15 @@ export function KutumbaPage(props: KutumbaPageProps) {
       <MemberForm members={live.members} lang={lang} onAdd={live.addMember} onClearAll={live.clearMembers} />
       <section className="ty-kt-card" aria-label={translate("ui.savedFamilyTitle", lang, { count: live.members.length })}>
         <h3 className="ty-kt-h3">{translate("ui.savedFamilyTitle", lang, { count: live.members.length })}</h3>
-        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m, idx) => { const k = kundalis[idx]; const lLbl = k?.lagnaSignName ? `${translate("ui.memberLagna", lang)}: ${k.lagnaSignName}` : translate("ui.memberKundaliFallback", lang); return (
+        {live.members.length === 0 ? <p className="ty-kt-muted">{translate("ui.noFamilySaved", lang)}</p> : live.members.map((m, idx) => { const k = kundalis[idx]; const lLbl = k?.lagnaSignName ? `${translate("ui.memberLagna", lang)}: ${k.lagnaSignName}` : translate("mesh.tobUnknownBadge", lang); return (
           <div key={m.memberId} className="ty-kt-item">
             <div><strong>{`${m.name} (${getRelationLabel(m.role, lang)})`}</strong><p className="ty-kt-muted ty-numeric">{`${formatDDMMYYYY(m.birthDateIso)} · ${m.tobUnknown ? `${m.fallbackNakshatra} / ${m.fallbackRashi}` : (m.birthTimeLocal || "—")} · ${m.placeLabel || "—"}`}</p><p className="ty-kt-muted">{`${lLbl} · ${k?.moonSignName ?? m.fallbackRashi} / ${k?.moonNakshatra ?? m.fallbackNakshatra}`}</p></div>
             <button type="button" className="ty-touch-target ty-kt-btn" onClick={() => live.deleteMember(m.memberId)}>{translate("ui.delete", lang)}</button>
           </div>
         ); })}
       </section>
+      <HouseholdKundaliStrip clientName={live.primaryName} clientBirthDateIso={live.primaryDob} clientChart={live.primaryChart} clientTobUnknown={live.primaryTobUnknown} memberKundalis={kundalis} chartsById={props.memberChartsById} language={lang} />
+      <HouseMeshInspector pairs={meshPairs} language={lang} />
       {live.members.length > 0 ? <KutumbaInsights members={live.members} cursorDateIso={props.cursorDateIso} language={lang} primaryId={live.primaryId} aiConfigured={props.aiConfigured} aiProvider={props.aiProvider} aiProviderLabel={props.aiProviderLabel} aiModelId={props.aiModelId} aiApiKey={props.aiApiKey} aiEndpointUrl={props.aiEndpointUrl} aiState={props.aiState} aiCachedEntry={props.aiCachedEntry} sessionStorage={props.sessionStorage} onGenerateAi={props.onGenerateAi} onRefreshAi={props.onRefreshAi} onOpenAiSettings={props.onOpenAiSettings} {...(live.primaryDob ? { primaryBirthDateIso: live.primaryDob } : {})} /> : null}
       <GocharaDashaTimeline cursorDateIso={props.cursorDateIso} playback={props.playback} stepUnit={props.stepUnit} language={lang} onCursorChange={props.onCursorChange} onStep={props.onStep} onUnitChange={props.onUnitChange} onTogglePlayback={props.onTogglePlayback} onJumpBoundary={props.onJumpBoundary} {...(live.primaryDob ? { birthDateIso: live.primaryDob } : {})} {...(props.moonLongitudeDeg !== undefined ? { moonLongitudeDeg: props.moonLongitudeDeg } : {})} {...(props.onTick ? { onTick: props.onTick } : {})} />
     </div></>

@@ -205,6 +205,12 @@ pub fn analyze_kutumba(request: JsValue) -> Result<JsValue, JsValue> {
     let parsed: kutumba::KutumbaRequest = from_js(request)?;
     to_js(&kutumba::analyze_kutumba(&parsed).map_err(domain_result_err)?)
 }
+/// Computes bidirectional `Client <-> Member` Kutumba House Mesh co-relation and Cause & Effect entries.
+#[wasm_bindgen]
+pub fn compute_kutumba_house_mesh(request: JsValue) -> Result<JsValue, JsValue> {
+    let parsed: kutumba::KutumbaRequest = from_js(request)?;
+    to_js(&kutumba::compute_kutumba_house_mesh(&parsed).map_err(domain_result_err)?)
+}
 /// Casts a stateless 1-click Prashna horary chart with optional `1..=249` / `1..=108` lock.
 #[wasm_bindgen]
 pub fn cast_prashna(request: JsValue) -> Result<JsValue, JsValue> {

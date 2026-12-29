@@ -183,3 +183,33 @@ pub struct DomainError {
     pub code: DomainErrorCode, pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")] pub field: Option<String>,
 }
+/// Direction of a bidirectional Kutumba House Mesh projection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum HouseMeshDirection { ClientToMember, MemberToClient }
+/// Single graha projected into a target chart's house (`target_house` in `1..=12`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeshGrahaHouse { pub graha: GrahaId, pub sign_index: u8, pub target_house: u8 }
+/// Structured Cause & Effect descriptor linking astrological trigger to plain-language meaning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CauseEffectEntry {
+    pub direction: HouseMeshDirection, pub cause_kind: String, pub astrological_cause: String,
+    #[serde(skip_serializing_if = "Option::is_none")] pub target_house: Option<u8>,
+    pub target_relation: ImmediateRelation, pub plain_meaning: String,
+}
+/// Bidirectional `(Client <-> Member)` House Mesh pair with TOB-unknown safety.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HouseMeshPair {
+    pub member_id: String, pub relation: ImmediateRelation,
+    pub client_lagna_known: bool, pub member_lagna_known: bool,
+    #[serde(skip_serializing_if = "Option::is_none")] pub client_to_member_moon_house: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub member_to_client_moon_house: Option<u8>,
+    pub client_to_member_overlays: Vec<MeshGrahaHouse>,
+    pub member_to_client_overlays: Vec<MeshGrahaHouse>,
+    pub tight_conjunction_count: u8, pub drishti_count: u8, pub active_dasha_ripple: bool,
+    #[serde(skip_serializing_if = "Option::is_none")] pub client_saturn_phase: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub member_saturn_phase: Option<String>,
+    pub cause_effects: Vec<CauseEffectEntry>,
+}

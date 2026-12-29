@@ -485,3 +485,82 @@ fn muhurta_window_bounds_clamp_to_baseline_and_five_year_ceiling() {
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].label, "inside");
 }
+
+#[test]
+fn house_mesh_computes_bidirectional_asymmetry_orb_drishti_saturn_and_cause_effect() {
+    use jyotish_core::contracts::HouseMeshDirection;
+
+    let mut client = compute_chart(&mk_input("client", "1990-05-15", "08:30:00")).expect("client");
+    let mut wife = compute_chart(&mk_input("wife", "1992-08-04", "10:20:00")).expect("wife");
+    let mut mom_in = mk_input("mother", "1964-02-12", "12:00:00");
+    mom_in.birth_time_approximate = true;
+    let mut mother = compute_chart(&mom_in).expect("mother");
+
+    // Client: Lagna sign 0 (Aries), Moon 359.0° (sign 11 Pisces), Mars sign 0 (Aries).
+    client.ascendant_deg = 15.0;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("c moon").longitude_deg = 359.0;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("c moon").sign_index = 11;
+    client.grahas.iter_mut().find(|g| g.graha == GrahaId::Mars).expect("c mars").sign_index = 0;
+
+    // Wife: Lagna sign 2 (Gemini), Moon 1.0° (sign 0 Aries => 2.0° wraparound orb!), Jupiter sign 3 (Cancer => 4th from Mars).
+    wife.ascendant_deg = 75.0;
+    wife.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("w moon").longitude_deg = 1.0;
+    wife.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("w moon").sign_index = 0;
+    wife.grahas.iter_mut().find(|g| g.graha == GrahaId::Jupiter).expect("w jup").sign_index = 3;
+
+    // Mother: TOB unknown, Moon sign 4 (Leo => Ashtama Shani when Saturn is in Pisces sign 11).
+    mother.grahas.iter_mut().find(|g| g.graha == GrahaId::Moon).expect("m moon").sign_index = 4;
+
+    let req = KutumbaRequest {
+        primary_id: "client".into(),
+        members: vec![client, wife, mother],
+        edges: vec![
+            mk_edge("ew", "wife", "client", ImmediateRelation::Wife, None),
+            mk_edge("em", "mother", "client", ImmediateRelation::Mother, None),
+        ],
+        target_jd_ut: 2461403.0, // Saturn in Pisces (11)
+        ayanamsha: Ayanamsha::Lahiri,
+    };
+    let report = analyze_kutumba(&req).expect("house mesh report");
+
+    // Enriched member Kundalis expose Sun sign and active MD/AD for every member; Mother has no fabricated Lagna.
+    assert_eq!(report.member_kundalis.len(), 3);
+    for mk in &report.member_kundalis {
+        assert!(mk.sun_sign_index < 12);
+        assert!(mk.active_md.is_some());
+        assert!(mk.active_ad.is_some());
+    }
+    let mom_k = report.member_kundalis.iter().find(|k| k.member_id == "mother").expect("mom_k");
+    assert!(mom_k.tob_unknown && mom_k.rashi_nakshatra_fallback);
+    assert_eq!(mom_k.lagna_deg, None);
+    assert_eq!(mom_k.lagna_sign_index, None);
+
+    // House Mesh emits 1 bidirectional pair per non-primary saved family member.
+    assert_eq!(report.house_mesh.len(), 2);
+    let wife_pair = report.house_mesh.iter().find(|p| p.member_id == "wife").expect("wife pair");
+    assert!(wife_pair.client_lagna_known && wife_pair.member_lagna_known);
+    // Client Moon (11) -> Wife Lagna (2) = ((11 - 2 + 12) % 12) + 1 = 10
+    assert_eq!(wife_pair.client_to_member_moon_house, Some(10));
+    // Wife Moon (0) -> Client Lagna (0) = ((0 - 0 + 12) % 12) + 1 = 1
+    assert_eq!(wife_pair.member_to_client_moon_house, Some(1));
+    assert_ne!(wife_pair.client_to_member_moon_house, wife_pair.member_to_client_moon_house);
+    assert!(wife_pair.tight_conjunction_count >= 1); // 359° <-> 1° = 2.0° <= 5.0°
+    assert!(wife_pair.drishti_count >= 1);
+    assert_eq!(wife_pair.client_saturn_phase.as_deref(), Some("SadeSatiPeak"));
+    assert_eq!(wife_pair.member_saturn_phase.as_deref(), Some("SadeSatiRising"));
+    assert!(wife_pair.cause_effects.iter().any(|ce| ce.direction == HouseMeshDirection::ClientToMember && ce.cause_kind == "houseOverlay"));
+    assert!(wife_pair.cause_effects.iter().any(|ce| ce.direction == HouseMeshDirection::MemberToClient && ce.cause_kind == "houseOverlay"));
+    assert!(wife_pair.cause_effects.iter().any(|ce| ce.cause_kind == "conjunction"));
+    assert!(wife_pair.cause_effects.iter().any(|ce| ce.cause_kind == "drishti"));
+    assert!(wife_pair.cause_effects.iter().any(|ce| ce.cause_kind == "saturnTransit"));
+    assert!(wife_pair.cause_effects.iter().all(|ce| !ce.astrological_cause.is_empty() && !ce.plain_meaning.is_empty()));
+
+    // Mother TOB unknown: Client -> Mother house projection MUST be None & overlays empty; Mother -> Client still works.
+    let mom_pair = report.house_mesh.iter().find(|p| p.member_id == "mother").expect("mother pair");
+    assert!(mom_pair.client_lagna_known && !mom_pair.member_lagna_known);
+    assert_eq!(mom_pair.client_to_member_moon_house, None);
+    assert!(mom_pair.client_to_member_overlays.is_empty());
+    assert_eq!(mom_pair.member_to_client_moon_house, Some(5)); // Leo (4) -> Aries (0) = 5
+    assert!(!mom_pair.member_to_client_overlays.is_empty());
+    assert_eq!(mom_pair.member_saturn_phase.as_deref(), Some("AshtamaShani"));
+}

@@ -1,5 +1,7 @@
 # Tara Yantra
 
+[tara-yantra.vercel.app](https://tara-yantra.vercel.app/)
+
 Tara Yantra is an offline-first Jyotish consultation and chart analysis suite that runs entirely on the client using Rust and WebAssembly (`jyotish-core.wasm`), backed by `swisseph-rs` under AGPL-3.0. There is no backend server, user login, cloud sync, or tracking—birth data, consultation notes, and snapshots stay on your machine.
 
 By default, the WASM engine runs stateless Moshier calculations with zero file I/O so it loads cleanly offline without needing ephemeris files on disk, while still supporting optional `.se1` ephemeris data and switching between Lahiri (Chitra Paksha), KP, and B.V. Raman Ayanamshas plus Mean/True lunar nodes (including direct/stationary speed checks).

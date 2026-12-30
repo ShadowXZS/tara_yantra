@@ -3,7 +3,7 @@ import { getRashiName, translate } from "../i18n/i18n";
 import type { InspectorTab, SheetDetent } from "../state/consultationStore";
 import { clampDateIso, isValidIsoDate } from "../state/timeTravel";
 import type { ChartOutput, GrahaId, Language, MultiDashaResult, MultiDashaSystemId } from "../types/contracts";
-import { formatDDMMYYYY } from "../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { DASHA_CATEGORIES, computeMultiDashaOnDemand, formatDashaDateRange, getActiveDashaStackList, getDashaCatalogEntry, getDashaCategoryLabel, getDashaIdentifierLabel, getDashaLevelLabel, getDashaSystemLabel, getDashaSystemsByCategory, isMultiDashaSystemId } from "../utils/dashaSystems";
 import { ShastricTermHint, type ShastricTermKey } from "./common/ShastricTermHint";
 import type { FamilyChartMarker } from "./SouthIndianChart";
@@ -51,7 +51,7 @@ export function acquireBodyScrollLock(): () => void {
   return () => { if (released) return; released = true; bodyLockCount = Math.max(0, bodyLockCount - 1); if (bodyLockCount === 0 && typeof document !== "undefined" && document.body?.style) { document.body.style.overflow = savedOverflow; document.body.style.overscrollBehavior = savedOverscroll; } };
 }
 const resolveCursor = (chart: ChartOutput, exp?: string): string =>
-  exp && isValidIsoDate(exp) ? clampDateIso(exp) : (isValidIsoDate(chart.badge.computedAtIso?.slice(0, 10) ?? "") ? chart.badge.computedAtIso.slice(0, 10) : "2026-12-29");
+  exp && isValidIsoDate(exp) ? clampDateIso(exp) : (isValidIsoDate(chart.badge.computedAtIso?.slice(0, 10) ?? "") ? chart.badge.computedAtIso.slice(0, 10) : getLocalTodayIso());
 function HouseControls(p: { readonly house: number; readonly lang: Language; readonly onSelectHouse: (h: number) => void }) {
   return (
     <div className="ty-insp-nav no-print">

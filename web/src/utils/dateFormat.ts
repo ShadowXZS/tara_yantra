@@ -1,33 +1,44 @@
 /**
- * Deterministic `DD/MM/YYYY` date & duration formatting helpers without timezone drift.
+ * Deterministic `DD/MM/YYYY`, local-today ISO, and duration helpers.
  * Pure TypeScript: zero React, DOM, storage, or network dependencies.
  */
-
+export const MIN_TIMELINE_ISO_DATE = "2026-01-01" as const;
+export const MAX_TIMELINE_ISO_DATE = "2040-12-31" as const;
 const ISO_DATE_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
 const DMY_DATE_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const EMBEDDED_ISO_RE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 const DURATION_UNITS: Readonly<Record<"en" | "kn" | "hi", readonly [string, string, string]>> = {
-  en: ["y", "m", "d"],
-  kn: ["ವ", "ತಿ", "ದಿ"],
-  hi: ["व", "म", "दि"],
+  en: ["y", "m", "d"], kn: ["ವ", "ತಿ", "ದಿ"], hi: ["व", "म", "दि"],
 };
-
 const pad2 = (value: number): string => String(value).padStart(2, "0");
 const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
-  if (!Number.isInteger(year) || year < 1 || year > 9999) return false;
-  if (!Number.isInteger(month) || month < 1 || month > 12) return false;
+  if (!Number.isInteger(year) || year < 1 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) return false;
   const maxDays = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
   return Number.isInteger(day) && day >= 1 && day <= maxDays;
 }
-
 function formatDateObject(date: Date, useUtc: boolean): string {
   if (Number.isNaN(date.getTime())) return "";
   const day = useUtc ? date.getUTCDate() : date.getDate();
   const month = (useUtc ? date.getUTCMonth() : date.getMonth()) + 1;
   const year = useUtc ? date.getUTCFullYear() : date.getFullYear();
   return `${pad2(day)}/${pad2(month)}/${String(year).padStart(4, "0")}`;
+}
+/** Formats a `Date` using local calendar fields (`getFullYear`/`getMonth`/`getDate`) as `YYYY-MM-DD`. */
+export function formatLocalIsoDate(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  return `${String(date.getFullYear()).padStart(4, "0")}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+/** Clamps an ISO `YYYY-MM-DD` date strictly within `[minIso, maxIso]`. */
+export function clampTimelineIsoDate(isoDate: string, minIso: string = MIN_TIMELINE_ISO_DATE, maxIso: string = MAX_TIMELINE_ISO_DATE): string {
+  const m = ISO_DATE_PREFIX_RE.exec(isoDate.trim());
+  if (!m || !isValidCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]))) return minIso;
+  const normalized = `${m[1]}-${m[2]}-${m[3]}`;
+  return normalized < minIso ? minIso : normalized > maxIso ? maxIso : normalized;
+}
+/** Resolves today's local calendar date (`YYYY-MM-DD`) clamped to `[minIso, maxIso]` without UTC shift. */
+export function getLocalTodayIso(maxIso: string = MAX_TIMELINE_ISO_DATE, minIso: string = MIN_TIMELINE_ISO_DATE, now: Date = new Date()): string {
+  return clampTimelineIsoDate(formatLocalIsoDate(now), minIso, maxIso);
 }
 
 /** Formats ISO-8601 string or `Date` into strict `DD/MM/YYYY` with zero timezone drift. */

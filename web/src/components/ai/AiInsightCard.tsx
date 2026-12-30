@@ -8,6 +8,7 @@ import { clearCustomPromptPrefix, getActiveConsultationState, getCustomPrefixRev
 import { getActiveByokConfig, getByokRevision, isByokConfigured, subscribeByokConfig, type StorageLike } from "../../storage/localPrefs";
 import type { ChartOutput, Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
+import { getLocalTodayIso } from "../../utils/dateFormat";
 
 export interface AiInsightCardProps {
   readonly moduleId?: AiPromptModuleKey; readonly title?: string; readonly providerLabel?: string; readonly modelId?: string;
@@ -40,7 +41,7 @@ export function buildDefaultInsightPrompt(opts: Pick<DefaultAiRunOptions, "modul
   const modId = opts.moduleId ?? resolvePromptModule(focus);
   const chart = opts.chart ?? (active?.chart.status === "SUCCESS" ? active.chart.data : null);
   const dob = (opts.birthDateIso ?? chart?.input.birthDateIso ?? active?.activeClient.birthDateIso ?? "").trim();
-  const evalDate = (opts.cursorDateIso ?? active?.timeTravel.cursorDateIso ?? "2026-12-29").trim();
+  const evalDate = opts.cursorDateIso?.trim() || active?.timeTravel.cursorDateIso?.trim() || getLocalTodayIso();
   const saved = opts.customPrefix ?? loadCustomPromptPrefixes(opts.storage)[modId] ?? active?.customPromptPrefixes[modId] ?? "";
   const input = { ...(active ? { client: active.activeClient, kutumbaMembers: active.kutumbaMembers, milanMatches: active.milanState.rankedMatches } : dob ? { client: { birthDateIso: dob } } : {}), ...(chart ? { chart } : {}), activeDate: evalDate, language: lang };
   return buildPrefixedPrompt(modId, input, evalDate, lang, [focus, (opts.promptContext ?? "").trim()].filter(Boolean).join(" — "), saved);

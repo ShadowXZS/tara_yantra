@@ -5,7 +5,7 @@ import { computeGocharaPositions, projectChartForMode, resolveCalculationMetadat
 import { computeActiveDashaInfo } from "../../state/timeTravel";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../../types/contracts";
 import { normalizeDeg360, relativeHouseOverlay } from "../../utils/clientNormalize";
-import { formatDDMMYYYY } from "../../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../../utils/dateFormat";
 import { compute_chart } from "../../wasm/pkg/jyotish_core";
 import { NorthIndianChart } from "../NorthIndianChart";
 import { SouthIndianChart } from "../SouthIndianChart";
@@ -102,7 +102,7 @@ function CandidateBadges(p: { readonly candidate: MilanCandidate; readonly chart
 
 export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
   const lang: Language = props.language ?? "en";
-  const activeDateIso = props.activeDateIso ?? "2026-12-29";
+  const activeDateIso = props.activeDateIso ?? getLocalTodayIso();
   const [layout, setLayout] = useState<ChartLayoutStyle>(props.defaultLayout ?? "south");
   const [mode, setMode] = useState<ChartDisplayMode>(props.defaultMode ?? "natal");
   const [selectedHouse, setSelectedHouse] = useState<number>(1);

@@ -6,7 +6,7 @@ import { evaluateSaturnPhase, projectChartForMode, resolveCalculationMetadata, t
 import { computeActiveDashaInfo, getTransitStateAt } from "../../state/timeTravel";
 import type { ChartOutput, GrahaId, Language } from "../../types/contracts";
 import { NAKSHATRA_NAMES_EN, normalizeDeg360 as norm360 } from "../../utils/clientNormalize";
-import { formatDDMMYYYY } from "../../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../../utils/dateFormat";
 
 export interface HouseholdKundaliStripProps {
   readonly clientName: string; readonly clientBirthDateIso: string;
@@ -111,7 +111,7 @@ export function HouseholdKundaliStrip(props: HouseholdKundaliStripProps) {
   const { language: lang } = props;
   const [expandedId, setExpandedId] = useState<string | null>(props.defaultExpandedId ?? null);
   const [layout, setLayout] = useState<"south" | "north">("south"); const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
-  const mode: ChartDisplayMode = props.chartMode ?? localMode; const cursorIso = props.cursorDateIso || "2026-12-29";
+  const mode: ChartDisplayMode = props.chartMode ?? localMode; const cursorIso = props.cursorDateIso || getLocalTodayIso();
   const satIdx = getTransitStateAt("Saturn", cursorIso).signIndex;
   const setMode = (next: ChartDisplayMode): void => { if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
   const items = [clientToItem(props, cursorIso, satIdx), ...props.memberKundalis.map((k) => memberToItem(k, k.chart ?? props.chartsById?.[k.memberId], satIdx, lang))].map((it) => projectItem(it, mode, cursorIso, lang));

@@ -5,6 +5,7 @@
  */
 import { getNakshatraName, getRashiName, translate } from "../i18n/i18n";
 import type { ChartOutput, GrahaId, Language, RemedyGuardrailEntry } from "../types/contracts";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 
 export const SHASTRIC_SYSTEMS = ["Parashari", "KP", "Jaimini", "DashaGochara", "NumerologyLoShu"] as const;
 export type ShastricSystem = (typeof SHASTRIC_SYSTEMS)[number];
@@ -206,22 +207,23 @@ function buildDomainEntry(domain: LifeDomainId, cond: FiveAxisConditions, input:
   };
 }
 
-function buildHorizonSummary(input: FiveAxisInput, cond: FiveAxisConditions): string {
-  const dateRef = input.cursorDateIso ?? "2026-12-29";
+function buildHorizonSummary(input: FiveAxisInput, cond: FiveAxisConditions, dateRef: string): string {
+  const displayDate = formatDDMMYYYY(dateRef);
   if (input.horizon === "upcoming_10yr") {
-    return `10-year horizon from ${dateRef} (${input.module}): tracks upcoming Saturn/Jupiter shifts, MD/AD/PD boundaries, and Sade Sati (${cond.sadeSatiPhase}) pacing across ${input.householdMemberCount ?? 1} chart(s).`;
+    return `10-year horizon from ${displayDate} (${input.module}): tracks upcoming Saturn/Jupiter shifts, MD/AD/PD boundaries, and Sade Sati (${cond.sadeSatiPhase}) pacing across ${input.householdMemberCount ?? 1} chart(s).`;
   }
-  return `Current window at ${dateRef} (${input.module}): active ${cond.activeDasha} under Saturn phase (${cond.sadeSatiPhase}) with Moon in ${cond.moonLabel} (${cond.moonNakshatraLabel}).`;
+  return `Current window at ${displayDate} (${input.module}): active ${cond.activeDasha} under Saturn phase (${cond.sadeSatiPhase}) with Moon in ${cond.moonLabel} (${cond.moonNakshatraLabel}).`;
 }
 
 /** Builds a deterministic, chart-conditioned Five-Axis synthesis object with zero randomness. */
 export function buildFiveAxisLibrary(input: FiveAxisInput): FiveAxisLibraryEntry {
   const cond = extractConditions(input);
+  const dateRef = input.cursorDateIso?.trim() || getLocalTodayIso();
   const sigKey = [
     input.module, input.horizon, input.language,
     cond.lagnaSignIndex ?? "fb", cond.moonSignIndex ?? "na",
     cond.moonNakshatraIndex ?? "na", cond.moonPada ?? "na",
-    cond.activeDasha, input.cursorDateIso ?? "2026-12-29",
+    cond.activeDasha, dateRef,
   ].join("|");
   return {
     signatureKey: sigKey,
@@ -231,7 +233,7 @@ export function buildFiveAxisLibrary(input: FiveAxisInput): FiveAxisLibraryEntry
     systems: SHASTRIC_SYSTEMS,
     conditions: cond,
     domains: LIFE_DOMAINS.map((domain) => buildDomainEntry(domain, cond, input)),
-    horizonSummary: buildHorizonSummary(input, cond),
+    horizonSummary: buildHorizonSummary(input, cond, dateRef),
   };
 }
 

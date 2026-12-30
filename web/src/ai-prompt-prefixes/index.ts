@@ -9,7 +9,7 @@ import {
   normalizeDateIso,
   stripPersonalNamesRecursive,
 } from "../utils/clientNormalize";
-import { formatDDMMYYYY } from "../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { FAMILY_READING_PREFIX } from "./family-reading";
 import { KUNDALI_CHART_PREFIX } from "./kundali-chart";
 import { MARRIAGE_MATCH_PREFIX } from "./marriage-match";
@@ -68,7 +68,7 @@ export function composeModulePromptPrefix(moduleId: AiPromptModuleKey, customPre
 }
 /** Builds a clean, bounded, strictly name-free structured JSON payload with DD/MM/YYYY DOB. */
 export function buildCleanJsonPayload(input: ExportBundleInput | null | undefined, activeDate?: string, lang?: Language): string {
-  const evalIso = normIsoOrEmpty(activeDate ?? input?.activeDate) || "2026-12-29";
+  const evalIso = normIsoOrEmpty(activeDate) || normIsoOrEmpty(input?.activeDate) || getLocalTodayIso();
   const resolvedLang: Language = lang ?? input?.language ?? input?.chart?.input?.language ?? "en";
   const built = buildExportBundle(input, evalIso, resolvedLang);
   const dobIso = built.ok ? built.bundle.client.birthDateIso : pickDob(input);

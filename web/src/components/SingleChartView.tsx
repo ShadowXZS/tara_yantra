@@ -4,7 +4,7 @@ import { getGrahaName, getNakshatraName, getRashiName, translate } from "../i18n
 import { computeGocharaPositions, deriveDashaCallingCards, evaluateSaturnPhase, projectChartForMode, type ChartDisplayMode } from "../state/consultationStore";
 import { computeActiveDashaInfo } from "../state/timeTravel";
 import { getActiveByokConfig, isByokConfigured } from "../storage/localPrefs";
-import { formatDDMMYYYY } from "../utils/dateFormat";
+import { MAX_TIMELINE_ISO_DATE, MIN_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { DASHA_CATEGORIES, getDashaCatalogEntry, getDashaCategoryLabel, getDashaIdentifierLabel, getDashaSystemLabel, getDashaSystemsByCategory, isMultiDashaSystemId } from "../utils/dashaSystems";
 import { AiInsightCard } from "./ai/AiInsightCard";
 import { GocharaDashaTimeline, type GocharaDashaTimelineProps } from "./GocharaDashaTimeline";
@@ -63,7 +63,7 @@ function UnifiedTimingBar(p: { readonly chart: ChartOutput; readonly lang: Langu
   const gL = (id: GrahaId): string => getGrahaName(id, p.lang);
   const stackTxt = dasha ? `${p.lang === "en" ? "MD / AD / PD: " : ""}${dasha.md ? gL(dasha.md as GrahaId) : "—"} / ${dasha.ad ? gL(dasha.ad as GrahaId) : "—"} / ${dasha.pd ? gL(dasha.pd as GrahaId) : "—"}` : "—";
   const goTxt = [sat, jup, rah].filter(Boolean).map((g) => `${gL(g!.graha)}: ${getRashiName(g!.signIndex, p.lang)}`).join(" · ");
-  return <div className="ty-scv-ut ty-numeric" data-unified-timing-bar="true"><div className="ty-scv-row" style={{ justifyContent: "space-between" }}><div className="ty-scv-row"><span className="ty-scv-k">{translate("meta.unifiedTiming", p.lang)}</span><span className="ty-scv-pill">{stackTxt}</span><span className={ph === "None" ? "ty-scv-pill" : "ty-scv-pill ty-scv-pill-warn"}>{translate(phK, p.lang)}</span></div><div className="ty-scv-row"><span className="ty-scv-k">{`${translate("meta.targetDate", p.lang)}: ${formatDDMMYYYY(p.activeDate)}`}</span>{p.onDateChange ? <input type="date" aria-label={translate("meta.targetDate", p.lang)} className="ty-touch-target ty-scv-date ty-numeric" min="2026-01-01" max="2040-12-31" value={p.activeDate} onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) p.onDateChange?.(e.target.value); }} /> : null}</div></div><div className="ty-scv-row"><span className="ty-scv-k">{translate("meta.gocharaTransits", p.lang)}:</span><span className="ty-scv-sub" style={{ margin: 0 }}>{goTxt}</span></div></div>;
+  return <div className="ty-scv-ut ty-numeric" data-unified-timing-bar="true"><div className="ty-scv-row" style={{ justifyContent: "space-between" }}><div className="ty-scv-row"><span className="ty-scv-k">{translate("meta.unifiedTiming", p.lang)}</span><span className="ty-scv-pill">{stackTxt}</span><span className={ph === "None" ? "ty-scv-pill" : "ty-scv-pill ty-scv-pill-warn"}>{translate(phK, p.lang)}</span></div><div className="ty-scv-row"><span className="ty-scv-k">{`${translate("meta.targetDate", p.lang)}: ${formatDDMMYYYY(p.activeDate)}`}</span>{p.onDateChange ? <input type="date" aria-label={translate("meta.targetDate", p.lang)} className="ty-touch-target ty-scv-date ty-numeric" min={MIN_TIMELINE_ISO_DATE} max={MAX_TIMELINE_ISO_DATE} value={p.activeDate} onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) p.onDateChange?.(clampTimelineIsoDate(e.target.value)); }} /> : null}</div></div><div className="ty-scv-row"><span className="ty-scv-k">{translate("meta.gocharaTransits", p.lang)}:</span><span className="ty-scv-sub" style={{ margin: 0 }}>{goTxt}</span></div></div>;
 }
 function DecadeSummaryStrip(p: { readonly span: DecadeTimelineSpan; readonly lang: Language }) {
   const { span, lang } = p; const localizedSteps = (["day", "week", "month", "year"] as const).map((u) => translate(`timeTravel.unit.${u}`, lang)).join(" / ");
@@ -97,7 +97,7 @@ export function SingleChartView(props: SingleChartViewProps) {
   const setMode = (next: ChartDisplayMode): void => { if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
   const setDasha = (next: MultiDashaSystemId): void => { if (props.activeDashaSystem === undefined) setLocalDasha(next); props.onDashaSystemChange?.(next); };
   const toggleAi = (): void => { const next = !aiOpen; if (props.aiSummaryOpen === undefined) setLocalAiOpen(next); props.onToggleAiSummary?.(next); };
-  const activeDate = props.transitDateIso ?? props.timeline?.cursorDateIso ?? "2026-12-29";
+  const activeDate = clampTimelineIsoDate(props.transitDateIso ?? props.timeline?.cursorDateIso ?? getLocalTodayIso());
   const displayChart = mode === "gochara" ? projectChartForMode(props.chart, "gochara", activeDate, props.chart.input.birthTimeApproximate) : props.chart;
   const shiftHouses = deriveTimelineShiftHouses(props, displayChart);
   const handleHouse = (n: number): void => { props.onSelectHouse(n); if (props.viewportMode === "mobile") props.onRequestMobileFocus?.(n); };

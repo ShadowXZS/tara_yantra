@@ -7,7 +7,7 @@ import type {
   ChartOutput, DashaCategory, DomainError, GrahaId, Language,
   MultiDashaResult, MultiDashaSystemId, UnifiedDashaLevel, UnifiedDashaPeriod,
 } from "../types/contracts";
-import { formatDDMMYYYY } from "./dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "./dateFormat";
 import { compute_multi_dasha } from "../wasm/pkg/jyotish_core";
 
 export interface DashaCatalogEntry {
@@ -199,7 +199,7 @@ export function computeMultiDashaOnDemand(
   const safeDepth = Math.min(3, Math.max(1, Math.trunc(depth)));
   const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(targetIsoDate.trim())
     ? targetIsoDate.trim()
-    : "2026-12-29";
+    : getLocalTodayIso();
   const key = buildCacheKey(system, chart, cleanDate, safeDepth);
   const cached = RESULT_CACHE.get(key);
   if (cached) return { ok: true, result: cached };

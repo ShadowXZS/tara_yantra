@@ -91,7 +91,7 @@ async function bootWasm(store: ConsultationStore): Promise<void> {
 }
 
 parseAndHydrateMagicLink();
-const store = createConsultationStore(createInitialConsultationState("2026-12-28"));
+const store = createConsultationStore(createInitialConsultationState());
 store.dispatch({ type: "HYDRATE_PREFS", prefs: hydrateConsultationPreferences() });
 void bootWasm(store);
 

@@ -2,8 +2,8 @@ import { useState, type ChangeEvent } from "react";
 import { getKaranaName, getNakshatraName, getRashiName, getTaraName, getTithiName, getVaraName, getYogaName, translate } from "../i18n/i18n";
 import { downloadReportPdf, saveSelectedMuhurtaSlip } from "../print/pdfExport";
 import type { Language } from "../types/contracts";
-import { formatDDMMYYYY } from "../utils/dateFormat";
-import { DEFAULT_MUHURTA_BASELINE_ISO, MUHURTA_STEP_DAYS, MUHURTA_YEAR_STEP_DAYS, addUtcDays, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
+import { MUHURTA_STEP_DAYS, MUHURTA_YEAR_STEP_DAYS, addUtcDays, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
 export type RajjuGroup = "Pada" | "Kati" | "Nabhi" | "Kantha" | "Shiro"; export type MatchSeverity = "Clear" | "Warning" | "Critical";
 export type MuhurtaEvent = "Marriage" | "GrihaPravesh" | "BusinessLaunch" | "VehiclePurchase";
 export type MarkerKind = "SolarEclipse" | "LunarEclipse" | "Sankranti" | "StationRetrograde" | "StationDirect" | "Panchaka" | "Gandanta";
@@ -116,7 +116,7 @@ function MuhurtaWindowHeader(props: { readonly win: MuhurtaWindowState; readonly
 }
 export function MilanAndMuhurtaBench(props: MilanAndMuhurtaBenchProps) {
   const [exported, setExported] = useState("");
-  const lang = props.language ?? "en"; const anchor = props.anchorDateIso ?? DEFAULT_MUHURTA_BASELINE_ISO;
+  const lang = props.language ?? "en"; const anchor = props.anchorDateIso ?? getLocalTodayIso();
   const [localWin, setLocalWin] = useState<MuhurtaWindowState>(() => createMuhurtaWindow(anchor));
   const win = props.muhurtaWindow ?? (localWin.baselineDateIso === anchor ? localWin : createMuhurtaWindow(anchor));
   const onShift = (d: number): void => { if (props.onShiftMuhurtaWindow) props.onShiftMuhurtaWindow(d); else setLocalWin((p) => shiftMuhurtaWindow(p.baselineDateIso === anchor ? p : createMuhurtaWindow(anchor), d)); };

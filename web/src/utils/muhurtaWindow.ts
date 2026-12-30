@@ -2,14 +2,13 @@
  * Deterministic Muhurta scan window arithmetic (`-60d`, `+60d`, `+1y` clamped to 5 years).
  * Pure TypeScript using UTC day math and `formatDDMMYYYY` (zero timezone drift, zero DOM/IO).
  */
-import { formatDDMMYYYY } from "./dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "./dateFormat";
 
 export const MUHURTA_WINDOW_DAYS = 60 as const;
 export const MUHURTA_STEP_DAYS = 60 as const;
 export const MUHURTA_YEAR_STEP_DAYS = 365 as const;
 export const MUHURTA_MAX_HORIZON_YEARS = 5 as const;
 export const MUHURTA_MAX_HORIZON_DAYS = MUHURTA_MAX_HORIZON_YEARS * MUHURTA_YEAR_STEP_DAYS;
-export const DEFAULT_MUHURTA_BASELINE_ISO = "2026-12-29" as const;
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 86_400_000;
@@ -60,7 +59,7 @@ function utcMsToIso(ms: number): string {
 }
 
 function normalizeBaseline(raw: string): string {
-  return isValidIsoDate(raw) ? raw.trim() : DEFAULT_MUHURTA_BASELINE_ISO;
+  return isValidIsoDate(raw) ? raw.trim() : getLocalTodayIso();
 }
 
 /** Returns `true` when `iso` is a valid strict `YYYY-MM-DD` Gregorian calendar date. */
@@ -70,7 +69,7 @@ export function isValidIsoDate(iso: string): boolean {
 
 /** Adds an integer day offset to an ISO `YYYY-MM-DD` date in pure UTC (no DST drift). */
 export function addUtcDays(isoDate: string, deltaDays: number): string {
-  const baseMs = parseIsoUtcMs(isoDate) ?? parseIsoUtcMs(DEFAULT_MUHURTA_BASELINE_ISO) ?? 0;
+  const baseMs = parseIsoUtcMs(isoDate) ?? parseIsoUtcMs(getLocalTodayIso()) ?? 0;
   return utcMsToIso(baseMs + Math.trunc(deltaDays) * MS_PER_DAY);
 }
 

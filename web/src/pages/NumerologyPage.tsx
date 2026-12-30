@@ -3,7 +3,7 @@ import { translate } from "../i18n/i18n";
 import { deriveBidirectionalImpacts, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, type BidirectionalImpactItem, type ConsultationStore, type FamilyLoShuCoverage, type HouseCrossCheckItem, type KutumbaMemberRecord } from "../state/consultationStore";
 import type { Language } from "../types/contracts";
 import { LO_SHU_PLANES as PLANES } from "../utils/clientNormalize";
-import { formatDDMMYYYY } from "../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 
 export interface NumerologyPageProps {
   readonly store?: ConsultationStore; readonly fullName: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string;
@@ -124,8 +124,8 @@ function useLiveNumerologyStore(props: NumerologyPageProps) {
 
 export function NumerologyPage(props: NumerologyPageProps) {
   const lang: Language = props.language ?? "en"; const live = useLiveNumerologyStore(props);
-  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(live.dob.trim()); const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec((props.cursorDateIso || "2026-12-29").trim());
-  const [by, bm, bd] = dm ? [Number(dm[1]), Number(dm[2]), Number(dm[3])] : [1992, 5, 14]; const [ty, tm, td] = cm ? [Number(cm[1]), Number(cm[2]), Number(cm[3])] : [2026, 12, 29];
+  const todayIso = getLocalTodayIso(); const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(live.dob.trim()); const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec((props.cursorDateIso || todayIso).trim()) ?? /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayIso);
+  const [by, bm, bd] = dm ? [Number(dm[1]), Number(dm[2]), Number(dm[3])] : [1992, 5, 14]; const [ty, tm, td] = cm ? [Number(cm[1]), Number(cm[2]), Number(cm[3])] : [2026, 1, 1];
   const mRoot = reduceRoot(bd); const dobSum = dSum(by) + dSum(bm) + dSum(bd); const bRoot = reduceRoot(dobSum);
   const masters = [reduceMaster(bd), reduceMaster(dobSum)].filter((v): v is number => v !== null);
   const kua = kuaOf(by, props.gender); const py = reduceRoot(dSum(bd) + dSum(bm) + dSum(ty)); const pm = reduceRoot(py + tm); const pd = reduceRoot(pm + td);

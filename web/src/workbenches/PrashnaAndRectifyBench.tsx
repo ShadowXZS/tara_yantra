@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from "react";
 import { getGrahaName, getNakshatraName, getRashiName, translate } from "../i18n/i18n";
 import type { GrahaId, Language, RemedyGuardrailClass } from "../types/contracts";
 import { RASHI_NAMES_EN as RASHIS } from "../utils/clientNormalize";
-import { formatDDMMYYYY } from "../utils/dateFormat";
+import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { buildPrashnaPromptContext, clampHorarySeed, getHoraryMax, pickOneClickHorarySeed, resolvePrashnaHorary, type HoraryScheme, type PrashnaHoraryResult } from "../utils/prashnaHorary";
 
 export type { HoraryScheme };
@@ -138,7 +138,7 @@ function RectifyAndRemedySection(props: PrashnaAndRectifyBenchProps) {
 }
 export function PrashnaAndRectifyBench(props: PrashnaAndRectifyBenchProps) {
   const [live, setLive] = useState<LivePrashnaSnapshot | null>(null);
-  const nowRef = live?.capturedAtIso ? new Date(live.capturedAtIso) : (props.capturedAtIso ? new Date(props.capturedAtIso) : new Date("2026-12-29T06:00:00.000Z"));
+  const nowRef = live?.capturedAtIso ? new Date(live.capturedAtIso) : (props.capturedAtIso?.trim() ? new Date(props.capturedAtIso.trim()) : new Date(`${getLocalTodayIso()}T06:00:00.000Z`));
   const horary = resolvePrashnaHorary({ scheme: props.horaryScheme, rawSeed: props.horarySeed, now: nowRef, latitudeDeg: props.clinicLat ?? DEFAULT_CLINIC_LAT, longitudeDeg: props.clinicLon ?? DEFAULT_CLINIC_LON });
   const cast = (nextSeed?: number): void => { const snap = captureLivePrashnaSnapshot(new Date(), props.clinicLat ?? DEFAULT_CLINIC_LAT, props.clinicLon ?? DEFAULT_CLINIC_LON, props.horaryScheme, nextSeed ?? props.horarySeed, props.queryHouse); setLive(snap); props.onCaptureLivePrashna?.(snap); };
   return <><style>{PR_CSS}</style><div className="ty-pr" lang={props.language ?? "en"}><div className="ty-pr-grid"><PrashnaHeaderCard {...props} live={live} horary={horary} onCast={cast} /><RpAndLegendCard {...props} live={live} horary={horary} /></div><RectifyAndRemedySection {...props} /></div></>;

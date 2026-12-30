@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
+import { getLocalTodayIso } from "../utils/dateFormat";
 import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
 import { CandidateForm } from "../components/milan/CandidateForm";
 import { CandidateKundaliPane } from "../components/milan/CandidateKundaliPane";
@@ -74,7 +75,7 @@ export function scoreMilanCandidate(primary: MilanCandidate, candidate: MilanCan
 export const buildMilanAiCacheKeyInput = (primaryId: string, match: MilanMatchBreakdown, dateIso: string, provider: string, model: string): AiSummaryCacheKeyInput => ({ module: "milan", primaryId: primaryId || "primary", secondaryId: match.candidate.id, scoreOrDate: `${match.ashtakootaScore}@${dateIso}`, provider, model });
 export const resolveMilanCachedAiSummary = (keyInput: AiSummaryCacheKeyInput, storage?: SessionStorageLike | null): AiSummaryCacheEntry | null => readCachedAiSummary(keyInput, storage);
 export function buildMilanJsonPayload(primary: MilanCandidate, matches: readonly MilanMatchBreakdown[], opts?: MilanPayloadOptions): string {
-  const dateIso = opts?.dateIso ?? new Date().toISOString().slice(0, 10); const prov = opts?.provider ?? "gemini"; const modId = opts?.model ?? LLM_PROVIDERS.gemini.defaultModel;
+  const dateIso = opts?.dateIso ?? getLocalTodayIso(); const prov = opts?.provider ?? "gemini"; const modId = opts?.model ?? LLM_PROVIDERS.gemini.defaultModel;
   const aiCacheKeysByCandidateId: Record<string, string> = {}; const aiSummariesByCandidateId: Record<string, string | null> = {};
   for (const m of matches) { const ki = buildMilanAiCacheKeyInput(primary.id, m, dateIso, prov, modId); aiCacheKeysByCandidateId[m.candidate.id] = buildAiSummaryCacheKey(ki); aiSummariesByCandidateId[m.candidate.id] = readCachedAiSummary(ki, opts?.sessionStorage)?.content ?? null; }
   return JSON.stringify({ primary, generatedAtIso: new Date().toISOString(), dateIso, matches, aiCacheKeysByCandidateId, aiSummariesByCandidateId }, null, 2);
@@ -116,7 +117,7 @@ function useMilanAi(props: MilanPageProps, inspected: MilanMatchBreakdown | null
   return { provider, model, label, configured, cacheKey, cachedEntry, state: props.aiState ?? aiStates[cacheKey] ?? { status: "IDLE" }, onGenerate: () => { void run(false); }, onRefresh: () => { void run(true); } };
 }
 export function MilanPage(props: MilanPageProps) {
-  const profileId = derivePrimaryProfileId(props.primary); const isOnline = useOnlineStatus(); const dateIso = props.activeDateIso ?? new Date().toISOString().slice(0, 10);
+  const profileId = derivePrimaryProfileId(props.primary); const isOnline = useOnlineStatus(); const dateIso = props.activeDateIso ?? getLocalTodayIso();
   const readInitial = () => { const p = props.store ? props.store.milanState : loadPersistedMilanState(props.storage, profileId); return { candidates: p.candidates.length > 0 ? p.candidates : (props.initialCandidates ?? []), inspectId: props.initialInspectId ?? p.inspectedCandidateId }; };
   const [candidates, setCandidates] = useState<readonly MilanCandidate[]>(() => readInitial().candidates);
   const [filter, setFilter] = useState(""); const [inspectId, setInspectId] = useState<string | null>(() => readInitial().inspectId); const [copyStatus, setCopyStatus] = useState("");

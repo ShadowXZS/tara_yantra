@@ -1,7 +1,10 @@
 /** Dedicated prompt prefix for the Numerology & Lo Shu module (zero personal names). */
 export const NUMEROLOGY_PREFIX = [
   "Module: Numerology & Lo Shu.",
-  "Analyze strictly from the provided Date of Birth (DD/MM/YYYY) digits and numerology JSON telemetry.",
-  "Default summary structure: Provide a detailed explanation of numerological data covering Mulank (birth day), Bhagyank (life path), Master Numbers (11/22/33), Kua lucky directions, Personal Year/Month/Day rhythm, and the complete Lo Shu grid, planes, missing digits, and practical remedies in consistent Title Case.",
-  "Never mention, invent, or guess personal names or brand names. Never echo prompt rules, language-lock directives, input headers, or Draft 1 / Draft 2 labels.",
+  "Warm, plain-language numerological reading grounded in verified numerological and Jyotish traditions—Cheiro's Book of Numbers (William John Warner) for Chaldean sound/number values (1–8) and compound numbers, Pythagorean number tradition, classical Luoshu / Lo Shu 3x3 magic-square grids (sum 15 across rows, columns, and diagonals) and Indian Lo Shu graha-number adaptations (such as Bhojraj Dwivedi's framework), and Brihat Parashara Hora Shastra, Brihat Jataka (Varahamihira), and Dr. B.V. Raman for planetary-number correspondences—explaining in clear, everyday terms what each number, plane, and cycle feels like in daily life.",
+  "Analyze strictly from the provided Date of Birth (DD/MM/YYYY, timeline capped at 2040-12-31) digits and numerology JSON telemetry.",
+  "Translate every number and Lo Shu pattern into plain, human terms first: explain what Mulank, Bhagyank, Master Numbers (11, 22, 33), Kua lucky directions, Personal Year/Month/Day rhythm, repeated digits, missing numbers, and completed planes (such as 4-5-6 and 2-5-8) actually do to a person's confidence, decision-making, home/work space, and daily pace before detailing the grid mechanics.",
+  "Default summary structure: Provide a clear, detailed explanation of numerological data covering Mulank (birth day), Bhagyank (life path), Master Numbers (11, 22, 33), Kua lucky directions, Personal Year/Month/Day rhythm, and the complete Lo Shu grid, planes, missing digits, and simple, everyday remedies anyone can follow—using consistent Title Case labels for every remedy and never recommending strengthening gemstones for functional malefics or 6th/8th/12th/Maraka/Badhaka lords.",
+  "Respond strictly in the active consultation language (EN / KN / HI) with zero cross-language leakage.",
+  "Never mention, invent, or guess personal names or brand names. Never echo prompt rules, language-lock directives, input headers, or Draft 1 / Draft 2 labels."
 ].join(" ");

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { getGrahaName, getNakshatraName, getRashiName, translate } from "../../i18n/i18n";
 import type { MilanCandidate } from "../../pages/MilanPage";
+import { getChartPreferencesRevision, loadChartPreferences, setChartLayoutPreference, setChartModePreference, subscribeChartPreferences } from "../../state/chartPreferences";
 import { computeGocharaPositions, projectChartForMode, resolveCalculationMetadata, type ChartDisplayMode } from "../../state/consultationStore";
 import { computeActiveDashaInfo } from "../../state/timeTravel";
 import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../../types/contracts";
@@ -8,6 +9,7 @@ import { normalizeDeg360, relativeHouseOverlay } from "../../utils/clientNormali
 import { formatDDMMYYYY, getLocalTodayIso } from "../../utils/dateFormat";
 import { compute_chart } from "../../wasm/pkg/jyotish_core";
 import { NorthIndianChart } from "../NorthIndianChart";
+import { ChartToggleSwitch } from "../shared/ChartToggleSwitch";
 import { SouthIndianChart } from "../SouthIndianChart";
 import type { ChartLayoutStyle } from "../SingleChartView";
 
@@ -101,11 +103,15 @@ function CandidateBadges(p: { readonly candidate: MilanCandidate; readonly chart
 }
 
 export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
+  useSyncExternalStore(subscribeChartPreferences, getChartPreferencesRevision, getChartPreferencesRevision);
+  const prefs = loadChartPreferences();
   const lang: Language = props.language ?? "en";
   const activeDateIso = props.activeDateIso ?? getLocalTodayIso();
-  const [layout, setLayout] = useState<ChartLayoutStyle>(props.defaultLayout ?? "south");
-  const [mode, setMode] = useState<ChartDisplayMode>(props.defaultMode ?? "natal");
   const [selectedHouse, setSelectedHouse] = useState<number>(1);
+  const layout: ChartLayoutStyle = props.defaultLayout ?? prefs.layout;
+  const mode: ChartDisplayMode = props.defaultMode ?? prefs.mode;
+  const setLayout = (next: ChartLayoutStyle): void => { setChartLayoutPreference(next); };
+  const setMode = (next: ChartDisplayMode): void => { setChartModePreference(next); };
   const baseChart = useMemo(() => buildCandidateChart(props.candidate, lang), [props.candidate, lang]);
   const displayChart = useMemo(() => projectChartForMode(baseChart, mode, activeDateIso), [baseChart, mode, activeDateIso]);
   const handleHouse = (house: number): void => { setSelectedHouse(house); props.onSelectHouse?.(house); };
@@ -125,15 +131,9 @@ export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
             <p className="ty-ckp-sub ty-numeric" data-calc-meta-pill="true">{`${metaAya} ${meta.ayanamshaDeg.toFixed(2)}° · ${metaNode} · ${metaBack} · ${meta.timezoneLabel}`}</p>
           </div>
         </header>
-        <div className="ty-ckp-bar">
-          <div role="group" aria-label={translate("chartView.layoutAria", lang)} className="ty-ckp-seg">
-            <button type="button" className="ty-touch-target ty-ckp-opt ty-seg-opt" aria-pressed={layout === "north"} onClick={() => setLayout("north")}>{translate("chart.northIndian", lang)}</button>
-            <button type="button" className="ty-touch-target ty-ckp-opt ty-seg-opt" aria-pressed={layout === "south"} onClick={() => setLayout("south")}>{translate("chart.southIndian", lang)}</button>
-          </div>
-          <div role="group" aria-label={translate("chartView.modeAria", lang)} className="ty-ckp-seg">
-            <button type="button" className="ty-touch-target ty-ckp-opt ty-seg-opt" aria-pressed={mode === "natal"} onClick={() => setMode("natal")}>{translate("chartView.modeNatal", lang)}</button>
-            <button type="button" className="ty-touch-target ty-ckp-opt ty-seg-opt" aria-pressed={mode === "gochara"} onClick={() => setMode("gochara")}>{translate("ui.currentTransit", lang)}</button>
-          </div>
+        <div className="ty-ckp-bar no-print">
+          <ChartToggleSwitch checked={layout === "north"} offLabel={translate("chart.southIndian", lang)} onLabel={translate("chart.northIndian", lang)} ariaLabel={translate("chartView.orientationSwitchAria", lang)} testId="candidate-chart-layout" onChange={(c) => setLayout(c ? "north" : "south")} />
+          <ChartToggleSwitch checked={mode === "gochara"} offLabel={translate("chartView.modeNatal", lang)} onLabel={translate("chartView.modeGochara", lang)} ariaLabel={translate("chartView.modeSwitchAria", lang)} testId="candidate-chart-mode" onChange={(c) => setMode(c ? "gochara" : "natal")} />
         </div>
         <div className="ty-ckp-canvas">{layout === "north" ? <NorthIndianChart {...chartProps} /> : <SouthIndianChart {...chartProps} />}</div>
         <CandidateBadges candidate={props.candidate} chart={baseChart} lang={lang} activeDateIso={activeDateIso} mode={mode} />

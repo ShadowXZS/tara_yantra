@@ -5,15 +5,15 @@ import { GocharaDashaTimeline } from "../components/GocharaDashaTimeline";
 import { HouseholdKundaliStrip } from "../components/kutumba/HouseholdKundaliStrip";
 import { HouseMeshInspector } from "../components/kutumba/HouseMeshInspector";
 import { KutumbaInsights } from "../components/kutumba/KutumbaInsights";
+import { ChartToggleSwitch } from "../components/shared/ChartToggleSwitch";
 import { geocodePlaceWithStatus, lookupOfflineLocations, type GeocodingResult, type LocationSource } from "../data/geocoder";
 import { getNakshatraName, getRashiName, getRelationLabel, translate } from "../i18n/i18n";
+import { setChartModePreference } from "../state/chartPreferences";
 import { SOLE_KUTUMBA_ROLES, computeMemberChart, deriveHouseMesh, deriveMemberKundalis, deriveMuhurtaSeeds, getActiveConsultationState, resolveMemberCharts, validateAddKutumbaMember, type ChartDisplayMode, type ConsultationStore, type KutumbaMemberRecord, type MuhurtaMemberSeed } from "../state/consultationStore";
 import { type PlaybackStatus, type TimeStepUnit, type TransitBoundaryKind } from "../state/timeTravel";
 import { IMMEDIATE_RELATIONS, type ChartOutput, type FamilyImpactEdge, type ImmediateRelation, type Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
-import { NAKSHATRA_NAMES_EN as NAKSHATRAS, RASHI_NAMES_EN as RASHIS } from "../utils/clientNormalize";
-import { formatDDMMYYYY } from "../utils/dateFormat";
-import { to24HourTime, type Meridiem } from "../utils/timeFormat";
+import { formatDDMMYYYY } from "../utils/dateFormat"; import { to24HourTime, type Meridiem } from "../utils/timeFormat"; import { NAKSHATRA_NAMES_EN as NAKSHATRAS, RASHI_NAMES_EN as RASHIS } from "../utils/clientNormalize";
 
 export interface KutumbaPageProps {
   readonly store?: ConsultationStore; readonly members: readonly KutumbaMemberRecord[]; readonly edges: readonly FamilyImpactEdge[];
@@ -114,7 +114,7 @@ function useLiveKutumba(props: KutumbaPageProps) {
   const pSeed: KutumbaMemberRecord = { memberId: props.primaryId ?? st?.primaryProfileId ?? "primary", name: pName, role: "Father", birthDateIso: pDob, tobUnknown: pTobUnk, birthTimeLocal: pTime, placeLabel: pPlace, latitudeDeg: pLat, longitudeDeg: pLon, timezoneOffsetMinutes: st?.activeClient.timezoneOffsetMinutes ?? 330, fallbackNakshatra: "Ashwini", fallbackRashi: "Aries" };
   const pChart = props.primaryChart ?? (st?.chart.status === "SUCCESS" ? st.chart.data : undefined) ?? (computeMemberChart(pSeed, lang, aya) ?? undefined);
   const memberChartsById = resolveMemberCharts(members, props.memberChartsById, lang, aya); const chartMode: ChartDisplayMode = props.chartMode ?? st?.chartMode ?? localMode;
-  const setChartMode = (next: ChartDisplayMode): void => { if (props.store) props.store.setChartMode(next); if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
+  const setChartMode = (next: ChartDisplayMode): void => { setChartModePreference(next); if (props.store) props.store.setChartMode(next); if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
   return { members, error: props.store ? props.store.getState().kutumbaError : props.kutumbaError, chartMode, setChartMode, primaryDob: pDob, primaryId: pSeed.memberId, primaryName: pName, primaryChart: pChart, primaryTobUnknown: pTobUnk, primaryPlace: pPlace, primaryTime: pTime, primaryLat: pLat, primaryLon: pLon, memberChartsById, addMember: (m: KutumbaMemberRecord) => { if (props.store) props.store.addMember(m); else props.onAddMember(m); }, deleteMember: (id: string) => { if (props.store) props.store.deleteMember(id); else props.onDeleteMember(id); }, clearMembers: () => { if (props.store) props.store.clearFamilyRecords(); else if (props.onClearMembers) props.onClearMembers(); else for (const m of members) props.onDeleteMember(m.memberId); } };
 }
 export function KutumbaPage(props: KutumbaPageProps) {
@@ -126,7 +126,7 @@ export function KutumbaPage(props: KutumbaPageProps) {
   return (
     <><style>{KT_CSS}</style><div className="ty-kt" lang={lang} data-kutumba-chart-mode={live.chartMode}>
       <div className="ty-kt-card">
-        <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2><div className="ty-kt-row no-print"><div role="group" aria-label={translate("chartView.modeAria", lang)} className="ty-kt-ampm"><button type="button" data-mode-btn="natal" className="ty-touch-target ty-kt-ap" aria-pressed={live.chartMode === "natal"} title={translate("chartView.modeNatalTooltip", lang)} onClick={() => live.setChartMode("natal")}>{translate("chartView.modeNatal", lang)}</button><button type="button" data-mode-btn="gochara" className="ty-touch-target ty-kt-ap" aria-pressed={live.chartMode === "gochara"} title={translate("chartView.modeGocharaTooltip", lang)} onClick={() => live.setChartMode("gochara")}>{translate("chartView.modeGochara", lang)}</button></div>{live.chartMode === "gochara" ? <span className="ty-kt-pill ty-numeric">{formatDDMMYYYY(props.cursorDateIso)}</span> : null}<button type="button" className="ty-touch-target ty-kt-btn ty-kt-cta" disabled={live.members.length === 0} onClick={handleScan}>{translate("ui.scanFamilyMuhurta", lang)}</button></div></div>
+        <div className="ty-kt-row" style={{ justifyContent: "space-between" }}><h2 className="ty-kt-title">{translate("ui.kutumbaHeading", lang)}</h2><div className="ty-kt-row no-print"><ChartToggleSwitch checked={live.chartMode === "gochara"} offLabel={translate("chartView.modeNatal", lang)} onLabel={translate("chartView.modeGochara", lang)} ariaLabel={translate("chartView.modeSwitchAria", lang)} testId="kutumba-chart-mode" onChange={(c) => live.setChartMode(c ? "gochara" : "natal")} />{live.chartMode === "gochara" ? <span className="ty-kt-pill ty-numeric">{formatDDMMYYYY(props.cursorDateIso)}</span> : null}<button type="button" className="ty-touch-target ty-kt-btn ty-kt-cta" disabled={live.members.length === 0} onClick={handleScan}>{translate("ui.scanFamilyMuhurta", lang)}</button></div></div>
         <p className="ty-kt-muted">{translate("ui.kutumbaDesc", lang)}</p>
         {live.error ? <p className="ty-kt-err" role="alert">{live.error}</p> : null}
       </div>

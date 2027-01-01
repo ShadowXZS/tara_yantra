@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { NorthIndianChart } from "../NorthIndianChart";
+import { ChartToggleSwitch } from "../shared/ChartToggleSwitch";
 import { SouthIndianChart } from "../SouthIndianChart";
 import { getGrahaName, getNakshatraName, getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
+import { getChartPreferencesRevision, loadChartPreferences, setChartLayoutPreference, setChartModePreference, subscribeChartPreferences } from "../../state/chartPreferences";
 import { evaluateSaturnPhase, projectChartForMode, resolveCalculationMetadata, type ChartDisplayMode, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
 import { computeActiveDashaInfo, getTransitStateAt } from "../../state/timeTravel";
 import type { ChartOutput, GrahaId, Language } from "../../types/contracts";
@@ -30,9 +32,8 @@ const fmtDasha = (md: GrahaId | null, ad: GrahaId | null, lang: Language): strin
 interface StripItem { readonly id: string; readonly name: string; readonly badge: string; readonly dobIso: string; readonly tobUnknown: boolean; readonly lagnaSignIndex: number | null; readonly moonSignIndex: number; readonly natalMoonSignIndex: number; readonly sunSignIndex: number; readonly nakLabel: string; readonly moonPada: number; readonly activeMd: GrahaId | null; readonly activeAd: GrahaId | null; readonly saturnPhase: SaturnPhaseName; readonly chart?: ChartOutput | undefined; }
 function ModeToggle(p: { readonly mode: ChartDisplayMode; readonly lang: Language; readonly onMode: (m: ChartDisplayMode) => void }) {
   return (
-    <div role="group" aria-label={translate("chartView.modeAria", p.lang)} className="ty-hks-seg no-print">
-      <button type="button" data-mode-btn="natal" className="ty-touch-target ty-hks-btn" aria-pressed={p.mode === "natal"} title={translate("chartView.modeNatalTooltip", p.lang)} onClick={() => p.onMode("natal")}>{translate("chartView.modeNatal", p.lang)}</button>
-      <button type="button" data-mode-btn="gochara" className="ty-touch-target ty-hks-btn" aria-pressed={p.mode === "gochara"} title={translate("chartView.modeGocharaTooltip", p.lang)} onClick={() => p.onMode("gochara")}>{translate("chartView.modeGochara", p.lang)}</button>
+    <div className="no-print">
+      <ChartToggleSwitch checked={p.mode === "gochara"} offLabel={translate("chartView.modeNatal", p.lang)} onLabel={translate("chartView.modeGochara", p.lang)} ariaLabel={translate("chartView.modeSwitchAria", p.lang)} testId="household-chart-mode" onChange={(c) => p.onMode(c ? "gochara" : "natal")} />
     </div>
   );
 }
@@ -58,10 +59,7 @@ function ExpandedPanel(p: { readonly item: StripItem; readonly lang: Language; r
         </div>
         <div className="ty-hks-row no-print">
           <ModeToggle mode={p.mode} lang={p.lang} onMode={p.onMode} />
-          {!p.item.tobUnknown && p.item.chart ? <>
-            <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={p.layout === "south"} onClick={() => p.onLayout("south")}>{translate("mesh.southBtn", p.lang)}</button>
-            <button type="button" className="ty-touch-target ty-hks-btn" aria-pressed={p.layout === "north"} onClick={() => p.onLayout("north")}>{translate("mesh.northBtn", p.lang)}</button>
-          </> : null}
+          {!p.item.tobUnknown && p.item.chart ? <ChartToggleSwitch checked={p.layout === "north"} offLabel={translate("mesh.southBtn", p.lang)} onLabel={translate("mesh.northBtn", p.lang)} ariaLabel={translate("chartView.orientationSwitchAria", p.lang)} testId="household-chart-layout" onChange={(c) => p.onLayout(c ? "north" : "south")} /> : null}
           <button type="button" className="ty-touch-target ty-hks-btn" onClick={p.onClose}>{translate("mesh.hideKundali", p.lang)}</button>
         </div>
       </div>
@@ -108,12 +106,14 @@ function memberToItem(k: MemberKundaliRecord, chart: ChartOutput | undefined, sa
 }
 
 export function HouseholdKundaliStrip(props: HouseholdKundaliStripProps) {
+  useSyncExternalStore(subscribeChartPreferences, getChartPreferencesRevision, getChartPreferencesRevision);
+  const prefs = loadChartPreferences();
   const { language: lang } = props;
   const [expandedId, setExpandedId] = useState<string | null>(props.defaultExpandedId ?? null);
-  const [layout, setLayout] = useState<"south" | "north">("south"); const [localMode, setLocalMode] = useState<ChartDisplayMode>("natal");
-  const mode: ChartDisplayMode = props.chartMode ?? localMode; const cursorIso = props.cursorDateIso || getLocalTodayIso();
+  const layout = prefs.layout; const mode: ChartDisplayMode = props.chartMode ?? prefs.mode; const cursorIso = props.cursorDateIso || getLocalTodayIso();
   const satIdx = getTransitStateAt("Saturn", cursorIso).signIndex;
-  const setMode = (next: ChartDisplayMode): void => { if (props.chartMode === undefined) setLocalMode(next); props.onChartModeChange?.(next); };
+  const setLayout = (next: "south" | "north"): void => { setChartLayoutPreference(next); };
+  const setMode = (next: ChartDisplayMode): void => { setChartModePreference(next); props.onChartModeChange?.(next); };
   const items = [clientToItem(props, cursorIso, satIdx), ...props.memberKundalis.map((k) => memberToItem(k, k.chart ?? props.chartsById?.[k.memberId], satIdx, lang))].map((it) => projectItem(it, mode, cursorIso, lang));
   const expanded = items.find((it) => it.id === expandedId) ?? null; const cMeta = props.clientChart ? resolveCalculationMetadata(props.clientChart) : null;
   const metaText = cMeta ? `${lang === "en" ? cMeta.ayanamshaMode : translate("meta.ayanamsha", lang)} ${cMeta.ayanamshaDeg.toFixed(2)}° · ${translate(cMeta.usesSe1Data ? "meta.se1Active" : "meta.moshier", lang)} · ${cMeta.timezoneLabel}` : null;

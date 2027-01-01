@@ -6,8 +6,12 @@ import { computeActiveDashaInfo } from "../state/timeTravel";
 import { MAX_TIMELINE_ISO_DATE, MIN_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { DASHA_CATEGORIES, getDashaCatalogEntry, getDashaCategoryLabel, getDashaIdentifierLabel, getDashaSystemLabel, getDashaSystemsByCategory, isMultiDashaSystemId } from "../utils/dashaSystems";
 import { GocharaDashaTimeline, type GocharaDashaTimelineProps } from "./GocharaDashaTimeline";
+import { AshtakavargaPanel } from "./kundali/AshtakavargaPanel";
+import { CollisionRadarStrip } from "./kundali/CollisionRadarStrip";
+import { KundaliDiagnosticsSection } from "./kundali/KundaliDiagnosticsSection";
 import { KundaliHeaderControls } from "./kundali/KundaliHeaderControls";
 import { KundaliSummaryStrip } from "./kundali/KundaliSummaryStrip";
+import { MultiDashaMatrix, type MatrixDashaSystem } from "./kundali/MultiDashaMatrix";
 import { NorthIndianChart } from "./NorthIndianChart";
 import { SouthIndianChart, type FamilyChartMarker } from "./SouthIndianChart";
 import { GRAHA_MEANING, HOUSE_INFO, LORDS, describePlanetInHouse, getDrishtiHouses, getPlanetBadges, houseSignIndex, resolveKpSubLord } from "./inspector/HouseTabContent";
@@ -101,10 +105,14 @@ export function SingleChartView(props: SingleChartViewProps) {
         <div key={props.layout} className="ty-scv-canvas">{props.layout === "north" ? <NorthIndianChart {...shared} /> : <SouthIndianChart {...shared} />}</div>
         <KundaliSummaryStrip chart={displayChart} natalChart={props.chart} language={props.language} mode={mode} transitDateIso={activeDate} selectedHouse={props.selectedHouseNumber} clientName={props.clientName} />
         <UnifiedTimingBar chart={props.chart} lang={props.language} activeDate={activeDate} {...(props.timeline?.onCursorChange ? { onDateChange: props.timeline.onCursorChange } : {})} />
+        <CollisionRadarStrip chart={props.chart} language={props.language} targetDateIso={activeDate} onSelectDate={props.timeline?.onCursorChange} />
         {props.decadeTimeline ? <DecadeSummaryStrip span={props.decadeTimeline} lang={props.language} /> : null}
         {props.detailsExpanded ? <HouseDetailsTable chart={displayChart} lang={props.language} selectedHouse={props.selectedHouseNumber} onSelectHouse={handleHouse} /> : null}
         {props.timeline ? <div className="ty-scv-tl"><GocharaDashaTimeline {...props.timeline} language={props.timeline.language ?? props.language} /></div> : null}
         <DashaCallingCards chart={displayChart} lang={props.language} system={dashaSys} activeDate={activeDate} onChange={setDasha} />
+        <MultiDashaMatrix chart={props.chart} language={props.language} targetDateIso={activeDate} activeSystem={dashaSys === "Vimshottari" || dashaSys === "Yogini" || dashaSys === "Chara" ? (dashaSys as MatrixDashaSystem) : undefined} onSystemChange={setDasha} />
+        <AshtakavargaPanel chart={displayChart} language={props.language} targetDateIso={activeDate} />
+        <KundaliDiagnosticsSection chart={props.chart} language={props.language} selectedHouseNumber={props.selectedHouseNumber ?? 1} />
       </div>
     </>
   );

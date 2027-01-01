@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { translate } from "../i18n/i18n";
-import { loadActiveProfileId, loadPersistedCustomRemedy } from "../state/consultationStore";
+import { getActiveExportFallback, loadActiveProfileId, loadPersistedCustomRemedy } from "../state/consultationStore";
 import { buildMagicSetupUrl, type ClinicLetterheadPrefs, type MagicSetupParams, type StorageLike } from "../storage/localPrefs";
 import type { ChartOutput, Language } from "../types/contracts";
 import {
-  buildChartSvgMarkup, chartToPdfLines, downloadReportPdf, waitForPrintReadiness, withExportingFlag,
+  buildChartSvgMarkup, chartToPdfLines, downloadReportPdf, resolveExportTargetDate, stripRawEngineMetadata, waitForPrintReadiness, withExportingFlag,
   type ChartLayout, type PdfPresetKey, type PdfReportPayload,
 } from "./pdfExport";
 import {
@@ -20,7 +20,7 @@ export interface ShareActionsProps {
   readonly language: Language; readonly title: string; readonly presetLabel: string;
   readonly summary: string; readonly baseUrl: string; readonly letterhead: ClinicLetterheadPrefs;
   readonly preset?: PdfPresetKey; readonly showLetterhead?: boolean; readonly verificationUrl?: string;
-  readonly primaryProfileId?: string; readonly storage?: StorageLike | null;
+  readonly primaryProfileId?: string; readonly storage?: StorageLike | null; readonly targetDateIso?: string;
   readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
   readonly aiConfigured?: boolean; readonly aiSummary?: string | null; readonly customRemedyNote?: string | null;
   readonly chart?: ChartOutput; readonly chartLayout?: ChartLayout; readonly recipientPhone?: string;
@@ -29,6 +29,7 @@ export interface ShareActionsProps {
 }
 export type ShareActionState =
   | { readonly status: "IDLE" }
+  | { readonly status: "INITIALIZING" }
   | { readonly status: "PROCESSING" }
   | { readonly status: "SUCCESS"; readonly messageKey: "print.linkCopied" | "print.pdfDownloaded" }
   | { readonly status: "FAILURE"; readonly messageKey: "print.actionFailed" };
@@ -73,71 +74,63 @@ async function writeClipboard(url: string, handler?: (url: string) => void | Pro
 export function buildSharePdfPayload(props: ShareActionsProps, layout: ChartLayout): PdfReportPayload {
   const lang = props.language; const preset: PdfPresetKey = props.preset ?? "single_kundali";
   const profileId = props.primaryProfileId ?? loadActiveProfileId(props.storage);
-  const showLetterhead = props.showLetterhead ?? true;
+  const storeDate = getActiveExportFallback()?.["activeDate"];
+  const targetDateIso = resolveExportTargetDate(props.targetDateIso, undefined, typeof storeDate === "string" ? storeDate : undefined);
   const customRemedy = props.customRemedyNote !== undefined ? props.customRemedyNote : loadPersistedCustomRemedy(props.storage, profileId);
   const aiConfigured = props.aiConfigured ?? false;
   const resolvedAi = aiConfigured ? resolveMilanAiSummary(preset, props.aiSummary, props.storage, profileId) : null;
+  const cleanSummary = stripRawEngineMetadata(props.summary);
   const base = {
-    title: props.title, subtitle: props.presetLabel, language: lang, preset,
-    letterhead: props.letterhead, showLetterhead,
+    title: props.title, subtitle: props.presetLabel, language: lang, preset, targetDateIso,
+    letterhead: props.letterhead, showLetterhead: props.showLetterhead ?? true,
     verificationUrl: props.verificationUrl ?? props.baseUrl,
     clinicLine: props.letterhead.clinicName || translate("app.name", lang),
     aiConfigured, aiSummary: resolvedAi, customRemedyNote: customRemedy || null, chartLayout: layout,
   };
-  if (preset === "vivaha_milan") {
-    return { ...base, matchRows: resolveMatchSummaryRows(lang, props.matchRows, props.storage, profileId), lines: [] };
-  }
-  if (preset === "muhurta_slip") {
-    return { ...base, muhurtaSlots: resolveMuhurtaSlots(props.muhurtaSlots), lines: [] };
-  }
+  if (preset === "vivaha_milan") return { ...base, matchRows: resolveMatchSummaryRows(lang, props.matchRows, props.storage, profileId), lines: [] };
+  if (preset === "muhurta_slip") return { ...base, muhurtaSlots: resolveMuhurtaSlots(props.muhurtaSlots), lines: [] };
   return {
     ...base,
-    lines: chartToPdfLines(props.chart, props.summary, lang, resolvedAi, preset, aiConfigured, customRemedy),
+    lines: chartToPdfLines(props.chart, cleanSummary, lang, resolvedAi, preset, aiConfigured, customRemedy, targetDateIso),
     ...(props.chart ? { chart: props.chart, chartSvg: buildChartSvgMarkup(props.chart, lang, layout) } : {}),
   };
 }
 
-async function runPdfExport(props: ShareActionsProps, layout: ChartLayout): Promise<boolean> {
+async function runPdfExport(propsRef: { readonly current: ShareActionsProps }, layout: ChartLayout, onReady: () => void): Promise<boolean> {
   const sheet = typeof document !== "undefined" ? document.querySelector(".ty-print-sheet") : null;
   return withExportingFlag(sheet, async () => {
     await waitForPrintReadiness(sheet);
-    if (props.onDownloadPdf) { props.onDownloadPdf(); return true; }
-    return downloadReportPdf(buildSharePdfPayload(props, layout));
+    onReady();
+    const latest = propsRef.current;
+    if (latest.onDownloadPdf) { latest.onDownloadPdf(); return true; }
+    return downloadReportPdf(buildSharePdfPayload(latest, layout));
   });
 }
 
 export function ShareActions(props: ShareActionsProps) {
   const [action, setAction] = useState<ShareActionState>({ status: "IDLE" });
+  const latestRef = useRef(props); useEffect(() => { latestRef.current = props; });
   const lang = props.language; const layout = props.chartLayout ?? "south";
   const magicUrl = buildShareMagicLink(props.baseUrl, toMagicParams(props.letterhead, lang));
-  const waUrl = buildWhatsAppShareUrl({
-    ...(props.recipientPhone ? { phone: props.recipientPhone } : {}),
-    title: props.title, presetLabel: props.presetLabel, summary: props.summary, shareUrl: magicUrl,
-  });
+  const waUrl = buildWhatsAppShareUrl({ ...(props.recipientPhone ? { phone: props.recipientPhone } : {}), title: props.title, presetLabel: props.presetLabel, summary: stripRawEngineMetadata(props.summary), shareUrl: magicUrl });
+  const busy = action.status === "INITIALIZING" || action.status === "PROCESSING";
   const onPdfClick = (): void => {
-    if (action.status === "PROCESSING") return;
-    setAction({ status: "PROCESSING" });
-    void runPdfExport(props, layout).then(
+    if (busy) return;
+    setAction({ status: "INITIALIZING" });
+    void runPdfExport(latestRef, layout, () => setAction({ status: "PROCESSING" })).then(
       (ok) => setAction(ok ? { status: "SUCCESS", messageKey: "print.pdfDownloaded" } : { status: "FAILURE", messageKey: "print.actionFailed" }),
       () => setAction({ status: "FAILURE", messageKey: "print.actionFailed" }),
     );
   };
   const onCopyClick = (): void => {
-    void writeClipboard(magicUrl, props.onCopyMagicLink).then((ok) =>
-      setAction(ok ? { status: "SUCCESS", messageKey: "print.linkCopied" } : { status: "FAILURE", messageKey: "print.actionFailed" }),
-    );
+    void writeClipboard(magicUrl, props.onCopyMagicLink).then((ok) => setAction(ok ? { status: "SUCCESS", messageKey: "print.linkCopied" } : { status: "FAILURE", messageKey: "print.actionFailed" }));
   };
   return (
-    <div className="ty-share-bar no-print" role="group" aria-label={translate("print.shareGroup", lang)} lang={lang}>
-      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" disabled={action.status === "PROCESSING"} onClick={onPdfClick}>
-        {translate("print.downloadPdf", lang)}
-      </button>
-      <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">
-        {translate("print.shareWhatsapp", lang)}
-      </a>
-      <button type="button" className="ty-touch-target ty-share-btn" onClick={onCopyClick}>
-        {translate("print.copyMagicLink", lang)}
-      </button>
+    <div className="ty-share-bar no-print" role="group" aria-label={translate("print.shareGroup", lang)} lang={lang} data-share-status={action.status}>
+      <button type="button" className="ty-touch-target ty-share-btn ty-share-btn-primary" disabled={busy} onClick={onPdfClick}>{translate("print.downloadPdf", lang)}</button>
+      <a className="ty-touch-target ty-share-btn" href={waUrl} target="_blank" rel="noopener noreferrer">{translate("print.shareWhatsapp", lang)}</a>
+      <button type="button" className="ty-touch-target ty-share-btn" onClick={onCopyClick}>{translate("print.copyMagicLink", lang)}</button>
+      {busy ? <p className="ty-share-status" role="status" aria-live="polite">{translate("print.preparingExport", lang)}</p> : null}
       {action.status === "SUCCESS" || action.status === "FAILURE" ? <p className="ty-share-status" role="status" aria-live="polite">{translate(action.messageKey, lang)}</p> : null}
     </div>
   );

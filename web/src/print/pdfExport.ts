@@ -1,12 +1,13 @@
 /** Single light-mode A4 layout source, PDF 1.4 exporter & Web Share PDF file helper. */
 import { getAscendantGlyph, getGrahaName, getNakshatraName, getRashiName, getRashiShort, getRetrogradeGlyph, translate } from "../i18n/i18n";
+import { getActiveExportFallback } from "../state/consultationStore";
 import type { ClinicLetterheadPrefs } from "../storage/localPrefs";
 import type { ChartOutput, GrahaId, GrahaPosition, Language, RemedyGuardrailClass, RemedyGuardrailEntry } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
 import { sharePdfFileWithFallback, triggerBlobDownload, type CapacitorBridge, type PdfShareOutcome, type WebShareNavigator } from "./nativeShare";
-import { MUHURTA_SLIP_STORAGE_KEY, buildPresetBodyLines, drawLabeledCanvasBox, drawPresetCanvasContent, findLoadedPreviewLogo, loadSelectedMuhurtaSlip, saveSelectedMuhurtaSlip, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type PresetKind, type StoredMuhurtaSlip } from "./presetPdfLayout";
+import { MUHURTA_SLIP_STORAGE_KEY, buildPresetBodyLines, computeVimshottariMdAdPd, drawLabeledCanvasBox, drawPresetCanvasContent, findLoadedPreviewLogo, loadSelectedMuhurtaSlip, resolveExportTargetDate, saveSelectedMuhurtaSlip, stripRawEngineMetadata, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type PresetKind, type StoredMuhurtaSlip } from "./presetPdfLayout";
 
-export { MUHURTA_SLIP_STORAGE_KEY, loadSelectedMuhurtaSlip, saveSelectedMuhurtaSlip, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type StoredMuhurtaSlip };
+export { MUHURTA_SLIP_STORAGE_KEY, loadSelectedMuhurtaSlip, resolveExportTargetDate, saveSelectedMuhurtaSlip, stripRawEngineMetadata, waitForPrintReadiness, withExportingFlag, type MatchSummaryRow, type MuhurtaSlot, type StoredMuhurtaSlip };
 export type ChartLayout = "south" | "north";
 export type PdfPresetKey = PresetKind;
 export interface PdfReportPayload {
@@ -15,12 +16,12 @@ export interface PdfReportPayload {
   readonly customRemedyNote?: string | null; readonly clinicLine?: string; readonly letterhead?: ClinicLetterheadPrefs;
   readonly showLetterhead?: boolean; readonly verificationUrl?: string; readonly lines: readonly string[];
   readonly footer?: string; readonly chart?: ChartOutput; readonly chartLayout?: ChartLayout; readonly chartSvg?: string;
-  readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
+  readonly targetDateIso?: string; readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
 }
 export interface DossierSections {
   readonly planetaryRows: ReadonlyArray<{ readonly graha: string; readonly signDeg: string; readonly house: number; readonly nakPada: string; readonly status: string }>;
   readonly houseRows: ReadonlyArray<{ readonly house: number; readonly rashi: string; readonly lord: string; readonly lordHouse: string }>;
-  readonly dashaBalance: string; readonly dashaActive: string;
+  readonly dashaBalance: string; readonly dashaActive: string; readonly targetDateDisplay: string;
   readonly savBindus: readonly number[]; readonly yogas: readonly string[];
   readonly numerology: string; readonly plainNotes: readonly string[]; readonly remedyNote: string;
 }
@@ -34,6 +35,7 @@ export interface UnifiedA4Document {
   readonly subtitle: string; readonly language: Language; readonly preset: PdfPresetKey; readonly chartLayout: ChartLayout;
   readonly letterhead?: ClinicLetterheadPrefs; readonly showLetterhead: boolean; readonly verificationUrl: string;
   readonly chart?: ChartOutput; readonly chartSvg?: string; readonly dossier: DossierSections | null;
+  readonly targetDateIso: string; readonly targetDateDisplay: string;
   readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
   readonly customRemedyNote: string | null; readonly aiSummary: string | null;
   readonly sectionGuide: readonly string[]; readonly footer: string; readonly lines: readonly string[];
@@ -41,7 +43,7 @@ export interface UnifiedA4Document {
 export interface ActiveClinicPrintSnapshot {
   readonly title: string; readonly subtitle?: string; readonly preset: PdfPresetKey; readonly language: Language;
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean; readonly verificationUrl: string;
-  readonly chartLayout: ChartLayout; readonly chartId?: string; readonly aiConfigured: boolean;
+  readonly chartLayout: ChartLayout; readonly chartId?: string; readonly targetDateIso?: string; readonly aiConfigured: boolean;
   readonly aiSummary: string | null; readonly customRemedyNote: string | null;
   readonly matchRows?: readonly MatchSummaryRow[]; readonly muhurtaSlots?: readonly MuhurtaSlot[];
 }
@@ -52,7 +54,6 @@ export type PdfShareResult = PdfShareOutcome;
 const { pageWidthPt: A4_W, pageHeightPt: A4_H, marginPt: M_PT, canvasWidth: CW, canvasHeight: CH } = A4_LAYOUT_SPEC;
 const LORDS: readonly GrahaId[] = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 const SEVEN: readonly GrahaId[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
-const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"]; const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
 const BAV_MASKS: ReadonlyArray<readonly number[]> = [[1995,1572,1995,3892,1328,2144,1995,3628],[1764,1637,1846,1757,3785,1884,1076,1572],[1588,1060,1739,1076,3616,3232,1993,1573],[3376,1706,1995,3893,3232,1439,1995,1707],[1999,1362,1739,1851,1743,1842,2100,1915],[3200,3487,3380,1332,1936,1951,1948,1439],[1739,1060,3636,4000,3120,3104,1076,1581]];
 const SOUTH_SLOTS: ReadonlyArray<readonly [number, number, number]> = [[11,0,0],[0,0,1],[1,0,2],[2,0,3],[10,1,0],[3,1,3],[9,2,0],[4,2,3],[8,3,0],[7,3,1],[6,3,2],[5,3,3]];
 const NORTH_SLOTS: ReadonlyArray<{ readonly h: number; readonly pts: ReadonlyArray<readonly [number, number]>; readonly cx: number; readonly cy: number; readonly sx: number; readonly sy: number }> = [
@@ -81,7 +82,7 @@ const formatRemedyGuardrailNote = (entries: readonly RemedyGuardrailEntry[], lan
   return `${head}: ${entries.map((r) => { const cls = lang === "en" ? toTitleCaseLabel(CLASS_LABELS.en[r.classification]) : CLASS_LABELS[lang][r.classification]; const b = `${getGrahaName(r.graha, lang)}: ${cls}`; const n = lang === "en" && r.notes ? polishNoteText(r.notes) : ""; return n ? `${b} — ${n}` : (lang === "hi" ? `${b}।` : `${b}.`); }).join(" ")}`;
 };
 export const getSectionMeaningGuide = (preset: PdfPresetKey | string = "single_kundali", lang: Language = "en"): readonly string[] => GUIDE_KEYS[preset === "vivaha_milan" || preset === "muhurta_slip" ? preset : "single_kundali"].map((k) => translate(`ui.${k}`, lang));
-export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/api key not configured/i.test(aiSummary ?? ""));
+export const hasConfiguredAiSummary = (aiSummary?: string | null, aiConfigured?: boolean): boolean => Boolean(aiConfigured && (aiSummary ?? "").trim().length > 0 && !/(?:api key not configured|missing api key|no api key|add your api key|\bnot configured\b)/i.test(aiSummary ?? ""));
 export const resolvePdfAiSummaryText = (aiSummary?: string | null, aiConfigured?: boolean): string => (hasConfiguredAiSummary(aiSummary, aiConfigured) ? aiSummary!.trim() : "");
 export function wrapTextLines(text: string, maxChars = 92): readonly string[] {
   const words = text.trim().split(/\s+/).filter(Boolean); const out: string[] = []; let cur = "";
@@ -93,16 +94,23 @@ function computeSavArray(chart: ChartOutput): number[] {
   const asc = ascSignOf(chart); const refs = [...SEVEN.map((g) => chart.grahas.find((p) => p.graha === g)?.signIndex ?? -1), asc];
   return Array.from({ length: 12 }, (_, h) => { const sIdx = (asc + h) % 12; let total = 0; for (let t = 0; t < 7; t += 1) { const row = BAV_MASKS[t] ?? []; for (let c = 0; c < 8; c += 1) { const r = refs[c]; if (r !== undefined && r >= 0 && ((row[c] ?? 0) & (1 << ((sIdx - r + 12) % 12))) !== 0) total += 1; } } return total; });
 }
-function computeDashaSummary(chart: ChartOutput, lang: Language): { readonly balance: string; readonly active: string } {
-  const moon = chart.grahas.find((g) => g.graha === "Moon"); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
-  if (!moon || !m) return { balance: "—", active: "—" };
-  const span = 360 / 27; const lon = norm(moon.longitudeDeg); const nak = Math.floor(lon / span); const sIdx = nak % 9;
-  const el = (lon - nak * span) / span; const balY = (VIM_YRS[sIdx] ?? 7) * (1 - el);
-  const bMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])); const cm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.badge.computedAtIso?.slice(0, 10) ?? "");
-  const tMs = Math.max(bMs, cm ? Date.UTC(Number(cm[1]), Number(cm[2]) - 1, Number(cm[3])) : bMs);
-  let cur = bMs - el * (VIM_YRS[sIdx] ?? 7) * 365.25 * 86_400_000; const balance = `${getGrahaName(VIM_ORDER[sIdx] ?? "Ketu", lang)} · ${Math.floor(balY)}/${Math.floor((balY % 1) * 12)}`;
-  for (let i = 0; i < 18; i += 1) { const mi = (sIdx + i) % 9; const dur = (VIM_YRS[mi] ?? 7) * 365.25 * 86_400_000; if (tMs < cur + dur) { let aCur = cur; for (let j = 0; j < 9; j += 1) { const ai = (mi + j) % 9; const aDur = (dur * (VIM_YRS[ai] ?? 7)) / 120; if (tMs < aCur + aDur) return { balance, active: `${getGrahaName(VIM_ORDER[mi] ?? "Ketu", lang)} / ${getGrahaName(VIM_ORDER[ai] ?? "Ketu", lang)} (${formatDDMMYYYY(new Date(Math.max(bMs, aCur)))} – ${formatDDMMYYYY(new Date(aCur + aDur))})` }; aCur += aDur; } } cur += dur; }
-  return { balance, active: "—" };
+function storeTargetDate(): string | undefined { const raw = getActiveExportFallback()?.["activeDate"]; return typeof raw === "string" ? raw : undefined; }
+export function buildDossierSections(chart: ChartOutput, lang: Language, targetDateIso?: string): DossierSections {
+  const asc = ascSignOf(chart); const sav = computeSavArray(chart);
+  const effDate = resolveExportTargetDate(targetDateIso, activeClinicSnapshot?.targetDateIso, storeTargetDate());
+  const dasha = computeVimshottariMdAdPd(chart, lang, effDate);
+  const planetaryRows = chart.grahas.map((g) => ({ graha: getGrahaName(g.graha, lang), signDeg: `${getRashiName(g.signIndex, lang)} ${g.degreeInSign.toFixed(1)}°`, house: g.houseNumber, nakPada: `${getNakshatraName(g.nakshatraIndex, lang)} P${g.pada}`, status: [g.isRetrograde ? translate("chart.retrogradeGlyph", lang) : "", g.isCombust ? translate("chart.combustLabel", lang) : ""].filter(Boolean).join("/") || translate("chartView.direct", lang) }));
+  const houseRows = Array.from({ length: 12 }, (_, i) => { const sIdx = (asc + i) % 12; const lord = LORDS[sIdx] ?? "Sun"; const lp = chart.grahas.find((g) => g.graha === lord); return { house: i + 1, rashi: getRashiName(sIdx, lang), lord: getGrahaName(lord, lang), lordHouse: lp ? `${lp.houseNumber}` : "—" }; });
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
+  const numerology = dm ? translate("ui.pdfMulankBhagyank", lang, { m: root(Number(dm[3])), b: root(dSum(`${dm[1]}${dm[2]}${dm[3]}`)) }) : "—";
+  const maxIdx = sav.indexOf(Math.max(...sav)); const minIdx = sav.indexOf(Math.min(...sav));
+  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, targetDateDisplay: dasha.targetDisplay, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes: [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })], remedyNote: formatRemedyGuardrailNote(chart.remedyGuardrails, lang) };
+}
+export function buildChartSvgMarkup(chart: ChartOutput, language: Language, layout: ChartLayout = "south"): string {
+  const ascSign = ascSignOf(chart); const asc = escXml(getAscendantGlyph(language)); const ff = escXml(fontStack(language));
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="${ff}" role="img" aria-label="${layout === "north" ? "North Indian" : "South Indian"} chart"><rect x="0" y="0" width="400" height="400" fill="rgb(255,255,255)" stroke="rgb(148,163,184)" stroke-width="2"/>`;
+  if (layout === "north") return `${head}${NORTH_SLOTS.map((sl) => { const sIdx = (ascSign + sl.h - 1) % 12; const gs = chart.grahas.filter((g) => g.signIndex === sIdx); const txt = gs.slice(0, 4).map((g, i) => `<text x="${sl.cx}" y="${sl.cy - 8 + i * 13}" text-anchor="middle" font-size="11" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); const aEl = sl.h === 1 ? `<text x="${sl.cx}" y="${sl.cy - 26}" text-anchor="middle" font-size="12" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; return `<polygon points="${sl.pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${sl.sx}" y="${sl.sy}" text-anchor="middle" font-size="10" fill="rgb(71,85,105)">${sIdx + 1}</text>${aEl}${txt}`; }).join("")}</svg>`;
+  return `${head}${SOUTH_SLOTS.map(([sign, r, c]) => { const x = c * 100; const y = r * 100; const h = ((sign - ascSign + 12) % 12) + 1; const gs = chart.grahas.filter((g) => g.signIndex === sign); const aEl = sign === ascSign ? `<text x="${x + 92}" y="${y + 16}" text-anchor="end" font-size="11" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; const txt = gs.slice(0, 6).map((g, i) => `<text x="${x + (i < 4 ? 8 : 54)}" y="${y + 34 + (i % 4) * 14}" font-size="10.5" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">${escXml(`${h} ${getRashiShort(sign, language)}`)}</text>${aEl}${txt}`; }).join("")}<rect x="100" y="100" width="200" height="200" fill="rgb(248,250,252)" stroke="rgb(203,213,225)" stroke-width="1"/></svg>`;
 }
 function deriveYogas(chart: ChartOutput, lang: Language): readonly string[] {
   const by = (id: GrahaId): GrahaPosition | undefined => chart.grahas.find((g) => g.graha === id);
@@ -112,28 +120,14 @@ function deriveYogas(chart: ChartOutput, lang: Language): readonly string[] {
   if (mars) { const bh = jup && [1, 4, 7, 10].includes(((jup.signIndex - mars.signIndex + 12) % 12) + 1); out.push([1, 2, 4, 7, 8, 12].includes(mars.houseNumber) ? translate("ui.pdfKujaActive", lang, { house: mars.houseNumber, status: translate(bh ? "ui.pdfKujaCancel" : "ui.pdfKujaCheck", lang) }) : translate("ui.pdfKujaClear", lang, { house: mars.houseNumber })); }
   return out.length > 0 ? out : [translate("ui.pdfNoAcute", lang)];
 }
-export function buildDossierSections(chart: ChartOutput, lang: Language): DossierSections {
-  const asc = ascSignOf(chart); const sav = computeSavArray(chart); const dasha = computeDashaSummary(chart, lang);
-  const planetaryRows = chart.grahas.map((g) => ({ graha: getGrahaName(g.graha, lang), signDeg: `${getRashiName(g.signIndex, lang)} ${g.degreeInSign.toFixed(1)}°`, house: g.houseNumber, nakPada: `${getNakshatraName(g.nakshatraIndex, lang)} P${g.pada}`, status: [g.isRetrograde ? translate("chart.retrogradeGlyph", lang) : "", g.isCombust ? translate("chart.combustLabel", lang) : ""].filter(Boolean).join("/") || translate("chartView.direct", lang) }));
-  const houseRows = Array.from({ length: 12 }, (_, i) => { const sIdx = (asc + i) % 12; const lord = LORDS[sIdx] ?? "Sun"; const lp = chart.grahas.find((g) => g.graha === lord); return { house: i + 1, rashi: getRashiName(sIdx, lang), lord: getGrahaName(lord, lang), lordHouse: lp ? `${lp.houseNumber}` : "—" }; });
-  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chart.input.birthDateIso);
-  const numerology = dm ? translate("ui.pdfMulankBhagyank", lang, { m: root(Number(dm[3])), b: root(dSum(`${dm[1]}${dm[2]}${dm[3]}`)) }) : "—";
-  const maxIdx = sav.indexOf(Math.max(...sav)); const minIdx = sav.indexOf(Math.min(...sav));
-  return { planetaryRows, houseRows, dashaBalance: dasha.balance, dashaActive: dasha.active, savBindus: sav, yogas: deriveYogas(chart, lang), numerology, plainNotes: [translate("ui.pdfSavNoteStrong", lang, { maxH: maxIdx + 1, maxB: sav[maxIdx] ?? 0, minH: minIdx + 1, minB: sav[minIdx] ?? 0 }), translate("ui.pdfTimingNote", lang, { dasha: dasha.active })], remedyNote: formatRemedyGuardrailNote(chart.remedyGuardrails, lang) };
-}
-export function buildChartSvgMarkup(chart: ChartOutput, language: Language, layout: ChartLayout = "south"): string {
-  const ascSign = ascSignOf(chart); const asc = escXml(getAscendantGlyph(language)); const ff = escXml(fontStack(language));
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="${ff}" role="img" aria-label="${layout === "north" ? "North Indian" : "South Indian"} chart"><rect x="0" y="0" width="400" height="400" fill="rgb(255,255,255)" stroke="rgb(148,163,184)" stroke-width="2"/>`;
-  if (layout === "north") return `${head}${NORTH_SLOTS.map((sl) => { const sIdx = (ascSign + sl.h - 1) % 12; const gs = chart.grahas.filter((g) => g.signIndex === sIdx); const txt = gs.slice(0, 4).map((g, i) => `<text x="${sl.cx}" y="${sl.cy - 8 + i * 13}" text-anchor="middle" font-size="11" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); const aEl = sl.h === 1 ? `<text x="${sl.cx}" y="${sl.cy - 26}" text-anchor="middle" font-size="12" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; return `<polygon points="${sl.pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${sl.sx}" y="${sl.sy}" text-anchor="middle" font-size="10" fill="rgb(71,85,105)">${sIdx + 1}</text>${aEl}${txt}`; }).join("")}</svg>`;
-  return `${head}${SOUTH_SLOTS.map(([sign, r, c]) => { const x = c * 100; const y = r * 100; const h = ((sign - ascSign + 12) % 12) + 1; const gs = chart.grahas.filter((g) => g.signIndex === sign); const aEl = sign === ascSign ? `<text x="${x + 92}" y="${y + 16}" text-anchor="end" font-size="11" font-weight="700" fill="rgb(29,78,216)">${asc}</text>` : ""; const txt = gs.slice(0, 6).map((g, i) => `<text x="${x + (i < 4 ? 8 : 54)}" y="${y + 34 + (i % 4) * 14}" font-size="10.5" fill="rgb(15,23,42)">${escXml(token(g, language))}</text>`).join(""); return `<rect x="${x}" y="${y}" width="100" height="100" fill="rgb(255,255,255)" stroke="rgb(100,116,139)" stroke-width="1.2"/><text x="${x + 7}" y="${y + 16}" font-size="10" fill="rgb(71,85,105)">${escXml(`${h} ${getRashiShort(sign, language)}`)}</text>${aEl}${txt}`; }).join("")}<rect x="100" y="100" width="200" height="200" fill="rgb(248,250,252)" stroke="rgb(203,213,225)" stroke-width="1"/></svg>`;
-}
-export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali", aiConfigured?: boolean, customRemedyNote?: string | null): readonly string[] {
-  const lines: string[] = summary ? [formatIsoDatesInText(summary)] : [];
+export function chartToPdfLines(chart: ChartOutput | undefined, summary: string, lang: Language = "en", aiSummary?: string | null, preset: PdfPresetKey = "single_kundali", aiConfigured?: boolean, customRemedyNote?: string | null, targetDateIso?: string): readonly string[] {
+  const cleanSummary = stripRawEngineMetadata(formatIsoDatesInText(summary));
+  const lines: string[] = cleanSummary ? [cleanSummary] : [];
   if (chart) {
-    const d = buildDossierSections(chart, lang);
+    const d = buildDossierSections(chart, lang, targetDateIso);
     lines.push(`${translate("ui.pdfLineDob", lang)}: ${formatDDMMYYYY(chart.input.birthDateIso)} ${chart.input.birthTimeLocal} | ${chart.input.placeLabel}`, `${translate("ui.pdfLineBalance", lang)}: ${d.dashaBalance} | ${translate("ui.pdfLineActive", lang)}: ${formatIsoDatesInText(d.dashaActive)}`, `${translate("ui.pdfLineNumerology", lang)}: ${d.numerology} | SAV: ${d.savBindus.map((b, i) => `${i + 1}:${b}`).join(" ")}`, ...d.planetaryRows.map((r) => `${r.graha}: ${r.signDeg} | ${r.house} | ${r.nakPada} (${r.status})`), ...d.yogas.slice(0, 2).map((y) => `${translate("ui.pdfLineYoga", lang)}: ${y}`), d.remedyNote);
   }
-  const remedy = (customRemedyNote ?? "").trim(); if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
+  const remedy = stripRawEngineMetadata((customRemedyNote ?? "").trim()); if (remedy) lines.push(`${translate("print.customRemedyHeading", lang)}: ${formatIsoDatesInText(remedy)}`);
   const isConf = aiConfigured ?? Boolean(aiSummary && aiSummary.trim().length > 0);
   if (hasConfiguredAiSummary(aiSummary, isConf)) lines.push(`${translate("print.aiSummaryHeading", lang)}: ${formatIsoDatesInText(resolvePdfAiSummaryText(aiSummary, isConf))}`);
   return [...lines, `${translate("ai.whatEachSectionMeans", lang)}:`, ...getSectionMeaningGuide(preset, lang).map((g) => `- ${g}`)];
@@ -141,21 +135,22 @@ export function chartToPdfLines(chart: ChartOutput | undefined, summary: string,
 export function buildUnifiedA4Document(payload: PdfReportPayload): UnifiedA4Document {
   const snap = activeClinicSnapshot; const okSnap = Boolean(snap && snap.language === payload.language && (!payload.preset || snap.preset === payload.preset) && (!payload.chart || !snap.chartId || snap.chartId === payload.chart.chartId));
   const lang = payload.language; const preset: PdfPresetKey = payload.preset ?? (okSnap ? snap!.preset : "single_kundali"); const chartLayout: ChartLayout = payload.chartLayout ?? (okSnap ? snap!.chartLayout : "south");
+  const targetDateIso = resolveExportTargetDate(payload.targetDateIso, okSnap ? snap!.targetDateIso : undefined, storeTargetDate());
   const letterhead = payload.letterhead ?? (okSnap ? snap!.letterhead : undefined); const showLetterhead = payload.showLetterhead ?? (okSnap ? snap!.showLetterhead : Boolean(letterhead));
-  const verificationUrl = payload.verificationUrl ?? (okSnap ? snap!.verificationUrl : ""); const dossier = preset === "single_kundali" && payload.chart ? buildDossierSections(payload.chart, lang) : null;
+  const verificationUrl = payload.verificationUrl ?? (okSnap ? snap!.verificationUrl : ""); const dossier = preset === "single_kundali" && payload.chart ? buildDossierSections(payload.chart, lang, targetDateIso) : null;
   const matchRows = preset === "vivaha_milan" ? (payload.matchRows ?? (okSnap ? snap!.matchRows : undefined)) : undefined;
   const muhurtaSlots = preset === "muhurta_slip" ? (payload.muhurtaSlots ?? (okSnap ? snap!.muhurtaSlots : undefined)) : undefined;
-  const rawRem = ((payload.customRemedyNote !== undefined ? payload.customRemedyNote : (okSnap ? snap!.customRemedyNote : null)) ?? "").trim(); const customRemedyNote = rawRem ? formatIsoDatesInText(rawRem) : null;
+  const rawRem = ((payload.customRemedyNote !== undefined ? payload.customRemedyNote : (okSnap ? snap!.customRemedyNote : null)) ?? "").trim(); const customRemedyNote = rawRem ? stripRawEngineMetadata(formatIsoDatesInText(rawRem)) : null;
   const effAiConf = payload.aiConfigured !== undefined ? payload.aiConfigured : (okSnap ? snap!.aiConfigured : false);
   const rawAi = effAiConf ? (payload.aiSummary !== undefined ? payload.aiSummary : (okSnap ? snap!.aiSummary : null)) : null;
-  const aiSummary = hasConfiguredAiSummary(rawAi, effAiConf) ? formatIsoDatesInText(resolvePdfAiSummaryText(rawAi, effAiConf)) : null;
-  const sectionGuide = getSectionMeaningGuide(preset, lang); const clinicLine = (showLetterhead && letterhead?.clinicName) ? letterhead.clinicName : (payload.clinicLine || translate("app.name", lang));
-  const baseLines = payload.lines.length > 0 ? payload.lines.map((l) => formatIsoDatesInText(l)) : (preset === "single_kundali" ? [...chartToPdfLines(payload.chart, "", lang, aiSummary, preset, Boolean(aiSummary), customRemedyNote)] : [...buildPresetBodyLines(preset, lang, matchRows ?? [], muhurtaSlots ?? [])]);
+  const aiSummary = hasConfiguredAiSummary(rawAi, effAiConf) ? stripRawEngineMetadata(formatIsoDatesInText(resolvePdfAiSummaryText(rawAi, effAiConf))) : null;
+  const sectionGuide = getSectionMeaningGuide(preset, lang); const clinicLine = stripRawEngineMetadata((showLetterhead && letterhead?.clinicName) ? letterhead.clinicName : (payload.clinicLine || translate("app.name", lang)));
+  const baseLines = (payload.lines.length > 0 ? payload.lines.map((l) => stripRawEngineMetadata(formatIsoDatesInText(l))).filter(Boolean) : (preset === "single_kundali" ? [...chartToPdfLines(payload.chart, "", lang, aiSummary, preset, Boolean(aiSummary), customRemedyNote, targetDateIso)] : [...buildPresetBodyLines(preset, lang, matchRows ?? [], muhurtaSlots ?? [])]));
   const remH = translate("print.customRemedyHeading", lang); const aiH = translate("print.aiSummaryHeading", lang); const gH = translate("ai.whatEachSectionMeans", lang);
   if (customRemedyNote && !baseLines.some((l) => l.includes(`${remH}:`))) baseLines.push(`${remH}: ${customRemedyNote}`);
   if (aiSummary && !baseLines.some((l) => l.includes(`${aiH}:`))) baseLines.push(`${aiH}: ${aiSummary}`);
   if (!baseLines.some((l) => l.includes(gH) || l.includes("What Each Section Means"))) baseLines.push(`${gH}:`, ...sectionGuide.map((g) => `- ${g}`));
-  return { spec: A4_LAYOUT_SPEC, theme: "light", clinicLine, title: payload.title, subtitle: payload.subtitle, language: lang, preset, chartLayout, ...(letterhead ? { letterhead } : {}), showLetterhead, verificationUrl, ...(payload.chart ? { chart: payload.chart, chartSvg: payload.chartSvg ?? buildChartSvgMarkup(payload.chart, lang, chartLayout) } : {}), dossier, ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), customRemedyNote, aiSummary, sectionGuide, footer: payload.footer ?? "", lines: baseLines.flatMap((l) => wrapTextLines(l, 92)) };
+  return { spec: A4_LAYOUT_SPEC, theme: "light", clinicLine, title: stripRawEngineMetadata(payload.title), subtitle: stripRawEngineMetadata(payload.subtitle), language: lang, preset, chartLayout, ...(letterhead ? { letterhead } : {}), showLetterhead, verificationUrl, ...(payload.chart ? { chart: payload.chart, chartSvg: payload.chartSvg ?? buildChartSvgMarkup(payload.chart, lang, chartLayout) } : {}), dossier, targetDateIso, targetDateDisplay: formatDDMMYYYY(targetDateIso), ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), customRemedyNote, aiSummary, sectionGuide, footer: stripRawEngineMetadata(payload.footer ?? ""), lines: baseLines.flatMap((l) => wrapTextLines(l, 92)) };
 }
 function concatBytes(chunks: readonly Uint8Array[]): Uint8Array { const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0)); let off = 0; for (const chunk of chunks) { out.set(chunk, off); off += chunk.byteLength; } return out; }
 function pdfVectorChartOps(chart: ChartOutput, layout: ChartLayout): string[] {
@@ -202,7 +197,7 @@ function drawDossierBlocks(ctx: CanvasRenderingContext2D, doc: UnifiedA4Document
   d.houseRows.forEach((h, i) => { const bx = m + (i % 4) * (cw + 8); const by = y + Math.floor(i / 4) * 32; ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(bx, by, cw, 26); ctx.strokeRect(bx, by, cw, 26); ctx.fillStyle = "rgb(15,23,42)"; ctx.fillText(`${h.house} ${h.rashi} · ${h.lord} (${h.lordHouse})`, bx + 6, by + 17); }); y += 108;
   const hw = (w - 14) / 2; ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(m, y, hw, 56); ctx.strokeRect(m, y, hw, 56); ctx.fillRect(m + hw + 14, y, hw, 56); ctx.strokeRect(m + hw + 14, y, hw, 56);
   ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 14px ${ff}`; ctx.fillText(translate("print.activeDasha", doc.language), m + 10, y + 20); ctx.fillText(translate("print.numerologySummary", doc.language), m + hw + 24, y + 20);
-  ctx.font = `400 13px ${ff}`; ctx.fillText(d.dashaActive.slice(0, 56), m + 10, y + 42); ctx.fillText(d.numerology, m + hw + 24, y + 42); y += 76;
+  ctx.font = `400 12px ${ff}`; ctx.fillText(d.dashaActive.slice(0, 74), m + 10, y + 42); ctx.fillText(d.numerology, m + hw + 24, y + 42); y += 76;
   ctx.font = `700 16px ${ff}`; ctx.fillText(translate("print.savBindus", doc.language), m, y); y += 10; const sw = (w - 11 * 6) / 12; ctx.font = `600 13px ${ff}`;
   d.savBindus.forEach((b, i) => { const bx = m + i * (sw + 6); ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(bx, y, sw, 28); ctx.strokeRect(bx, y, sw, 28); ctx.fillStyle = "rgb(15,23,42)"; ctx.fillText(`${i + 1}:${b}`, bx + 8, y + 19); }); y += 48;
   const box = (title: string, txt: string): void => { const ls = wrapTextLines(txt, 108).slice(0, 4); const bh = 30 + ls.length * 19; ctx.fillStyle = "rgb(248,250,252)"; ctx.fillRect(m, y, w, bh); ctx.strokeRect(m, y, w, bh); ctx.fillStyle = "rgb(15,23,42)"; ctx.font = `700 14px ${ff}`; ctx.fillText(title, m + 10, y + 20); ctx.font = `400 13px ${ff}`; ls.forEach((l, i) => ctx.fillText(l, m + 10, y + 40 + i * 19)); y += bh + 12; };

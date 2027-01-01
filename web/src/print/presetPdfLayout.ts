@@ -1,15 +1,78 @@
 /** Shared Match Sheet & Muhurta Slip preview/PDF resolvers, readiness & Canvas renderers. */
-import { translate } from "../i18n/i18n";
+import { getGrahaName, translate } from "../i18n/i18n";
 import { loadPersistedMilanState } from "../state/consultationStore";
 import type { StorageLike } from "../storage/localPrefs";
-import type { Language } from "../types/contracts";
-import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
+import type { ChartOutput, GrahaId, Language } from "../types/contracts";
+import { MAX_TIMELINE_ISO_DATE, MIN_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, formatIsoDatesInText, getLocalTodayIso } from "../utils/dateFormat";
 
 export type PresetKind = "single_kundali" | "vivaha_milan" | "muhurta_slip";
 export interface MatchSummaryRow { readonly factor: string; readonly score: string; readonly status: string; }
 export interface MuhurtaSlot { readonly dateIso: string; readonly window: string; readonly taraLabel: string; readonly quality: string; }
 export type StoredMuhurtaSlip = MuhurtaSlot;
 export const MUHURTA_SLIP_STORAGE_KEY = "taraYantra.v1.selectedMuhurtaSlip" as const;
+const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
+const VIM_ORDER: readonly GrahaId[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
+const VIM_YRS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
+const MS_PER_YEAR = 365.2425 * 86_400_000;
+const RAW_ENGINE_TAG_RE = /swisseph(?:-rs)?(?:\s+v?\d+(?:\.\d+)*)?(?:\s*\([^)]*\))?|\b(?:Sripati(?:\s+Bhava\s+Chalit)?|Moshier|Se1Memory|Whole\s*Sign|Placidus|Drik\s+Ganita|Mean\s*Node|True\s*Node|ephemeris(?:\s+version|\s+file)?)\b|\.se1\b|ಶ್ರೀಪತಿ(?:\s+ಭಾವ\s+ಚಲಿತ)?|ಮೋಶಿಯರ್|ಎಫೆಮೆರಿಸ್|श्रीपति(?:\s+भाव\s+चलित)?|मोशियर|एफेमेरिस/gi;
+
+/** Removes raw engine/ephemeris/house-system metadata tags from exported PDF/print copy. */
+export function stripRawEngineMetadata(raw: string): string {
+  return raw
+    .replace(RAW_ENGINE_TAG_RE, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s*(?:[·•|]\s*){2,}/g, " · ")
+    .replace(/^\s*[·•|,:-]+\s*|\s*[·•|,:-]+\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/** Resolves and clamps the active export target date (`YYYY-MM-DD`) within `[2026-01-01, 2040-12-31]`. */
+export function resolveExportTargetDate(explicit?: string, snapshotDate?: string, fallbackDate?: string): string {
+  for (const candidate of [explicit, snapshotDate, fallbackDate]) {
+    const trimmed = candidate?.trim() ?? "";
+    const match = ISO_DAY_RE.exec(trimmed);
+    if (match) return clampTimelineIsoDate(`${match[1]}-${match[2]}-${match[3]}`, MIN_TIMELINE_ISO_DATE, MAX_TIMELINE_ISO_DATE);
+  }
+  return getLocalTodayIso();
+}
+
+/** Computes Vimshottari `MD / AD / PD` and birth balance strictly synced to `targetDateIso`. */
+export function computeVimshottariMdAdPd(chart: ChartOutput, lang: Language, targetDateIso: string): { readonly balance: string; readonly active: string; readonly md: GrahaId | null; readonly ad: GrahaId | null; readonly pd: GrahaId | null; readonly targetDisplay: string } {
+  const targetIso = resolveExportTargetDate(targetDateIso);
+  const targetDisplay = formatDDMMYYYY(targetIso);
+  const moon = chart.grahas.find((g) => g.graha === "Moon");
+  const bm = ISO_DAY_RE.exec(chart.input.birthDateIso.trim());
+  const tm = ISO_DAY_RE.exec(targetIso);
+  if (!moon || !bm || !tm) return { balance: "—", active: "—", md: null, ad: null, pd: null, targetDisplay };
+  const lon = ((moon.longitudeDeg % 360) + 360) % 360;
+  const span = 360 / 27; const nak = Math.floor(lon / span); const sIdx = nak % 9;
+  const el = (lon - nak * span) / span; const balY = (VIM_YRS[sIdx] ?? 7) * (1 - el);
+  const bMs = Date.UTC(Number(bm[1]), Number(bm[2]) - 1, Number(bm[3]));
+  const tMs = Math.max(bMs, Date.UTC(Number(tm[1]), Number(tm[2]) - 1, Number(tm[3])));
+  const balance = `${getGrahaName(VIM_ORDER[sIdx] ?? "Ketu", lang)} · ${Math.floor(balY)}/${Math.floor((balY % 1) * 12)}`;
+  let mdCur = bMs - el * (VIM_YRS[sIdx] ?? 7) * MS_PER_YEAR;
+  for (let i = 0; i < 18; i += 1) {
+    const mi = (sIdx + i) % 9; const mdDur = (VIM_YRS[mi] ?? 7) * MS_PER_YEAR;
+    if (tMs >= mdCur + mdDur) { mdCur += mdDur; continue; }
+    let adCur = mdCur;
+    for (let j = 0; j < 9; j += 1) {
+      const ai = (mi + j) % 9; const adDur = (mdDur * (VIM_YRS[ai] ?? 7)) / 120;
+      if (tMs >= adCur + adDur) { adCur += adDur; continue; }
+      let pdCur = adCur;
+      for (let k = 0; k < 9; k += 1) {
+        const pi = (ai + k) % 9; const pdDur = (adDur * (VIM_YRS[pi] ?? 7)) / 120;
+        if (tMs < pdCur + pdDur || k === 8) {
+          const md = VIM_ORDER[mi] ?? "Ketu"; const ad = VIM_ORDER[ai] ?? "Ketu"; const pd = VIM_ORDER[pi] ?? "Ketu";
+          const range = `${formatDDMMYYYY(new Date(Math.max(bMs, pdCur)))} – ${formatDDMMYYYY(new Date(pdCur + pdDur))}`;
+          return { balance, active: `${getGrahaName(md, lang)} / ${getGrahaName(ad, lang)} / ${getGrahaName(pd, lang)} (${targetDisplay} · ${range})`, md, ad, pd, targetDisplay };
+        }
+        pdCur += pdDur;
+      }
+    }
+  }
+  return { balance, active: "—", md: null, ad: null, pd: null, targetDisplay };
+}
 
 export const saveSelectedMuhurtaSlip = (slip: StoredMuhurtaSlip): void => {
   try { if (typeof localStorage !== "undefined") localStorage.setItem(MUHURTA_SLIP_STORAGE_KEY, JSON.stringify(slip)); } catch { /* Ignore quota errors. */ }
@@ -71,8 +134,17 @@ function waitForImage(img: HTMLImageElement, timeoutMs: number): Promise<void> {
   });
 }
 
+function waitForLayoutFrames(timeoutMs: number): Promise<void> {
+  if (typeof requestAnimationFrame !== "function") return Promise.resolve();
+  return Promise.race([
+    new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => resolve()); }); }),
+    new Promise<void>((resolve) => { setTimeout(resolve, Math.min(timeoutMs, 100)); }),
+  ]);
+}
+
 export async function waitForPrintReadiness(root?: ParentNode | null, timeoutMs = 1500): Promise<void> {
   if (typeof document === "undefined") return;
+  await Promise.resolve();
   const fontsReady = document.fonts?.ready;
   if (fontsReady && typeof fontsReady.then === "function") {
     await Promise.race([fontsReady.then(() => undefined).catch(() => undefined), new Promise<void>((r) => { setTimeout(r, timeoutMs); })]);
@@ -80,6 +152,7 @@ export async function waitForPrintReadiness(root?: ParentNode | null, timeoutMs 
   const scope = root ?? document.querySelector(".ty-print-sheet") ?? document;
   const images = Array.from(scope.querySelectorAll("img"));
   if (images.length > 0) await Promise.all(images.map((img) => waitForImage(img, timeoutMs)));
+  await waitForLayoutFrames(timeoutMs);
 }
 
 export async function withExportingFlag<T>(el: Element | null, fn: () => T | Promise<T>): Promise<T> {

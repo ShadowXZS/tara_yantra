@@ -3,11 +3,11 @@ import { NorthIndianChart } from "../components/NorthIndianChart";
 import { SouthIndianChart } from "../components/SouthIndianChart";
 import { ShastricTermHint, type ShastricTermKey } from "../components/common/ShastricTermHint";
 import { getAscendantGlyph, translate } from "../i18n/i18n";
-import { loadActiveProfileId, loadPersistedCustomRemedy, resolveCalculationMetadata } from "../state/consultationStore";
+import { loadActiveProfileId, loadPersistedCustomRemedy, getActiveExportFallback } from "../state/consultationStore";
 import { resolveEmblemSrc, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import type { Ayanamsha, ChartOutput, Language } from "../types/contracts";
 import { formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
-import { A4_LAYOUT_SPEC, buildUnifiedA4Document, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
+import { A4_LAYOUT_SPEC, buildUnifiedA4Document, resolveExportTargetDate, syncActiveClinicSnapshot, type DossierSections, type UnifiedA4Document } from "./pdfExport";
 import { resolveMatchSummaryRows, resolveMilanAiSummary, resolveMuhurtaSlots, type MatchSummaryRow, type MuhurtaSlot } from "./presetPdfLayout";
 
 export type { MatchSummaryRow, MuhurtaSlot };
@@ -23,6 +23,7 @@ export interface PrintReportSheetProps {
   readonly preset: PrintPresetId; readonly language: Language; readonly title: string;
   readonly letterhead: ClinicLetterheadPrefs; readonly showLetterhead: boolean;
   readonly primaryProfileId?: string; readonly storage?: StorageLike | null;
+  readonly targetDateIso?: string; readonly clientReadyPreview?: boolean; readonly onToggleClientReadyPreview?: (next: boolean) => void;
   readonly fitToContainer?: boolean; readonly previewScale?: number;
   readonly onToggleLetterhead?: (next: boolean) => void; readonly onNavigateSection?: (target: "milan" | "panchang") => void;
   readonly verificationUrl: string; readonly ayanamsha?: Ayanamsha; readonly chart?: ChartOutput;
@@ -70,11 +71,8 @@ function KundaliDossier(p: { readonly d: DossierSections; readonly lang: Languag
 function SingleKundaliBody(props: { readonly doc: UnifiedA4Document; readonly dashaRows: readonly KutumbaDashaSpan[]; readonly startYear: number; readonly ganttHeading: string }) {
   const { doc } = props; const asc = doc.chart ? `${getAscendantGlyph(doc.language)} ${(doc.chart.ascendantDeg % 30).toFixed(1)}°` : "—";
   const layoutLabel = doc.chartLayout === "north" ? translate("chart.northIndian", doc.language) : translate("chart.southIndian", doc.language);
-  const meta = doc.chart ? resolveCalculationMetadata(doc.chart) : null;
-  const metaLine = meta ? `${doc.language === "en" ? meta.ayanamshaMode : translate("meta.ayanamsha", doc.language)} ${meta.ayanamshaDeg.toFixed(2)}° · ${translate(meta.nodeMode === "TrueNode" ? "meta.trueNode" : "meta.meanNode", doc.language)} · ${meta.houseSystem} · ${translate(meta.usesSe1Data ? "meta.se1Active" : "meta.moshier", doc.language)} · ${meta.localDisplayDate} · ${meta.timezoneLabel}` : null;
   return (<>
-    {metaLine ? <section className="ty-print-section ty-print-avoid-break" data-section="pdf-calc-meta"><span className="ty-print-meta ty-numeric">{`${translate("meta.pillTitle", doc.language)}: ${metaLine}`}</span></section> : null}
-    <section className="ty-print-section" aria-label={translate("chartView.natalChart", doc.language)}><div className="ty-print-chart-box ty-print-avoid-break" style={{ justifyItems: "center", gap: "var(--space-2)" }}><div className="ty-print-badge-row" style={{ width: "100%", justifyContent: "space-between" }}><strong>{layoutLabel} · {doc.chart?.badge.houseSystem ?? "Sripati"}</strong><span className="ty-numeric">{asc}{doc.chart?.input.placeLabel ? ` · ${doc.chart.input.placeLabel}` : ""}</span></div>{doc.chart ? (doc.chartLayout === "north" ? <NorthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced /> : <SouthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced />) : <span className="ty-print-meta">{translate("ui.calculatePreview", doc.language)}</span>}</div></section>
+    <section className="ty-print-section" aria-label={translate("chartView.natalChart", doc.language)}><div className="ty-print-chart-box ty-print-avoid-break" style={{ justifyItems: "center", gap: "var(--space-2)" }}><div className="ty-print-badge-row" style={{ width: "100%", justifyContent: "space-between" }}><strong>{layoutLabel}</strong><span className="ty-numeric">{asc}{doc.chart?.input.placeLabel ? ` · ${doc.chart.input.placeLabel}` : ""}</span></div>{doc.chart ? (doc.chartLayout === "north" ? <NorthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced /> : <SouthIndianChart chart={doc.chart} language={doc.language} selectedHouseNumber={null} onSelectHouse={noop} motionReduced />) : <span className="ty-print-meta">{translate("ui.calculatePreview", doc.language)}</span>}</div></section>
     {doc.dossier ? <KundaliDossier d={doc.dossier} lang={doc.language} /> : null}
     {props.dashaRows.length > 0 ? <DashaGanttRows rows={props.dashaRows} startYear={props.startYear} heading={props.ganttHeading} /> : null}
   </>);
@@ -105,22 +103,30 @@ function ScaledA4Frame(p: { readonly fit: boolean; readonly explicitScale?: numb
   return <div ref={hostRef} data-a4-scale-host="true" style={{ width: "100%", overflow: "hidden", height: `${Math.ceil(A4_LAYOUT_SPEC.pageHeightPx * scale)}px` }}><div data-a4-scale-layer="true" style={{ width: `${A4_LAYOUT_SPEC.pageWidthPx}px`, transform: `scale(${scale})`, transformOrigin: "top left" }}>{p.children}</div></div>;
 }
 export function PrintReportSheet(props: PrintReportSheetProps) {
+  const [localReady, setLocalReady] = useState(false); const clientReady = props.clientReadyPreview ?? localReady;
+  const toggleReady = (): void => { const next = !clientReady; if (props.clientReadyPreview === undefined) setLocalReady(next); props.onToggleClientReadyPreview?.(next); };
   const lang = props.language; const profileId = props.primaryProfileId ?? loadActiveProfileId(props.storage);
+  const storeDate = getActiveExportFallback()?.["activeDate"];
+  const targetDateIso = resolveExportTargetDate(props.targetDateIso, undefined, typeof storeDate === "string" ? storeDate : undefined);
   const customRemedy = props.customRemedyNote !== undefined ? props.customRemedyNote : loadPersistedCustomRemedy(props.storage, profileId);
   const presetLbl = translate(props.preset === "single_kundali" ? "ui.pdfPresetClinic" : props.preset === "vivaha_milan" ? "ui.pdfPresetMatch" : "ui.pdfPresetMuhurta", lang);
   const safeAiConf = props.aiConfigured ?? false;
   const resolvedAi = safeAiConf ? resolveMilanAiSummary(props.preset, props.aiSummary, props.storage, profileId) : null;
   const matchRows = props.preset === "vivaha_milan" ? resolveMatchSummaryRows(lang, props.matchRows, props.storage, profileId) : undefined;
   const muhurtaSlots = props.preset === "muhurta_slip" ? resolveMuhurtaSlots(props.muhurtaSlots) : undefined;
-  syncActiveClinicSnapshot({ title: props.title, subtitle: presetLbl, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: resolvedAi, customRemedyNote: customRemedy || null, ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}) });
-  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", aiSummary: resolvedAi, aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), ...(props.chart ? { chart: props.chart } : {}) });
+  syncActiveClinicSnapshot({ title: props.title, subtitle: presetLbl, preset: props.preset, language: lang, letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", targetDateIso, ...(props.chart?.chartId ? { chartId: props.chart.chartId } : {}), aiConfigured: safeAiConf, aiSummary: resolvedAi, customRemedyNote: customRemedy || null, ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}) });
+  const doc = buildUnifiedA4Document({ title: props.title, subtitle: presetLbl, language: lang, preset: props.preset, clinicLine: props.letterhead.clinicName || translate("app.name", lang), letterhead: props.letterhead, showLetterhead: props.showLetterhead, verificationUrl: props.verificationUrl, chartLayout: props.chartLayout ?? "south", targetDateIso, aiSummary: resolvedAi, aiConfigured: safeAiConf, customRemedyNote: customRemedy, lines: [], ...(matchRows !== undefined ? { matchRows } : {}), ...(muhurtaSlots !== undefined ? { muhurtaSlots } : {}), ...(props.chart ? { chart: props.chart } : {}) });
   const sheetStyle = props.fitToContainer ? { width: `${A4_LAYOUT_SPEC.pageWidthPx}px`, maxWidth: "none", minHeight: `${A4_LAYOUT_SPEC.pageHeightPx}px`, padding: `${A4_LAYOUT_SPEC.marginPx}px`, fontSize: `${A4_LAYOUT_SPEC.bodySizePx}px` } : undefined;
   return (
     <ScaledA4Frame fit={Boolean(props.fitToContainer)} {...(props.previewScale !== undefined ? { explicitScale: props.previewScale } : {})}>
-      <article className="ty-print-sheet" data-theme="light" data-a4-canvas="true" data-a4-source="unified" lang={lang} data-preset={props.preset} style={sheetStyle}>
-        {props.onToggleLetterhead ? <button type="button" className="no-print ty-touch-target ty-print-toggle" aria-pressed={props.showLetterhead} onClick={() => props.onToggleLetterhead?.(!props.showLetterhead)}>{props.showLetterhead ? translate("print.hideLetterhead", lang) : translate("print.showLetterhead", lang)}</button> : null}
+      <article className="ty-print-sheet" data-theme="light" data-a4-canvas="true" data-a4-source="unified" data-client-ready={clientReady ? "true" : "false"} data-target-date={doc.targetDateDisplay} lang={lang} data-preset={props.preset} style={sheetStyle}>
+        <div className="ty-print-controls no-print">
+          {props.onToggleLetterhead ? <button type="button" className="no-print ty-touch-target ty-print-toggle" aria-pressed={props.showLetterhead} onClick={() => props.onToggleLetterhead?.(!props.showLetterhead)}>{props.showLetterhead ? translate("print.hideLetterhead", lang) : translate("print.showLetterhead", lang)}</button> : null}
+          <button type="button" className="no-print ty-touch-target ty-print-toggle" data-client-ready-toggle="true" aria-pressed={clientReady} onClick={toggleReady}>{translate("print.clientReadyPreview", lang)}</button>
+          {clientReady ? <span className="ty-print-badge ty-print-badge-ready no-print" data-client-ready-badge="true">{translate("print.clientReadyBadge", lang)}</span> : null}
+        </div>
         {props.showLetterhead ? <LetterheadBlock letterhead={props.letterhead} /> : null}
-        <div className="ty-print-header"><div><h2 className="ty-print-title">{doc.title}</h2><p className="ty-print-meta">{doc.subtitle}</p></div></div>
+        <div className="ty-print-header"><div><h2 className="ty-print-title">{doc.title}</h2><p className="ty-print-meta ty-numeric">{`${doc.subtitle} · ${translate("print.syncedToDate", lang, { date: doc.targetDateDisplay })}`}</p></div></div>
         <PresetContent doc={doc} dashaRows={props.dashaRows ?? []} startYear={props.ganttStartYear ?? 2026} {...(props.onNavigateSection ? { onNavigateSection: props.onNavigateSection } : {})} />
         <AiAndGuideSections doc={doc} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} />
       </article>

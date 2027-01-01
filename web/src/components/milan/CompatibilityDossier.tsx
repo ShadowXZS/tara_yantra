@@ -1,4 +1,3 @@
-import { AiInsightCard } from "../ai/AiInsightCard";
 import type { AiSummaryCacheEntry } from "../../ai/aiSummaryCache";
 import { translate } from "../../i18n/i18n";
 import { formatDDMMYYYY } from "../../utils/dateFormat";
@@ -120,7 +119,6 @@ export function CompatibilityDossier(props: CompatibilityDossierProps) {
           </div>
         </header>
         <HeroVerdicts match={m} lang={lang} />
-        <div data-ai-cache-key={props.cacheKey ?? ""}><AiInsightCard title={translate("ai.modules.milan", lang)} language={lang} configured={props.aiConfigured ?? false} state={props.aiState ?? { status: "IDLE" }} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} {...(props.aiProviderLabel ? { providerLabel: props.aiProviderLabel } : {})} {...(props.aiModelId ? { modelId: props.aiModelId } : {})} {...(props.aiCachedEntry !== undefined ? { cachedEntry: props.aiCachedEntry } : {})} {...(props.onGenerateAi ? { onGenerate: props.onGenerateAi } : {})} {...(props.onRefreshAi ? { onRefresh: props.onRefreshAi } : {})} /></div>
         <div className="ty-cd-sec" data-ashtakoota-matrix="true">
           <div className="ty-cd-row ty-numeric"><strong>{translate("ui.ashtakootaMatrix", lang, { score: m.ashtakootaScore, max: m.maxScore })}</strong><span className="ty-cd-sub">{m.rashiRelation}</span></div>
           <div style={{ overflowX: "auto" }}>

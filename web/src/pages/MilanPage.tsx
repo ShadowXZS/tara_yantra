@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
+import { buildAiSummaryCacheKey, readCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { getLocalTodayIso } from "../utils/dateFormat";
-import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../ai/llmClient";
+import { LLM_PROVIDERS, type LlmProviderId } from "../ai/llmClient";
 import { CandidateForm } from "../components/milan/CandidateForm";
 import { CandidateKundaliPane } from "../components/milan/CandidateKundaliPane";
 import { CompatibilityDossier } from "../components/milan/CompatibilityDossier";
@@ -98,23 +98,11 @@ function useOnlineStatus(): boolean {
   useEffect(() => { if (typeof window === "undefined" || typeof navigator === "undefined") return; const sync = (): void => setOnline(navigator.onLine); sync(); window.addEventListener("online", sync); window.addEventListener("offline", sync); return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); }; }, []);
   return online;
 }
-function useMilanAi(props: MilanPageProps, inspected: MilanMatchBreakdown | null, dateIso: string, onCached: () => void) {
+function resolveMilanAiMeta(props: MilanPageProps, inspected: MilanMatchBreakdown | null, dateIso: string) {
   const masked = getMaskedByokConfig(); const provider: LlmProviderId = props.aiProvider ?? masked.provider ?? "gemini";
-  const model = props.aiModelId ?? masked.modelId ?? LLM_PROVIDERS[provider].defaultModel; const label = props.aiProviderLabel ?? masked.providerLabel ?? LLM_PROVIDERS[provider].label;
-  const configured = props.aiConfigured ?? Boolean(masked.enabled && (provider === "ollama" || masked.hasKey || props.aiApiKey));
-  const [aiStates, setAiStates] = useState<Readonly<Record<string, ByokRequestState>>>({});
+  const model = props.aiModelId ?? masked.modelId ?? LLM_PROVIDERS[provider].defaultModel;
   const keyInput = inspected ? buildMilanAiCacheKeyInput(props.primary.id, inspected, dateIso, provider, model) : null;
-  const cacheKey = keyInput ? buildAiSummaryCacheKey(keyInput) : ""; const cachedEntry = keyInput ? resolveMilanCachedAiSummary(keyInput, props.sessionStorage) : null;
-  const run = async (force: boolean): Promise<void> => {
-    if (!inspected || !keyInput) return;
-    if (!force && readCachedAiSummary(keyInput, props.sessionStorage)) { setAiStates((s) => ({ ...s, [cacheKey]: { status: "IDLE" } })); return; }
-    if (force ? props.onRefreshAi : props.onGenerateAi) { (force ? props.onRefreshAi : props.onGenerateAi)?.(inspected, keyInput); return; }
-    setAiStates((s) => ({ ...s, [cacheKey]: { status: "PROCESSING", progress: "Generating match insight…", startedAtMs: Date.now() } }));
-    const res = await generateLlmInsight({ config: { provider, model, ...(props.aiEndpointUrl ?? masked.endpointUrl ? { endpointUrl: props.aiEndpointUrl ?? masked.endpointUrl } : {}), ...(props.aiApiKey ? { apiKey: props.aiApiKey } : {}) }, userPrompt: `Summarize compatibility for the primary profile and candidate profile: Ashtakoota ${inspected.ashtakootaScore}/36, Dashakoota ${inspected.dashakootaPassed}/10, Rajju ${inspected.rajjuSeverity}, Kuja ${inspected.kujaDetails.note}. Keep plain-language.` });
-    if (res.status === "SUCCESS") { writeCachedAiSummary(keyInput, res.data.content, props.sessionStorage); onCached(); }
-    setAiStates((s) => ({ ...s, [cacheKey]: res }));
-  };
-  return { provider, model, label, configured, cacheKey, cachedEntry, state: props.aiState ?? aiStates[cacheKey] ?? { status: "IDLE" }, onGenerate: () => { void run(false); }, onRefresh: () => { void run(true); } };
+  return { provider, model, cacheKey: keyInput ? buildAiSummaryCacheKey(keyInput) : "" };
 }
 export function MilanPage(props: MilanPageProps) {
   const profileId = derivePrimaryProfileId(props.primary); const isOnline = useOnlineStatus(); const dateIso = props.activeDateIso ?? getLocalTodayIso();
@@ -127,7 +115,7 @@ export function MilanPage(props: MilanPageProps) {
     const payload = { candidates: nextCands, rankedMatches: toMatchSummaries(props.primary.id, rankAll(props.primary, nextCands, ""), dateIso, prov, modId, props.sessionStorage), inspectedCandidateId: nextInspect };
     if (props.store) props.store.setMilanState(payload); else savePersistedMilanState(profileId, payload, props.storage);
   };
-  const ai = useMilanAi(props, inspected, dateIso, () => persist(candidates, inspectId, ai.provider, ai.model));
+  const ai = resolveMilanAiMeta(props, inspected, dateIso);
   const update = (next: readonly MilanCandidate[]): void => { setCandidates(next); props.onCandidatesChange?.(next); persist(next, inspectId, ai.provider, ai.model); };
   const pickInspect = (id: string | null): void => { setInspectId(id); persist(candidates, id, ai.provider, ai.model); };
   const lang: Language = props.language ?? "en";
@@ -136,7 +124,7 @@ export function MilanPage(props: MilanPageProps) {
     <section className="ty-mp-card"><div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">{translate("ui.milanTitle", lang)}</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{translate(isOnline ? "ui.online" : "ui.offline", lang)}</span></div><div className="ty-mp-row ty-mp-between"><p className="ty-mp-muted ty-numeric">{`${translate("ui.primaryProfile", lang, { name: props.primary.name || translate("ui.notSet", lang) })}${props.primary.placeLabel ? ` · ${props.primary.placeLabel}` : ""}`}</p><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={() => { void copyJson(); }}>{translate("ui.copyJson", lang)}</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></div></section>
     <div className="ty-mp-cols" data-milan-layout="two-column">
       <div className="ty-mp-col"><CandidateForm language={lang} onAdd={(c) => update([...candidates, c])} onImportBatch={(rows) => update([...candidates, ...rows])} /><section className="ty-mp-card" aria-label={translate("ui.rankedMatches", lang, { count: ranked.length })}><div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{translate("ui.rankedMatches", lang, { count: ranked.length })}</h3><input className="ty-touch-target ty-mp-inp" aria-label={translate("ui.filterPlaceholder", lang)} placeholder={translate("ui.filterPlaceholder", lang)} value={filter} onChange={(e) => setFilter(e.target.value)} /></div>{ranked.length === 0 ? <p className="ty-mp-muted">{translate("ui.noCandidates", lang)}</p> : ranked.map((m) => <LeaderboardItem key={m.candidate.id} match={m} lang={lang} active={inspectId === m.candidate.id} onInspect={() => pickInspect(m.candidate.id)} onDelete={() => update(candidates.filter((c) => c.id !== m.candidate.id))} />)}</section></div>
-      <div className="ty-mp-col">{inspected ? <><CandidateKundaliPane candidate={inspected.candidate} language={lang} activeDateIso={dateIso} /><CompatibilityDossier match={inspected} language={lang} onClose={() => pickInspect(null)} cacheKey={ai.cacheKey} aiConfigured={ai.configured} aiProviderLabel={ai.label} aiModelId={ai.model} aiState={ai.state} aiCachedEntry={ai.cachedEntry} onGenerateAi={ai.onGenerate} onRefreshAi={ai.onRefresh} onOpenAiSettings={props.onOpenAiSettings} /></> : <section className="ty-mp-prompt" aria-label={translate("ui.selectCandidate", lang)}><h3 className="ty-mp-h3">{translate("ui.selectCandidate", lang)}</h3>{lang === "en" ? <p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p> : null}</section>}</div>
+      <div className="ty-mp-col">{inspected ? <><CandidateKundaliPane candidate={inspected.candidate} language={lang} activeDateIso={dateIso} /><CompatibilityDossier match={inspected} language={lang} onClose={() => pickInspect(null)} cacheKey={ai.cacheKey} /></> : <section className="ty-mp-prompt" aria-label={translate("ui.selectCandidate", lang)}><h3 className="ty-mp-h3">{translate("ui.selectCandidate", lang)}</h3>{lang === "en" ? <p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p> : null}</section>}</div>
     </div>
   </div></>);
 }

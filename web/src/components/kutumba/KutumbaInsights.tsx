@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { AiInsightCard } from "../ai/AiInsightCard";
 import { getGrahaName, getRashiName, getRelationLabel, translate } from "../../i18n/i18n";
 import type { ChartOutput, Language } from "../../types/contracts";
-import { buildAiSummaryCacheKey, readCachedAiSummary, writeCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../../ai/aiSummaryCache";
-import { LLM_PROVIDERS, generateLlmInsight, type LlmProviderId } from "../../ai/llmClient";
+import type { AiSummaryCacheEntry, SessionStorageLike } from "../../ai/aiSummaryCache";
+import type { LlmProviderId } from "../../ai/llmClient";
 import { deriveBidirectionalImpacts, deriveBrotherCrossChecks, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
 import { getTransitStateAt } from "../../state/timeTravel";
-import { getMaskedByokConfig } from "../../storage/localPrefs";
 import type { ByokRequestState } from "../../types/state";
 import { formatDDMMYYYY } from "../../utils/dateFormat";
 
@@ -50,27 +48,6 @@ function buildWindows(kundalis: readonly MemberKundaliRecord[], cursorDateIso: s
     for (const k of kundalis) { if (evaluateSaturnPhase(k.moonSignIndex, satYr) !== "None") p += 1; else if (k.activeMd && ["Jupiter", "Venus", "Mercury", "Moon"].includes(k.activeMd)) g += 1; }
     return { year, window: g >= 1 && p >= 1 ? "Mixed" : p >= 1 ? "Pressure" : g >= 1 ? "Golden" : "Balanced" };
   });
-}
-function useKutumbaAi(props: KutumbaInsightsProps, kundalis: readonly MemberKundaliRecord[]) {
-  const masked = getMaskedByokConfig(); const provider: LlmProviderId = props.aiProvider ?? masked.provider ?? "gemini";
-  const model = props.aiModelId ?? masked.modelId ?? LLM_PROVIDERS[provider].defaultModel;
-  const label = props.aiProviderLabel ?? masked.providerLabel ?? LLM_PROVIDERS[provider].label;
-  const configured = props.aiConfigured ?? Boolean(masked.enabled && (provider === "ollama" || masked.hasKey || props.aiApiKey));
-  const memberSig = kundalis.map((k) => `${k.role}:${k.birthDateIso}:${k.tobUnknown ? "u" : "k"}:${k.moonSignIndex}:${k.moonNakshatraIndex}`).sort().join(",");
-  const ki: AiSummaryCacheKeyInput = { module: "kutumba", primaryId: props.primaryId || "primary", secondaryId: memberSig || "none", scoreOrDate: props.cursorDateIso, language: props.language ?? "en", provider: provider.toLowerCase(), model, ...(props.primaryBirthDateIso ? { chartSignature: { birthDateIso: props.primaryBirthDateIso, birthTimeLocal: "", latitudeDeg: null, longitudeDeg: null, timezoneOffsetMinutes: 330, tobUnknown: true } } : {}) };
-  const cacheKey = buildAiSummaryCacheKey(ki);
-  const cached = props.aiCachedEntry !== undefined ? props.aiCachedEntry : readCachedAiSummary(ki, props.sessionStorage);
-  const [aiState, setAiState] = useState<ByokRequestState>({ status: "IDLE" });
-  const run = async (force: boolean): Promise<void> => {
-    if (!force && readCachedAiSummary(ki, props.sessionStorage)) { setAiState({ status: "IDLE" }); return; }
-    if (force ? props.onRefreshAi : props.onGenerateAi) { (force ? props.onRefreshAi : props.onGenerateAi)?.(); return; }
-    setAiState({ status: "PROCESSING", progress: "Generating family summary…", startedAtMs: Date.now() });
-    const roster = kundalis.map((k, i) => `${k.role} ${i + 1} (DOB ${formatDDMMYYYY(k.birthDateIso)}, Moon ${k.moonSignName}/${k.moonNakshatra}${k.tobUnknown ? ", TOB Unknown" : ""})`).join(", ");
-    const res = await generateLlmInsight({ config: { provider, model, ...(props.aiEndpointUrl ?? masked.endpointUrl ? { endpointUrl: props.aiEndpointUrl ?? masked.endpointUrl } : {}), ...(props.aiApiKey ? { apiKey: props.aiApiKey } : {}) }, userPrompt: `Summarize household dynamics as of ${formatDDMMYYYY(props.cursorDateIso)} for roles: ${roster}. Keep concise and plain-language.` });
-    if (res.status === "SUCCESS") writeCachedAiSummary(ki, res.data.content, props.sessionStorage);
-    setAiState(res);
-  };
-  return { cacheKey, cached, label, model, configured, state: props.aiState ?? aiState, onGenerate: () => { void run(false); }, onRefresh: () => { void run(true); } };
 }
 
 function BidirectionalPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly kundalis: readonly MemberKundaliRecord[]; readonly cursorDateIso: string }) {
@@ -127,11 +104,10 @@ function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members:
 
 export function KutumbaInsights(props: KutumbaInsightsProps) {
   const kundalis = props.memberKundalis ?? deriveMemberKundalis(props.members, props.memberChartsById, props.cursorDateIso); const loShu = deriveFamilyLoShuCoverage(props.members, props.primaryBirthDateIso);
-  const ai = useKutumbaAi(props, kundalis); const lang: Language = props.language ?? "en";
+  const lang: Language = props.language ?? "en";
   return (
     <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" lang={lang} aria-label={translate("ui.householdTitle", lang)}>
       <h3 className="ty-ki-h3">{translate("ui.householdTitle", lang)}</h3>
-      <div data-ai-cache-key={ai.cacheKey}><AiInsightCard title={translate("ai.modules.kutumba", lang)} language={lang} configured={ai.configured} state={ai.state} onOpenSettings={props.onOpenAiSettings ?? (() => undefined)} providerLabel={ai.label} modelId={ai.model} {...(ai.cached !== undefined ? { cachedEntry: ai.cached } : {})} onGenerate={ai.onGenerate} onRefresh={ai.onRefresh} /></div>
       <BidirectionalPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
       <SaturnPanel lang={lang} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
       <ParentalAndWindowsPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} primaryChart={props.primaryChart} primaryTobUnknown={props.primaryTobUnknown} />

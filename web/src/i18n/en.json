@@ -388,7 +388,36 @@
       "milan": "Marriage Match (Vivaha Milan)",
       "kutumba": "Family Reading (Kutumba)",
       "numerology": "Numerology",
-      "panchang": "Panchang & Muhurta"
+      "panchang": "Panchang & Muhurta",
+      "vault": "Vault & Export"
+    },
+    "hub": {
+      "sidebarAria": "Summary categories",
+      "depthAria": "Summary depth",
+      "depthConcise": "Concise",
+      "depthDetailed": "Detailed",
+      "generate": "Generate",
+      "regenerate": "Regenerate",
+      "copy": "Copy",
+      "clear": "Clear",
+      "copied": "Summary copied.",
+      "cleared": "Summary cleared.",
+      "copyFailed": "Copy unavailable in this browser.",
+      "payloadPreview": "Payload JSON Preview (Name-Free, DD/MM/YYYY)",
+      "emptyState": "Select Generate to create a summary for this category.",
+      "languageLock": "Language",
+      "statusReady": "Ready",
+      "statusCached": "Cached",
+      "statusGenerating": "Generating",
+      "statusError": "Error",
+      "scope": {
+        "kundali-chart": "Lagna, planets, houses, active Vimshottari Dasha, and SAV strength.",
+        "marriage-match": "Ashtakoota, Dashakoota, Rajju/Vedha, Kuja Dosha, and Dasha Sandhi.",
+        "family-reading": "Immediate family links, Sade Sati overlaps, and household rhythms.",
+        "numerology": "Mulank, Bhagyank, Master Numbers, Kua, Lo Shu planes, and Personal Year.",
+        "panchang-muhurta": "Daily five limbs, Kala windows, Tarabala/Chandrabala, and Muhurta slips.",
+        "vault-export": "Executive dossier synthesis, remedy guardrails, and upcoming timing."
+      }
     },
     "customPrefix": {
       "title": "Custom Prefix",

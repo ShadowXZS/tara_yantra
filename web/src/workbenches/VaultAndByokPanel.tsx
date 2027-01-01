@@ -11,6 +11,7 @@ import { getActiveExportFallback } from "../state/consultationStore";
 import { detectFileSystemSupport, type FileSystemSupport } from "../storage/fileExplorer";
 import { getByokRevision, maskApiKey, subscribeByokConfig, type ClinicLetterheadPrefs, type StorageLike } from "../storage/localPrefs";
 import { findDuplicateClients, type DuplicateMatch, type VaultClientRecord } from "../storage/vaultDb";
+import { formatDDMMYYYY } from "../utils/dateFormat";
 import type { Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 
@@ -74,7 +75,7 @@ function VaultSection(props: VaultAndByokPanelProps) {
       <div className="ty-vp-row"><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveClient}>{translate("ui.saveClient", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onSaveSnapshot}>{translate("ui.saveSnapshot", lang)}</button><button type="button" className="ty-touch-target ty-vp-btn" onClick={props.onExportFile}>{fs.supportsFileSystemAccess ? "Export .tarayantra.json" : translate("ui.exportJson", lang)}</button><label className="ty-touch-target ty-vp-btn">{translate("ui.importJson", lang)}<input className="ty-vp-sr" type="file" accept=".json,application/json" onChange={onFilePicked} /></label></div>
       <DuplicatePrompt lang={lang} matches={duplicates} onResolve={props.onResolveDuplicate} />
       <p className="ty-vp-muted ty-numeric">{formatClientCount(filtered.length, lang)}</p>
-      {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {s.createdAtIso}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>{translate("ui.restore", lang)}</button></div>)}
+      {(props.snapshots ?? []).map((s) => <div key={s.snapshotId} className="ty-vp-row"><span className="ty-vp-pill ty-numeric">{s.label} · {formatDDMMYYYY(s.createdAtIso)}</span><button type="button" className="ty-touch-target ty-vp-btn" onClick={() => props.onRestoreSnapshot(s.snapshotId)}>{translate("ui.restore", lang)}</button></div>)}
     </section>
   );
 }

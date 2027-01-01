@@ -5,7 +5,7 @@ import { PanchangMonthCalendar } from "../components/panchang/PanchangMonthCalen
 import { getTaraName, translate } from "../i18n/i18n";
 import { downloadReportPdf, saveSelectedMuhurtaSlip } from "../print/pdfExport";
 import type { Language } from "../types/contracts";
-import { MAX_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
+import { MAX_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, formatIsoDatesInText, getLocalTodayIso } from "../utils/dateFormat";
 import { addUtcDays, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
 export type RajjuGroup = "Pada" | "Kati" | "Nabhi" | "Kantha" | "Shiro"; export type MatchSeverity = "Clear" | "Warning" | "Critical";
 export type MuhurtaEvent = "Marriage" | "GrihaPravesh" | "BusinessLaunch" | "VehiclePurchase";
@@ -127,7 +127,7 @@ export function MilanAndMuhurtaBench(props: MilanAndMuhurtaBenchProps) {
   const handleExportSlip = (s: MuhurtaSlotSummary): void => {
     const [dateIso = win.startDateIso, window = s.label] = s.label.split(" ");
     saveSelectedMuhurtaSlip({ dateIso, window, taraLabel: s.lagnaLabel, quality: `Score ${s.score.toFixed(1)}` });
-    downloadReportPdf({ title: `${props.muhurtaEvent} Muhurta Slip`, subtitle: s.label, language: lang, lines: [`Event: ${props.muhurtaEvent}`, `Slot: ${s.label}`, `Lagna: ${s.lagnaLabel}`, `Score: ${s.score.toFixed(1)}`, `Tithi: ${daily.tithi} | Nakshatra: ${daily.nakshatra}`] });
+    downloadReportPdf({ title: `${props.muhurtaEvent} Muhurta Slip`, subtitle: formatIsoDatesInText(s.label), language: lang, lines: [`Event: ${props.muhurtaEvent}`, `Slot: ${formatIsoDatesInText(s.label)}`, `Lagna: ${s.lagnaLabel}`, `Score: ${s.score.toFixed(1)}`, `Tithi: ${daily.tithi} | Nakshatra: ${daily.nakshatra}`] });
     props.onExportMuhurtaSlip?.(s); setExported(translate("panchangam.slotExported", lang));
   };
   return (

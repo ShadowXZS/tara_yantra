@@ -47,6 +47,7 @@ function collectTransitEvents(cursorIso: string, kind: TransitBoundaryKind, grah
     const savVal = parsed.signIdx !== null && sav ? (sav[parsed.signIdx] ?? null) : null;
     const dropTxt = savVal !== null && savVal < 28 ? ` · ${translate(savVal < 25 ? "kundaliDiag.radarSavLean" : "kundaliDiag.radarSavDrop", lang, { sav: savVal })}` : "";
     out.push({ id: `${graha}-${res.event.dateIso}-${i}`, isoDate: res.event.dateIso, kind: parsed.kind, label: `${parsed.label}${dropTxt}`, severity: savVal !== null && savVal < 25 ? "alert" : parsed.kind === "station" ? "warn" : "info" });
+    if (res.event.dateIso <= cursor) break;
     cursor = res.event.dateIso;
   }
   return out;

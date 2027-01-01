@@ -135,7 +135,7 @@ export function MuhurtaScanSection(props: MuhurtaScanSectionProps) {
       {slots.length === 0 && lifecycle.status === "SUCCESS" ? <p className="ty-wb-muted" role="status">{translate("panchangam.noSlotsFound", lang)}</p> : null}
       <MuhurtaSlotList slots={slots} metrics={metrics} allowRikta={allowRikta} lang={lang} onExportSlip={props.onExportSlip} />
       {exportedNotice ? <p className="ty-wb-pill ty-wb-ok" role="status">{exportedNotice}</p> : null}
-      {markers.length > 0 ? <div className="ty-wb-row" aria-label="Timeline markers">{markers.map((m) => <span key={`${m.kind}-${m.dateIso}`} className="ty-wb-pill ty-wb-warn ty-numeric" title={markerTooltip(m.kind, lang)}>{m.kind} · {m.dateIso} · {m.label}</span>)}</div> : null}
+      {markers.length > 0 ? <div className="ty-wb-row" aria-label="Timeline markers">{markers.map((m) => <span key={`${m.kind}-${m.dateIso}`} className="ty-wb-pill ty-wb-warn ty-numeric" title={markerTooltip(m.kind, lang)}>{m.kind} · {formatDDMMYYYY(m.dateIso)} · {m.label}</span>)}</div> : null}
     </section>
   );
 }

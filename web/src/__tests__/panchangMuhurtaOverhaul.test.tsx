@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import enDict from "../i18n/en.json";
 import knDict from "../i18n/kn.json";
 import hiDict from "../i18n/hi.json";
-import { flattenTranslationKeys, translate } from "../i18n/i18n";
+import { flattenTranslationKeys } from "../i18n/i18n";
 import {
   PanchangMonthCalendar,
   buildMonthGridCells,
@@ -202,11 +202,11 @@ describe("One-line Muhurta conflict/filter rationale badges & trilingual purity"
           metrics={metrics}
           markers={[]}
           win={win}
-          exportedNotice=""
+          selectedNotice=""
           onEventChange={vi.fn()}
           onToggleRikta={vi.fn()}
           onShiftWindow={vi.fn()}
-          onExportSlip={vi.fn()}
+          onSelectMuhurta={vi.fn()}
         />,
       );
       expect(html).toContain("data-slot-rationale=");

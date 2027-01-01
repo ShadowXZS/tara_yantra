@@ -257,7 +257,9 @@ describe("Phase 8.6b VaultAndByokPanel & App openByokSettings wiring", () => {
         initialPage="ai_summaries"
       />,
     );
-    expect(aiHubHtml).toContain("Update AI Summary");
+    expect(aiHubHtml).toContain('data-ai-hub="two-pane"');
+    expect(aiHubHtml).toContain('data-action="hub-generate"');
+    expect(aiHubHtml).toContain("Ollama");
   });
 
   it("enforces strict LOC ceilings, zero raw hex, zero type escapes, and zero competing booleans", () => {

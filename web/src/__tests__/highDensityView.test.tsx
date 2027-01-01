@@ -24,7 +24,7 @@ import {
 } from "../state/consultationStore";
 import { formatUtcOffsetLabel } from "../utils/dateFormat";
 import type { ClinicLetterheadPrefs } from "../storage/localPrefs";
-import type { ChartOutput, Language } from "../types/contracts";
+import type { ChartOutput } from "../types/contracts";
 import { loadWasmForTest } from "./loadWasmForTest";
 
 await loadWasmForTest();
@@ -263,7 +263,7 @@ describe("Phase 8.21 High-Density Consultation Data View", () => {
     expect(meshHtml).toContain("29/12/2026");
   });
 
-  it("embeds Calculation Metadata in A4 PrintReportSheet without leaking personal names", () => {
+  it("strips raw engine metadata from A4 PrintReportSheet without leaking personal names", () => {
     const html = renderToStaticMarkup(
       createElement(PrintReportSheet, {
         preset: "single_kundali",
@@ -275,10 +275,10 @@ describe("Phase 8.21 High-Density Consultation Data View", () => {
         chart: SAMPLE_CHART,
       }),
     );
-    expect(html).toContain('data-section="pdf-calc-meta"');
-    expect(html).toContain("Lahiri");
-    expect(html).toContain("Moshier");
-    expect(html).toContain("15/07/1992");
+    expect(html).not.toContain('data-section="pdf-calc-meta"');
+    expect(html).not.toContain("Moshier");
+    expect(html).not.toContain("Sripati");
+    expect(html).toContain('data-theme="light"');
     expect(html).not.toContain("PrivateNameX");
   });
 

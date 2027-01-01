@@ -18,7 +18,7 @@ export const AI_SUMMARY_MODULES: readonly AiSummaryModuleMeta[] = [
   { id: "milan", prefixKey: "marriage-match", title: "Marriage Match (Vivaha Milan)", scopeNote: "Ashtakoota, Dashakoota, Rajju/Vedha, Kuja Dosha, and Dasha Sandhi." },
   { id: "kutumba", prefixKey: "family-reading", title: "Family Reading (Kutumba)", scopeNote: "Immediate family links, Sade Sati overlaps, and household rhythms." },
   { id: "numerology", prefixKey: "numerology", title: "Numerology", scopeNote: "Mulank, Bhagyank, Master Numbers, Kua, Lo Shu planes, and Personal Year." },
-  { id: "panchang", prefixKey: "panchang-muhurta", title: "Panchang & Muhurta", scopeNote: "Daily five limbs, Kala windows, Tarabala/Chandrabala, and Muhurta slips." },
+  { id: "panchang", prefixKey: "panchang-muhurta", title: "Panchang & Muhurta", scopeNote: "Daily five limbs, Kala windows, Tarabala/Chandrabala, and selected Muhurta windows." },
   { id: "vault", prefixKey: "vault-export", title: "Vault & Export", scopeNote: "Executive dossier synthesis, safety guardrails, and upcoming timing." },
 ] as const;
 

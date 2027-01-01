@@ -17,7 +17,6 @@ const printCss = await readPrintCss();
 import {
   PrintReportSheet,
   PRINT_PRESETS,
-  buildQrMatrix,
   type MuhurtaSlot,
   type MatchSummaryRow,
 } from "../PrintReportSheet";
@@ -202,9 +201,6 @@ describe("Letterhead toggle, /logo.svg fallback, QR determinism, and trilingual 
 
   it("renders identical HTML output with no QR matrix for identical payloads", () => {
     const urlA = "https://tarayantra.local/?clinic=Tara&lang=kn";
-    const urlB = "https://tarayantra.local/?clinic=Other&lang=en";
-    expect(buildQrMatrix(urlA)).toEqual(buildQrMatrix(urlA));
-    expect(buildQrMatrix(urlA)).not.toEqual(buildQrMatrix(urlB));
 
     const htmlA1 = renderToStaticMarkup(
       <PrintReportSheet preset="muhurta_slip" language="en" title="Slip" letterhead={SAMPLE_LETTERHEAD} showLetterhead={false} verificationUrl={urlA} muhurtaSlots={MUHURTA_SLOTS} />,

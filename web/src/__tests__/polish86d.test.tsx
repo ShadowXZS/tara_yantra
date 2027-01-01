@@ -160,7 +160,7 @@ describe("Phase 8.6d UI polish, Note relabeling & 10-year timeline sync", () => 
     expect(emptyPanel).toContain("Saturn (H9) casts 7th Drishti");
   });
 
-  it("keeps Dasha and Transits populated offline with DD/MM/YYYY dates and Summary wired to AiInsightCard", () => {
+  it("keeps Dasha and Transits populated offline with DD/MM/YYYY dates and Summary free of inline AI card", () => {
     const dashaHtml = renderInsp(4, "dasha");
     expect(dashaHtml).toContain("Birth Balance");
     expect(dashaHtml).toContain("Mahadasha (MD)");
@@ -173,10 +173,9 @@ describe("Phase 8.6d UI polish, Note relabeling & 10-year timeline sync", () => 
     expect(transitsHtml).toContain("15/06/2027");
     expect(transitsHtml).not.toContain("2027-06-15");
 
-    const summaryHtml = renderInsp(4, "summary", { onOpenAiSettings: vi.fn() });
-    expect(summaryHtml).toContain("AI Summaries");
-    expect(summaryHtml).toContain('data-action="open-byok-settings"');
-    expect(summaryHtml).toContain("Open API Key Settings");
+    const summaryHtml = renderInsp(4, "summary");
+    expect(summaryHtml).toContain("Bhavadhipati");
+    expect(summaryHtml).not.toContain('class="ty-ai-card"');
   });
 
   it("enforces <= 150 LOC ceiling and zero Plain-language or Expand details strings in target UI files", () => {

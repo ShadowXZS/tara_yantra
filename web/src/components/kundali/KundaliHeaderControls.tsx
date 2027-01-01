@@ -79,8 +79,8 @@ function CalcControlsStrip(p: { readonly props: KundaliHeaderControlsProps }) {
       <label className="ty-khc-fld">
         <span className="ty-khc-lbl">{translate("chartView.nodeLabel", lang)}</span>
         <select className="ty-touch-target ty-khc-sel" data-node-mode-select="true" aria-label={translate("chartView.nodeSwitchAria", lang)} value={props.nodeMode} onChange={(e) => { if (isNodeMode(e.target.value)) props.onNodeModeChange(e.target.value); }}>
-          <option value="MeanNode">{translate("chartView.nodeMean", lang)}</option>
-          <option value="TrueNode">{translate("chartView.nodeTrue", lang)}</option>
+          <option value="MeanNode" data-engine-value="MEAN_NODE">{translate("chartView.nodeMean", lang)}</option>
+          <option value="TrueNode" data-engine-value="TRUE_NODE">{translate("chartView.nodeTrue", lang)}</option>
         </select>
       </label>
       <label className="ty-khc-fld">

@@ -218,8 +218,12 @@ describe("Tactile ChartToggleSwitch & Cross-View Switch Wiring", () => {
     expect(html).toContain('data-ayanamsha-select="true"');
     expect(html).toContain('data-node-mode-select="true"');
     expect(html).toContain('data-house-system-select="true"');
-    expect(html).toContain("MEAN_NODE");
-    expect(html).toContain("TRUE_NODE");
+    expect(html).toContain('data-engine-value="MEAN_NODE"');
+    expect(html).toContain('data-engine-value="TRUE_NODE"');
+    expect(html).toContain(">Mean Node</option>");
+    expect(html).toContain(">True Node</option>");
+    expect(html).not.toContain(">MEAN_NODE</option>");
+    expect(html).not.toContain(">TRUE_NODE</option>");
     expect(html).toContain("Whole Sign / Equal");
     expect(html).toContain("Sripati Bhava Chalit");
     expect(html).toContain("KP Placidus");
@@ -379,7 +383,8 @@ describe("I18n Key Parity, Script Purity & LOC Caps", () => {
         }),
       );
       expect(html).toMatch(scriptRe);
-      expect(html).not.toContain("MEAN_NODE");
+      expect(html).not.toContain(">MEAN_NODE</option>");
+      expect(html).not.toContain(">Mean Node</option>");
       expect(html).not.toContain("Sandhi Alert");
     }
   });

@@ -7,7 +7,7 @@ import { formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { DASHA_CATEGORIES, computeMultiDashaOnDemand, formatDashaDateRange, getActiveDashaStackList, getDashaCatalogEntry, getDashaCategoryLabel, getDashaIdentifierLabel, getDashaLevelLabel, getDashaSystemLabel, getDashaSystemsByCategory, isMultiDashaSystemId } from "../utils/dashaSystems";
 import { ShastricTermHint, type ShastricTermKey } from "./common/ShastricTermHint";
 import type { FamilyChartMarker } from "./SouthIndianChart";
-import { DashaTabContent, GRAHA_MEANING, NAKSHATRAS, PlanetsTabContent, SummaryTabContent, TransitsTabContent, getDrishtiHouses, getPlanetBadges, resolveKpSubLord, type InspectorAiProps, type TransitCueFlag } from "./inspector/HouseTabContent";
+import { DashaTabContent, GRAHA_MEANING, NAKSHATRAS, PlanetsTabContent, SummaryTabContent, TransitsTabContent, getDrishtiHouses, getPlanetBadges, resolveKpSubLord, type TransitCueFlag } from "./inspector/HouseTabContent";
 
 export { GRAHA_MEANING, NAKSHATRAS, getDrishtiHouses, getPlanetBadges, resolveKpSubLord };
 export type { TransitCueFlag };
@@ -18,8 +18,6 @@ export interface HouseInspectorProps {
   readonly savBindus?: Readonly<Partial<Record<number, number>>>; readonly drishtiNotes?: readonly string[]; readonly transitFlags?: readonly TransitCueFlag[];
   readonly activeDashaLabel?: string; readonly cursorDateIso?: string; readonly familyMarkers?: readonly FamilyChartMarker[]; readonly viewportMode?: "desktop" | "tablet-portrait" | "mobile";
   readonly activeDashaSystem?: MultiDashaSystemId; readonly onDashaSystemChange?: (next: MultiDashaSystemId) => void;
-  readonly aiConfigured?: boolean; readonly aiProviderLabel?: string; readonly aiModelId?: string; readonly aiState?: InspectorAiProps["state"];
-  readonly aiCachedEntry?: InspectorAiProps["cachedEntry"]; readonly onGenerateAi?: () => void; readonly onRefreshAi?: () => void; readonly onOpenAiSettings?: () => void;
 }
 const TABS: readonly InspectorTab[] = ["summary", "planets", "dasha", "transits"];
 const TAB_HINT: Record<InspectorTab, ShastricTermKey> = { summary: "lagna", planets: "nakshatra", dasha: "mahadashaAntardasha", transits: "gochara" };
@@ -35,7 +33,7 @@ const HOUSE_CSS = `
 .ty-insp-tabs{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;gap:var(--space-1);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-elevated);overflow-x:auto;min-width:0}
 .ty-insp-body{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--text-body-sm)}.ty-insp-body>*{flex:0 0 auto;min-width:0;max-width:100%}
 .ty-insp-card{min-width:0;max-width:100%;box-sizing:border-box;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-3);background:var(--color-surface-base);margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1);overflow-wrap:anywhere;word-break:break-word;line-height:var(--leading-normal)}.ty-insp-warn{border-color:var(--color-warning-text);color:var(--color-warning-text);background:var(--color-surface-elevated)}
-.ty-insp[data-ai-inline="hidden"] .ty-insp-body .ty-ai-card{display:none}.ty-insp-list{margin:0;min-width:0;padding-inline-start:var(--space-4);display:grid;gap:var(--space-1);overflow-wrap:anywhere;word-break:break-word}.ty-insp-backdrop{position:fixed;inset:0;z-index:calc(var(--z-sheet) - 1);background:var(--color-surface-scrim)}
+.ty-insp-list{margin:0;min-width:0;padding-inline-start:var(--space-4);display:grid;gap:var(--space-1);overflow-wrap:anywhere;word-break:break-word}.ty-insp-backdrop{position:fixed;inset:0;z-index:calc(var(--z-sheet) - 1);background:var(--color-surface-scrim)}
 .ty-insp[data-layout="tablet-portrait-stack"]{position:static;width:100%;min-width:0;max-width:100%;max-height:none;border-radius:var(--radius-lg)}
 @media (min-width:768px) and (max-width:1023px),(min-width:768px) and (max-width:1199px) and (orientation:portrait){.ty-insp{position:static;width:100%;min-width:0;max-height:none;border-radius:var(--radius-lg)}}
 @media (min-width:1024px) and (max-width:1199px) and (orientation:landscape){.ty-insp{width:100%;min-width:0;max-width:340px;min-height:0;position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - var(--space-8));border-radius:var(--radius-lg)}.ty-insp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}}
@@ -101,8 +99,7 @@ function MultiDashaPanel(p: { readonly chart: ChartOutput; readonly lang: Langua
   );
 }
 function buildTabProps(props: HouseInspectorProps, house: number, cursorIso: string) {
-  const ai: InspectorAiProps = { configured: props.aiConfigured, providerLabel: props.aiProviderLabel, modelId: props.aiModelId, state: props.aiState, cachedEntry: props.aiCachedEntry, onGenerate: props.onGenerateAi, onRefresh: props.onRefreshAi, onOpenSettings: props.onOpenAiSettings };
-  return { chart: props.chart, house, lang: props.language, cursorIso, savBindus: props.savBindus, drishtiNotes: props.drishtiNotes, transitFlags: props.transitFlags, activeDashaLabel: props.activeDashaLabel, familyMarkers: props.familyMarkers, selectedGraha: props.selectedGraha, onSelectGraha: props.onSelectGraha, ai };
+  return { chart: props.chart, house, lang: props.language, cursorIso, savBindus: props.savBindus, drishtiNotes: props.drishtiNotes, transitFlags: props.transitFlags, activeDashaLabel: props.activeDashaLabel, familyMarkers: props.familyMarkers, selectedGraha: props.selectedGraha, onSelectGraha: props.onSelectGraha };
 }
 export function HouseInspector(props: HouseInspectorProps) {
   const touchY = useRef<number | null>(null); const [localSys, setLocalSys] = useState<MultiDashaSystemId>("Vimshottari");
@@ -137,7 +134,7 @@ export function HouseInspector(props: HouseInspectorProps) {
   return (
     <><style>{HOUSE_CSS}</style>
       {isMobFull ? <div className="ty-insp-backdrop no-print" data-focus-backdrop="true" aria-hidden="true" onClick={() => props.onDetentChange("peek")} /> : null}
-      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-overflow-safe="true" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} data-ai-inline="hidden" role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout={isTabPortrait ? "tablet-portrait-stack" : "desktop-rail"} data-orientation={isTabPortrait ? "portrait" : undefined} data-overflow-safe="true" data-detent={props.sheetDetent} data-ai-inline="hidden" aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
+      {isMob ? <section className="ty-insp" data-layout="mobile-sheet" data-overflow-safe="true" data-detent={props.sheetDetent} data-focus-mode={isMobFull ? "active" : "inactive"} role={isMobFull ? "dialog" : "region"} aria-modal={isMobFull ? true : undefined} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc} onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={onTouchEnd}>{body}</section> : <aside className="ty-insp" data-layout={isTabPortrait ? "tablet-portrait-stack" : "desktop-rail"} data-orientation={isTabPortrait ? "portrait" : undefined} data-overflow-safe="true" data-detent={props.sheetDetent} aria-label={translate("ui.chartDetailsAria", props.language)} onKeyDown={onEsc}>{body}</aside>}
     </>
   );
 }

@@ -296,21 +296,17 @@ describe("Phase 8.6e Client-scoped persistence, Clear Family Records guard & Mil
     expect(loadPersistedKutumbaMembers(storage, idA)).toHaveLength(0);
   });
 
-  it("renders decluttered KutumbaInsights with BYOK-wired Update AI Summary button", () => {
+  it("renders decluttered KutumbaInsights without inline AI card (centralized in AI Summaries Hub)", () => {
     const html = renderToStaticMarkup(
       <KutumbaInsights
         members={[mkMember("f1", "Father", "Ramesh", "1964-02-12")]}
         cursorDateIso="2026-12-29"
         primaryBirthDateIso="1991-06-18"
-        aiConfigured
-        aiProviderLabel="Gemini"
-        aiModelId="gemini-2.0-flash"
       />,
     );
-    expect(html).toContain("Family Reading (Kutumba)");
-    expect(html).toContain("Update AI Summary");
     expect(html).toContain("What This Means for Your Family");
-    expect(insightsSrc).toContain("generateLlmInsight");
+    expect(html).not.toContain('class="ty-ai-card"');
+    expect(insightsSrc).not.toContain("generateLlmInsight");
   });
 
   it("persists Vivaha Milan candidates, ranked matches, and cached AI summaries across remounts scoped per profile", () => {

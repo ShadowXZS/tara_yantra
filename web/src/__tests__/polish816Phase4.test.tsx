@@ -300,17 +300,24 @@ describe("Phase 4: Clean Custom Prefix UI, EN/KN/HI isolation & LOC ceilings", (
     expect(cardHtml).toContain("Reset / Clear");
     expect(cardHtml).toContain("ty-touch-target");
 
-    const pageHtml = renderToStaticMarkup(
-      createElement(AiSummariesPage, {
-        activeClient: CLIENT_PROFILE, chart: LIVE_CHART, cursorDateIso: "2026-12-29",
-        language: "en", kutumbaMembers: [], storage: local, aiConfigured: true, onOpenSettings: vi.fn(),
-      }),
-    );
-    expect(pageHtml).toContain('data-custom-prefix="kundali-chart"');
-    expect(pageHtml).toContain('data-custom-prefix="marriage-match"');
-    expect(pageHtml).toContain('data-custom-prefix="family-reading"');
-    expect(pageHtml).toContain('data-custom-prefix="numerology"');
-    expect(pageHtml).toContain('data-custom-prefix="panchang-muhurta"');
+    const expectedCategories = [
+      "kundali-chart",
+      "marriage-match",
+      "family-reading",
+      "numerology",
+      "panchang-muhurta",
+      "vault-export",
+    ] as const;
+    for (const cat of expectedCategories) {
+      const pageHtml = renderToStaticMarkup(
+        createElement(AiSummariesPage, {
+          activeClient: CLIENT_PROFILE, chart: LIVE_CHART, cursorDateIso: "2026-12-29",
+          language: "en", kutumbaMembers: [], storage: local, aiConfigured: true,
+          initialCategory: cat, onOpenSettings: vi.fn(),
+        }),
+      );
+      expect(pageHtml).toContain(`data-custom-prefix="${cat}"`);
+    }
   });
 
   it("enforces 100% EN/KN/HI key parity, zero Latin leaks, and strict script isolation on Custom Prefix controls", () => {

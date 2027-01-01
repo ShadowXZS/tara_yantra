@@ -102,9 +102,9 @@ function maxFnLines(src: string): number {
   return best;
 }
 
-describe("Phase 3: Dedicated AI Summary pill & uncluttered HouseInspector", () => {
-  it("surfaces a dedicated >=44px AI Summary pill on SingleChartView closed by default and toggles the personal summary panel", () => {
-    const closedHtml = renderToStaticMarkup(
+describe("Phase 8.16 Phase 3: Centralized AI Hub & uncluttered Kundali/HouseInspector", () => {
+  it("omits inline AI Summary pill from SingleChartView (moved to centralized AI Summaries Hub)", () => {
+    const html = renderToStaticMarkup(
       createElement(SingleChartView, {
         chart: LIVE_CHART,
         language: "en",
@@ -115,33 +115,12 @@ describe("Phase 3: Dedicated AI Summary pill & uncluttered HouseInspector", () =
         onSelectHouse: vi.fn(),
       }),
     );
-    expect(closedHtml).toContain('data-pill="ai-summary"');
-    expect(closedHtml).toContain("ty-touch-target");
-    expect(closedHtml).toContain('aria-expanded="false"');
-    expect(closedHtml).toContain("AI Summary");
-    expect(closedHtml).not.toContain('data-ai-summary-panel="open"');
-
-    const openHtml = renderToStaticMarkup(
-      createElement(SingleChartView, {
-        chart: LIVE_CHART,
-        language: "en",
-        layout: "south",
-        selectedHouseNumber: 1,
-        transitDateIso: "2026-12-29",
-        aiSummaryOpen: true,
-        aiConfigured: true,
-        aiProviderLabel: "Gemini",
-        aiModelId: "model-live",
-        onLayoutChange: vi.fn(),
-        onSelectHouse: vi.fn(),
-      }),
-    );
-    expect(openHtml).toContain('aria-expanded="true"');
-    expect(openHtml).toContain('data-ai-summary-panel="open"');
-    expect(openHtml).toContain("Update AI Summary");
+    expect(html).not.toContain('data-pill="ai-summary"');
+    expect(html).not.toContain('data-ai-summary-panel="open"');
+    expect(html).toContain('data-kundali-header-controls="true"');
   });
 
-  it("keeps HouseInspector tabs and house buttons uncluttered with hidden inline AI card and no duplicate header AI Summary pill", () => {
+  it("keeps HouseInspector tabs and house buttons uncluttered with zero hidden inline AI card", () => {
     const inspHtml = renderToStaticMarkup(
       createElement(HouseInspector, {
         chart: LIVE_CHART,
@@ -157,9 +136,8 @@ describe("Phase 3: Dedicated AI Summary pill & uncluttered HouseInspector", () =
         onDetentChange: vi.fn(),
       }),
     );
-    expect(inspHtml).toContain('data-ai-inline="hidden"');
     expect(inspHtml).not.toContain('data-pill="house-ai-summary"');
-    expect(inspHtml).toContain("display:none");
+    expect(inspHtml).not.toContain('class="ty-ai-card"');
     expect(inspHtml).toContain("Summary");
     expect(inspHtml).toContain("Planets");
     expect(inspHtml).toContain("Dasha");

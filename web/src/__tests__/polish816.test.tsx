@@ -201,8 +201,8 @@ describe("Phase 8.16 Kutumba real WASM Natal/Gochara charts & House Mesh", () =>
     // Father, Wife, Son, Daughter, Sister have real computed Lagna badges
     expect(pageHtml).toContain("Lagna:");
     expect(pageHtml).toContain("House Mesh Co-Relation");
-    expect(pageHtml).toContain("Client → Member");
-    expect(pageHtml).toContain("Member → Client");
+    expect(pageHtml).toContain("RandomHidden → ");
+    expect(pageHtml).toContain(" → RandomHidden");
 
     // Expand Wife chart directly in HouseholdKundaliStrip (without passing memberChartsById)
     const computedCharts: Record<string, ChartOutput> = {};
@@ -249,9 +249,9 @@ describe("Phase 8.16 Kutumba real WASM Natal/Gochara charts & House Mesh", () =>
     expect(momPair?.memberLagnaKnown).toBe(false);
     expect(momPair?.clientToMemberMoonHouse).toBeNull();
 
-    const meshHtml = renderToStaticMarkup(createElement(HouseMeshInspector, { pairs: meshPairs, selectedMemberId: "w1", language: "en" }));
-    expect(meshHtml).toContain("Cause");
-    expect(meshHtml).toContain("Effect");
+    const meshHtml = renderToStaticMarkup(createElement(HouseMeshInspector, { pairs: meshPairs, selectedMemberId: "w1", clientName: "RandomHidden", language: "en" }));
+    expect(meshHtml).toContain("RandomHidden → PriyaHidden (Wife)");
+    expect(meshHtml).toContain("PriyaHidden (Wife) → RandomHidden");
     setActiveConsultationState(null);
   });
 });
@@ -313,7 +313,8 @@ describe("Phase 8.16 Vault Generate All AI Summaries client data resolution", ()
         onImportFile: vi.fn(), onCopyPrompt: vi.fn(), onSaveByok: vi.fn(), onClearByok: vi.fn(),
       }),
     );
-    expect(vaultHtml).toContain("Generate All AI Summaries");
+    expect(vaultHtml).toContain('id="byok-settings-panel"');
+    expect(vaultHtml).not.toContain("Generate All AI Summaries");
     expect(vaultHtml).not.toContain("RandomHidden");
     expect(store.getState().kutumbaMembers).toHaveLength(6);
     expect(BATCH_SUMMARY_MODULES).toHaveLength(6);

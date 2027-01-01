@@ -113,16 +113,17 @@ fn sandhi_boundaries_include_2_5_and_27_5_and_exclude_15_0() {
 
 #[test]
 fn node_modes_derive_ketu_and_detect_direct_motion() {
-    let direct_flag = build_node_motion_flag(NodeId::Rahu, 0.015, NodeMode::TrueNode);
-    assert!(direct_flag.is_direct);
-    assert_eq!(direct_flag.graha, NodeId::Rahu);
-    assert_eq!(direct_flag.mode, NodeMode::TrueNode);
-
-    let stationary_flag = build_node_motion_flag(NodeId::Ketu, 0.0, NodeMode::TrueNode);
-    assert!(!stationary_flag.is_direct);
-
-    let retro_flag = build_node_motion_flag(NodeId::Rahu, -0.053, NodeMode::MeanNode);
-    assert!(!retro_flag.is_direct);
+    let flag_cases = [
+        ("direct true node", NodeId::Rahu, 0.015, NodeMode::TrueNode, true),
+        ("stationary true node", NodeId::Ketu, 0.0, NodeMode::TrueNode, false),
+        ("retrograde mean node", NodeId::Rahu, -0.053, NodeMode::MeanNode, false),
+    ];
+    for (label, graha, speed, mode, expected_direct) in flag_cases {
+        let flag = build_node_motion_flag(graha, speed, mode);
+        assert_eq!(flag.is_direct, expected_direct, "{label}: is_direct");
+        assert_eq!(flag.graha, graha, "{label}: graha");
+        assert_eq!(flag.mode, mode, "{label}: mode");
+    }
 
     for mode in [NodeMode::MeanNode, NodeMode::TrueNode] {
         let mut input = base_input();

@@ -287,7 +287,8 @@ describe("Phase 8.18 — 1:1 Light-Mode A4 Preview vs. Downloaded PDF", () => {
     expect(unconfDoc.theme).toBe("light");
     expect(unconfDoc.spec).toEqual(A4_LAYOUT_SPEC);
     expect(unconfDoc.aiSummary).toBeNull();
-    expect(unconfDoc.dossier?.remedyNote).toContain("Remedy Guardrail");
+    expect(unconfDoc.dossier?.remedyNote).toContain("Remedy:");
+    expect(unconfDoc.dossier?.remedyNote).not.toContain("Remedy Guardrail");
     expect(unconfDoc.dossier?.remedyNote).toContain("Functional Benefic");
     expect(unconfDoc.dossier?.remedyNote).toContain("Maraka");
     expect(unconfDoc.dossier?.remedyNote).not.toMatch(/FunctionalBenefic|functional benefic/);

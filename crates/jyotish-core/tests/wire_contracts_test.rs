@@ -149,12 +149,20 @@ fn ready_returns_bootstrap_sentinel() {
 }
 
 #[test]
-fn immediate_relation_roundtrips_all_five_variants() {
-    roundtrip_enum(ImmediateRelation::Father, "Father");
-    roundtrip_enum(ImmediateRelation::Mother, "Mother");
-    roundtrip_enum(ImmediateRelation::Son, "Son");
-    roundtrip_enum(ImmediateRelation::Daughter, "Daughter");
-    roundtrip_enum(ImmediateRelation::Wife, "Wife");
+fn immediate_relation_roundtrips_all_eight_variants() {
+    let cases = [
+        (ImmediateRelation::Father, "Father"),
+        (ImmediateRelation::Mother, "Mother"),
+        (ImmediateRelation::Son, "Son"),
+        (ImmediateRelation::Daughter, "Daughter"),
+        (ImmediateRelation::Wife, "Wife"),
+        (ImmediateRelation::Husband, "Husband"),
+        (ImmediateRelation::Sister, "Sister"),
+        (ImmediateRelation::Brother, "Brother"),
+    ];
+    for (variant, expected) in cases {
+        roundtrip_enum(variant, expected);
+    }
 }
 
 #[test]

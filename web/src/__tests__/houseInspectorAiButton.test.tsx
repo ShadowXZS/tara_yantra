@@ -74,11 +74,10 @@ describe("Kundali/Chart single AI Summary button placement", () => {
 
     expect(headHtml).toContain(translate("chart.houseLabel", lang, { house: 1 }));
     expect(headHtml).not.toContain("<button");
-    expect(headHtml).not.toContain(pillLabel);
+    expect(headHtml).not.toContain('data-pill="ai-summary"');
     expect(html).not.toContain('data-pill="house-ai-summary"');
     expect(html).not.toContain('data-pill="ai-summary"');
-    expect(html).toContain('data-ai-inline="hidden"');
-    expect(html).toContain("display:none");
+    expect(html).not.toContain('class="ty-ai-card"');
 
     expect(html).toContain(translate("ui.prevHouse", lang));
     expect(html).toContain(translate("ui.selectHouse", lang));
@@ -88,7 +87,7 @@ describe("Kundali/Chart single AI Summary button placement", () => {
     }
   });
 
-  it.each(LOCALES)("keeps exactly one localized >=44px AI Summary button in SingleChartView center bar in %s", (lang) => {
+  it.each(LOCALES)("omits inline AI Summary button from SingleChartView and HouseInspector in %s (centralized in AI Hub)", (lang) => {
     const viewHtml = renderToStaticMarkup(
       createElement(SingleChartView, {
         chart: SAMPLE_CHART,
@@ -116,38 +115,19 @@ describe("Kundali/Chart single AI Summary button placement", () => {
       }),
     );
 
-    const barMatch = /<div class="ty-scv-bar no-print">([\s\S]*?)<\/div>\s*<div class="ty-scv-canvas">/.exec(viewHtml);
-    expect(barMatch).not.toBeNull();
-    const barHtml = barMatch?.[1] ?? "";
-    const pillLabel = translate("chartView.aiSummaryPill", lang);
-
-    expect(barHtml).toContain(translate("chart.northIndian", lang));
-    expect(barHtml).toContain(translate("chart.southIndian", lang));
-    expect(barHtml).toContain(translate("chartView.modeNatal", lang));
-    expect(barHtml).toContain(translate("chartView.modeGochara", lang));
-    expect(barHtml).toContain('data-pill="ai-summary"');
-    expect(barHtml).toContain("ty-touch-target");
-    expect(barHtml).toContain(`>${pillLabel}</button>`);
-
     const combined = `${viewHtml}${inspHtml}`;
-    expect(combined.match(/data-pill="ai-summary"/g) ?? []).toHaveLength(1);
-    expect(combined.match(/data-pill="house-ai-summary"/g) ?? []).toHaveLength(0);
+    expect(combined).not.toContain('data-pill="ai-summary"');
+    expect(combined).not.toContain('data-pill="house-ai-summary"');
+    expect(combined).not.toContain('class="ty-ai-card"');
+    expect(viewHtml).toContain('data-kundali-header-controls="true"');
     expect(viewHtml).toContain("ty-numeric");
+    expect(viewHtml).toContain("ty-touch-target");
 
-    if (lang === "en") expect(pillLabel).toBe("AI Summary");
-    if (lang === "kn") {
-      expect(pillLabel).toMatch(KANNADA_RE);
-      expect(barHtml).not.toContain("AI Summary");
-      expect(inspHtml).not.toContain("AI Summary");
-    }
-    if (lang === "hi") {
-      expect(pillLabel).toMatch(DEVANAGARI_RE);
-      expect(barHtml).not.toContain("AI Summary");
-      expect(inspHtml).not.toContain("AI Summary");
-    }
+    if (lang === "kn") expect(viewHtml).toMatch(KANNADA_RE);
+    if (lang === "hi") expect(viewHtml).toMatch(DEVANAGARI_RE);
   });
 
-  it("enforces <= 150 LOC, <= 40 LOC functions, and removes unused onToggleAiSummary from HouseInspector", () => {
+  it("enforces <= 150 LOC, <= 40 LOC functions, and removes unused AI props from HouseInspector and SingleChartView", () => {
     for (const [name, src] of [["HouseInspector.tsx", houseInspectorSrc], ["SingleChartView.tsx", singleChartSrc]] as const) {
       const lines = src.trimEnd().split("\n").length;
       expect(lines, `${name} has ${lines} LOC`).toBeLessThanOrEqual(150);
@@ -155,6 +135,8 @@ describe("Kundali/Chart single AI Summary button placement", () => {
     }
     expect(houseInspectorSrc).not.toContain("onToggleAiSummary");
     expect(houseInspectorSrc).not.toContain("house-ai-summary");
-    expect(singleChartSrc).toContain('data-pill="ai-summary"');
+    expect(houseInspectorSrc).not.toContain("onOpenAiSettings");
+    expect(singleChartSrc).not.toContain('data-pill="ai-summary"');
+    expect(singleChartSrc).not.toContain("aiSummaryOpen");
   });
 });

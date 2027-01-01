@@ -32,6 +32,12 @@ import {
 import { createInitialConsultationState, type KutumbaMemberRecord } from "../state/consultationStore";
 import { validateFollowUpRecord } from "../storage/followUpQueue";
 import { MAX_TIMELINE_ISO_DATE, MIN_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, formatIsoDatesInText } from "../utils/dateFormat";
+import { OnboardingForm } from "../components/OnboardingForm";
+import { CandidateForm } from "../components/milan/CandidateForm";
+import { KundaliHeaderControls } from "../components/kundali/KundaliHeaderControls";
+import dateInputSrc from "../components/shared/DateInput.tsx?raw";
+import milanBenchSrc from "../workbenches/MilanAndMuhurtaBench.tsx?raw";
+import muhurtaScanSrc from "../components/panchang/MuhurtaScanSection.tsx?raw";
 import { createMuhurtaWindow, shiftMuhurtaWindow } from "../utils/muhurtaWindow";
 import type { ChartOutput, Language } from "../types/contracts";
 import type { StorageLike } from "../storage/localPrefs";
@@ -237,8 +243,8 @@ describe("Overhaul M1.0-M6.0 Acceptance: 2040-12-31 Cap & DD/MM/YYYY Formatting"
       slots: [{ rank: 1, label: "2027-01-20 11:55–12:41", lagnaLabel: "Aries", score: 88, abhijit: true, beneficLagna: true, filteredFlags: [] }],
       metrics: { daysScanned: 60, scanMs: 1.5, rejectedRikta: 4, rejectedVishti: 2, rejectedAshtamaChandra: 3 },
       markers: [{ kind: "Sankranti", dateIso: "2027-01-14", label: "Capricorn Sankranti" }],
-      win: createMuhurtaWindow("2027-01-01"), exportedNotice: "",
-      onEventChange: vi.fn(), onToggleRikta: vi.fn(), onShiftWindow: vi.fn(), onExportSlip: vi.fn(),
+      win: createMuhurtaWindow("2027-01-01"), selectedNotice: "",
+      onEventChange: vi.fn(), onToggleRikta: vi.fn(), onShiftWindow: vi.fn(), onSelectMuhurta: vi.fn(),
     }));
     const sheetHtml = renderToStaticMarkup(createElement(PrintReportSheet, {
       preset: "single_kundali", language: "en", title: "Clinic Kundali",
@@ -307,5 +313,49 @@ describe("Overhaul M1.0-M6.0 Acceptance: Centralized AI Hub & Clean Sub-Pages", 
       expect(html).toContain("04/07/2027");
       expect(html).toContain("ty-touch-target");
     }
+  });
+});
+
+describe("M7.1 Final Polish: DD/MM/YYYY Placeholders, Node Labels & Select Muhurta Only", () => {
+  it.each([
+    ["OnboardingForm", () => renderToStaticMarkup(createElement(OnboardingForm, { profile: createInitialConsultationState("2027-06-15").activeClient, language: "en", onChange: vi.fn(), onSubmit: vi.fn() }))],
+    ["CandidateForm", () => renderToStaticMarkup(createElement(CandidateForm, { language: "en", onAdd: vi.fn() }))],
+    ["KutumbaPage", () => renderToStaticMarkup(createElement(KutumbaPage, { language: "en", members: [], edges: [], cursorDateIso: "2027-06-15", playback: "PAUSED", stepUnit: "day", onAddMember: vi.fn(), onDeleteMember: vi.fn(), onCursorChange: vi.fn(), onStep: vi.fn(), onUnitChange: vi.fn(), onTogglePlayback: vi.fn(), onJumpBoundary: vi.fn() }))],
+    ["SingleChartView", () => renderToStaticMarkup(createElement(SingleChartView, { chart: PRIMARY_CHART, language: "en", layout: "south", selectedHouseNumber: 1, transitDateIso: "2027-06-15", timeline: { cursorDateIso: "2027-06-15", playback: "PAUSED", stepUnit: "day", language: "en", onCursorChange: vi.fn(), onStep: vi.fn(), onUnitChange: vi.fn(), onTogglePlayback: vi.fn(), onJumpBoundary: vi.fn() }, onLayoutChange: vi.fn(), onSelectHouse: vi.fn() }))],
+  ] as const)("%s renders uppercase DD/MM/YYYY placeholder without lowercase dd/mm/yyyy", (_name, render) => {
+    const html = render();
+    expect(html).toContain('placeholder="DD/MM/YYYY"');
+    expect(html).not.toContain("dd/mm/yyyy");
+  });
+
+  it("renders Mean Node / True Node display labels while preserving MEAN_NODE / TRUE_NODE engine metadata", () => {
+    const html = renderToStaticMarkup(createElement(KundaliHeaderControls, {
+      chart: PRIMARY_CHART, language: "en", layout: "south", mode: "natal", ayanamsha: "Lahiri",
+      nodeMode: "TrueNode", houseSystem: "Sripati", transitDateIso: "2027-06-15",
+      onLayoutChange: vi.fn(), onModeChange: vi.fn(), onAyanamshaChange: vi.fn(),
+      onNodeModeChange: vi.fn(), onHouseSystemChange: vi.fn(),
+    }));
+    expect(html).toContain(">Mean Node</option>");
+    expect(html).toContain(">True Node</option>");
+    expect(html).toContain('data-engine-value="MEAN_NODE"');
+    expect(html).toContain('data-engine-value="TRUE_NODE"');
+    expect(html).not.toContain(">MEAN_NODE</option>");
+    expect(html).not.toContain(">TRUE_NODE</option>");
+  });
+
+  it("renders Select Muhurta only and removes all Muhurta slip export code from Panchang & Muhurta", () => {
+    const scanHtml = renderToStaticMarkup(createElement(MuhurtaScanSection, {
+      language: "en", muhurtaEvent: "Marriage", allowRikta: false,
+      slots: [{ rank: 1, label: "2027-01-20 11:55–12:41", lagnaLabel: "Aries", score: 88, abhijit: true, beneficLagna: true, filteredFlags: [] }],
+      metrics: { daysScanned: 60, scanMs: 1.5, rejectedRikta: 4, rejectedVishti: 2, rejectedAshtamaChandra: 3 },
+      markers: [], win: createMuhurtaWindow("2027-01-01"), selectedNotice: "",
+      onEventChange: vi.fn(), onToggleRikta: vi.fn(), onShiftWindow: vi.fn(), onSelectMuhurta: vi.fn(),
+    }));
+    expect(scanHtml).toContain('data-select-muhurta="true"');
+    expect(scanHtml).toContain("Select Muhurta");
+    expect(scanHtml).not.toMatch(/Export Muhurta Slip|downloadReportPdf|exportSlip/i);
+    expect(milanBenchSrc).not.toMatch(/downloadReportPdf|saveSelectedMuhurtaSlip|handleExportSlip|onExportMuhurtaSlip|slotExported/);
+    expect(muhurtaScanSrc).not.toMatch(/onExportSlip|exportedNotice|exportSlip/);
+    expect(dateInputSrc.trimEnd().split("\n").length).toBeLessThanOrEqual(100);
   });
 });

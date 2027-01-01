@@ -5,6 +5,7 @@ import { translate } from "../i18n/i18n";
 import { isClientProfileComplete, type ActiveClientProfile, type ClientGender } from "../state/consultationStore";
 import type { ChartInput, Language } from "../types/contracts";
 import { to24HourTime, type Meridiem } from "../utils/timeFormat";
+import { DateInput } from "./shared/DateInput";
 
 export interface OnboardingFormProps {
   readonly profile: ActiveClientProfile; readonly language: Language;
@@ -110,7 +111,7 @@ function OnboardingGrid(p: { readonly profile: ActiveClientProfile; readonly lan
     <div className="ty-ob-grid">
       <div className="ty-ob-field"><label className="ty-ob-lbl" htmlFor="ob-name">{t("name")}</label><input id="ob-name" className="ty-touch-target ty-ob-inp" type="text" required placeholder={t("namePlaceholder")} value={p.profile.fullName} onChange={(e) => p.patch({ fullName: e.target.value })} /></div>
       <div className="ty-ob-field"><label className="ty-ob-lbl" htmlFor="ob-gender">{t("gender")}</label><select id="ob-gender" className="ty-touch-target ty-ob-inp" required value={p.profile.gender} onChange={(e) => p.patch({ gender: (e.target.value === "Male" || e.target.value === "Female" ? e.target.value : "") as ClientGender })}><option value="">{t("selectGender")}</option><option value="Male">{t("male")}</option><option value="Female">{t("female")}</option></select></div>
-      <div className="ty-ob-field"><label className="ty-ob-lbl" htmlFor="ob-dob">{t("dob")}</label><input id="ob-dob" className="ty-touch-target ty-ob-inp ty-numeric" type="date" required value={p.profile.birthDateIso} onChange={(e) => p.patch({ birthDateIso: e.target.value })} /></div>
+      <div className="ty-ob-field"><label className="ty-ob-lbl" htmlFor="ob-dob">{t("dob")}</label><DateInput id="ob-dob" className="ty-ob-inp" required value={p.profile.birthDateIso} ariaLabel={t("dob")} onChange={(iso) => p.patch({ birthDateIso: iso })} /></div>
       <TimeOfBirthField draft={p.tob} resolved24={p.resolved24} lang={p.lang} onDraft={p.onTob} />
       <PlaceLookupField profile={p.profile} lang={p.lang} onApply={p.onApplyGeo} onType={(val) => p.patch({ placeLabel: val })} />
       <div className="ty-ob-field"><label className="ty-ob-lbl" htmlFor="ob-lat">{t("latitude")}</label><input id="ob-lat" className="ty-touch-target ty-ob-inp ty-numeric" type="number" step="0.0001" required placeholder="12.9716" value={p.profile.latitudeDeg ?? ""} onChange={(e) => p.onManual(e.target.value, String(p.profile.longitudeDeg ?? ""), String(p.profile.timezoneOffsetMinutes))} /></div>

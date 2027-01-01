@@ -145,7 +145,8 @@ describe("Phase 8.9 BYOK canonical persistence & gemma-4-* discovery", () => {
     const aiHubHtml = renderToStaticMarkup(
       <App store={reloadedStore} storage={storage} initialPage="ai_summaries" />,
     );
-    expect(aiHubHtml).toContain("Update AI Summary");
+    expect(aiHubHtml).toContain('data-ai-hub="two-pane"');
+    expect(aiHubHtml).toContain('data-action="hub-generate"');
     expect(aiHubHtml).toContain("gemma-4-12b-it");
     expect(aiHubHtml).not.toContain("API key not configured");
     expect(aiHubHtml).not.toContain("AIzaReloadKey4321");
@@ -164,7 +165,7 @@ describe("Phase 8.9 BYOK canonical persistence & gemma-4-* discovery", () => {
       <App store={reloadedStore} storage={storage} initialPage="ai_summaries" />,
     );
     expect(afterClearHtml).toContain("API key not configured");
-    expect(afterClearHtml).not.toContain("Update AI Summary");
+    expect(afterClearHtml).toMatch(/data-action="hub-generate"[^>]*disabled=""/);
   });
 });
 

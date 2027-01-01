@@ -5,6 +5,7 @@ import { translate } from "../../i18n/i18n";
 import type { MilanCandidate } from "../../pages/MilanPage";
 import type { Language } from "../../types/contracts";
 import { to24HourTime, type Meridiem } from "../../utils/timeFormat";
+import { DateInput } from "../shared/DateInput";
 
 export interface CandidateDraft {
   readonly name: string; readonly gender: "Male" | "Female"; readonly dob: string;
@@ -134,7 +135,7 @@ export function CandidateForm(props: CandidateFormProps) {
       <div className="ty-cf-grid">
         <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-name">{translate("onboarding.name", lang)}</label><input id="ml-name" className="ty-touch-target ty-cf-inp" type="text" required placeholder={translate("onboarding.namePlaceholder", lang)} value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></div>
         <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-gen">{translate("onboarding.gender", lang)}</label><select id="ml-gen" className="ty-touch-target ty-cf-inp" value={draft.gender} onChange={(e) => patch({ gender: e.target.value === "Male" ? "Male" : "Female" })}><option value="Female">{translate("onboarding.female", lang)}</option><option value="Male">{translate("onboarding.male", lang)}</option></select></div>
-        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-dob">{translate("onboarding.dob", lang)}</label><input id="ml-dob" className="ty-touch-target ty-cf-inp ty-numeric" type="date" required value={draft.dob} onChange={(e) => patch({ dob: e.target.value })} /></div>
+        <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-dob">{translate("onboarding.dob", lang)}</label><DateInput id="ml-dob" className="ty-cf-inp" required value={draft.dob} ariaLabel={translate("onboarding.dob", lang)} onChange={(iso) => patch({ dob: iso })} /></div>
         <TobField draft={draft} lang={lang} onPatch={patch} />
         <PlaceField draft={draft} lang={lang} onApply={(r) => { setErr(""); setDraft((prev) => applyGeoToCandidateDraft(prev, r)); }} onType={(v) => patch({ placeLabel: v })} />
         <div className="ty-cf-field"><label className="ty-cf-lbl" htmlFor="ml-lat">{translate("onboarding.latitude", lang)}</label><input id="ml-lat" className="ty-touch-target ty-cf-inp ty-numeric" type="number" step="0.0001" placeholder="12.9716" value={draft.latitudeDeg ?? ""} onChange={(e) => handleManual(e.target.value, String(draft.longitudeDeg ?? ""), String(draft.timezoneOffsetMinutes))} /></div>

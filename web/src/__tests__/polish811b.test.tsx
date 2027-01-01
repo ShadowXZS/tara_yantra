@@ -126,8 +126,8 @@ describe("Phase 8.11b Household Lo Shu compensation & Title Case remedies", () =
     // Digit 3 & 6 held by Father must NOT appear as missing remedies
     expect(kiEn).not.toContain(translate("numerology.missingRemedyLabel", "en", { digit: 3 }));
     expect(kiEn).not.toContain(translate("numerology.missingRemedyLabel", "en", { digit: 6 }));
-    // Remedies stay inside the existing Combined Family Lo Shu card (no extra card per remedy)
-    expect(kiEn.split('class="ty-ki-sub"').length - 1).toBe(5);
+    // Remedies stay inside the existing Combined Family Lo Shu card (empty BidirectionalPanel hidden)
+    expect(kiEn.split('class="ty-ki-sub"').length - 1).toBe(4);
   });
 });
 

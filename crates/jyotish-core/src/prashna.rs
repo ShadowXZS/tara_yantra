@@ -14,8 +14,6 @@ use swisseph::{Body, CalcFlags, Ephemeris};
 pub const DEFAULT_CLINIC_LAT_DEG: f64 = 12.9716;
 /// Default Bengaluru clinic longitude (`77.5946° E`).
 pub const DEFAULT_CLINIC_LON_DEG: f64 = 77.5946;
-/// Default clinic display label.
-pub const DEFAULT_CLINIC_LABEL: &str = "Bengaluru Clinic";
 const BODY_FLAGS: CalcFlags = CalcFlags::MOSEPH.union(CalcFlags::SIDEREAL).union(CalcFlags::SPEED);
 const TAJIKA_ANGLES: [f64; 8] = [0.0, 60.0, 90.0, 120.0, 180.0, 240.0, 270.0, 300.0];
 const PLANET_BODIES: [(GrahaId, Body); 7] = [

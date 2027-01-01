@@ -230,7 +230,8 @@ describe("Phase 8.4e Print A4 removal, Light A4 Dossier & Live Empty CTAs", () =
     expect(html).toContain("Bhanga");
     expect(html).toContain("Numerology Summary");
     expect(html).toContain("Note");
-    expect(html).toContain("Remedy Guardrail");
+    expect(html).toContain("Remedy");
+    expect(html).not.toContain("Remedy Guardrail");
     expect(html).toContain("Tara Jyotish Clinic");
     expect(html).not.toContain('data-qr-matrix="deterministic"');
 
@@ -265,8 +266,8 @@ describe("Phase 8.4e Print A4 removal, Light A4 Dossier & Live Empty CTAs", () =
   });
 });
 
-describe("Phase 8.4e 1-Click Muhurta Slip & Authentic EN/KN/HI Parity", () => {
-  it("renders a 1-click Select & Export Muhurta Slip button on every ranked slot and localized tooltips", () => {
+describe("Phase 8.4e Muhurta Selection Only & Authentic EN/KN/HI Parity", () => {
+  it("renders Select Muhurta button on every ranked slot without Muhurta slip export controls or code", () => {
     const htmlEn = renderToStaticMarkup(
       <MilanAndMuhurtaBench
         language="en"
@@ -288,7 +289,8 @@ describe("Phase 8.4e 1-Click Muhurta Slip & Authentic EN/KN/HI Parity", () => {
         onSelectCandidate={vi.fn()}
       />,
     );
-    expect(htmlEn.match(/Select &amp; Export Muhurta Slip/g)?.length).toBe(2);
+    expect(htmlEn.match(/Select Muhurta/g)?.length).toBe(2);
+    expect(htmlEn).not.toContain("Select &amp; Export Muhurta Slip");
     expect(htmlEn).toContain('title="');
     expect(htmlEn).toContain("Rikta Filtered");
 
@@ -307,9 +309,10 @@ describe("Phase 8.4e 1-Click Muhurta Slip & Authentic EN/KN/HI Parity", () => {
         onSelectCandidate={vi.fn()}
       />,
     );
+    expect(htmlKn).not.toContain("Select Muhurta");
     expect(htmlKn).not.toContain("Select &amp; Export Muhurta Slip");
     expect(htmlKn).not.toContain("Rikta Filtered");
-    expect(htmlKn).toContain(translate("panchangam.exportSlip", "kn").replace(/&/g, "&amp;"));
+    expect(htmlKn).toContain(translate("panchangam.selectMuhurta", "kn"));
     expect(htmlKn).toContain(translate("panchangam.riktaFiltered", "kn"));
   });
 

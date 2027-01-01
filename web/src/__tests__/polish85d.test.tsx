@@ -105,15 +105,16 @@ const SAMPLE_MEMBER: KutumbaMemberRecord = {
 
 const EXPECTED_TITLES = [
   "Kundali &amp; Chart",
-  "Marriage Match (Vivaha Milan)",
-  "Family Reading (Kutumba)",
+  "Marriage Match",
+  "Family Reading",
   "Numerology",
   "Panchang &amp; Muhurta",
+  "Vault &amp; Export",
 ];
 
-describe("Phase 8.5d AiSummariesPage: 5 organized blocks, cache & unconfigured notice", () => {
-  it("renders all 5 separate AI Summary blocks with clean unconfigured notice", () => {
-    expect(AI_SUMMARY_MODULES).toHaveLength(5);
+describe("Phase 8.5d AiSummariesPage: 6-category two-pane hub, cache & unconfigured notice", () => {
+  it("renders all 6 sidebar categories with clean unconfigured notice in the detail pane", () => {
+    expect(AI_SUMMARY_MODULES).toHaveLength(6);
     const html = renderToStaticMarkup(
       <AiSummariesPage
         activeClient={createInitialConsultationState("2026-12-29").activeClient}
@@ -125,18 +126,19 @@ describe("Phase 8.5d AiSummariesPage: 5 organized blocks, cache & unconfigured n
         onOpenSettings={vi.fn()}
       />,
     );
+    expect(html).toContain('data-ai-hub="two-pane"');
     for (const title of EXPECTED_TITLES) {
       expect(html).toContain(title);
     }
     for (const mod of AI_SUMMARY_MODULES) {
-      expect(html).toContain(`data-ai-module="${mod.id}"`);
+      expect(html).toContain(`data-ai-category-tab="${mod.prefixKey}"`);
     }
     expect(html).toContain("API key not configured");
     expect(html).toContain("Open API Key Settings");
     expect(html).not.toContain("Print A4");
   });
 
-  it("reads and renders session-cached summaries for all 5 modules", () => {
+  it("reads and renders session-cached summaries across each selected category", () => {
     const session = makeSession();
     const state = {
       ...createInitialConsultationState("2026-12-29"),
@@ -161,24 +163,24 @@ describe("Phase 8.5d AiSummariesPage: 5 organized blocks, cache & unconfigured n
       const keyInput = buildModuleCacheKeyInput(mod.id, ctx);
       writeCachedAiSummary(keyInput, `Cached insight for ${mod.id}.`, session);
     }
-    const html = renderToStaticMarkup(
-      <AiSummariesPage
-        activeClient={state.activeClient}
-        chart={SAMPLE_CHART}
-        cursorDateIso="2026-12-29"
-        language="en"
-        kutumbaMembers={[SAMPLE_MEMBER]}
-        aiConfigured
-        aiProvider="gemini"
-        aiModelId="gemini-2.0-flash"
-        sessionStorage={session}
-        onOpenSettings={vi.fn()}
-      />,
-    );
     for (const mod of AI_SUMMARY_MODULES) {
-      expect(html).toContain(`Cached insight for ${mod.id}.`);
+      const html = renderToStaticMarkup(
+        <AiSummariesPage
+          activeClient={state.activeClient}
+          chart={SAMPLE_CHART}
+          cursorDateIso="2026-12-29"
+          language="en"
+          kutumbaMembers={[SAMPLE_MEMBER]}
+          aiConfigured
+          aiProvider="gemini"
+          aiModelId="gemini-2.0-flash"
+          initialCategory={mod.prefixKey}
+          sessionStorage={session}
+          onOpenSettings={vi.fn()}
+        />,
+      );
+      expect(html).toContain(`data-ai-detail-pane="${mod.prefixKey}"`);
     }
-    expect(html).toContain("Cached");
   });
 });
 

@@ -162,23 +162,12 @@ describe("Phase 8.5b Offline-first Dasha, Transits & Summary AiInsightCard", () 
     expect(html).not.toContain("Open BYOK Settings");
   });
 
-  it("renders AiInsightCard inside the Summary tab without blocking offline house data", () => {
-    const unconfigured = renderInspector(4, "summary");
-    expect(unconfigured).toContain("Leo / Simha");
-    expect(unconfigured).toContain("Bhavadhipati: Sun");
-    expect(unconfigured).toContain("AI Summaries");
-    expect(unconfigured).toContain("Open API Key Settings");
-
-    const configured = renderInspector(4, "summary", {
-      aiConfigured: true,
-      aiProviderLabel: "Ollama",
-      aiModelId: "qwen2.5:7b",
-      aiState: { status: "IDLE" },
-      onGenerateAi: vi.fn(),
-    });
-    expect(configured).toContain("Ollama");
-    expect(configured).toContain("qwen2.5:7b");
-    expect(configured).toContain("Update AI Summary");
+  it("keeps Summary tab focused on offline house data without hidden inline AiInsightCard", () => {
+    const summaryHtml = renderInspector(4, "summary");
+    expect(summaryHtml).toContain("Leo / Simha");
+    expect(summaryHtml).toContain("Bhavadhipati: Sun");
+    expect(summaryHtml).not.toContain('class="ty-ai-card"');
+    expect(summaryHtml).not.toContain("Update AI Summary");
   });
 });
 

@@ -3,9 +3,8 @@ import { MuhurtaScanSection, clampMuhurtaWindowToMax } from "../components/panch
 import { PanchangDayDetailPanel } from "../components/panchang/PanchangDayDetailPanel";
 import { PanchangMonthCalendar } from "../components/panchang/PanchangMonthCalendar";
 import { getTaraName, translate } from "../i18n/i18n";
-import { downloadReportPdf, saveSelectedMuhurtaSlip } from "../print/pdfExport";
 import type { Language } from "../types/contracts";
-import { MAX_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, formatIsoDatesInText, getLocalTodayIso } from "../utils/dateFormat";
+import { MAX_TIMELINE_ISO_DATE, clampTimelineIsoDate, formatDDMMYYYY, getLocalTodayIso } from "../utils/dateFormat";
 import { addUtcDays, createMuhurtaWindow, shiftMuhurtaWindow, type MuhurtaWindowState } from "../utils/muhurtaWindow";
 export type RajjuGroup = "Pada" | "Kati" | "Nabhi" | "Kantha" | "Shiro"; export type MatchSeverity = "Clear" | "Warning" | "Critical";
 export type MuhurtaEvent = "Marriage" | "GrihaPravesh" | "BusinessLaunch" | "VehiclePurchase";
@@ -21,7 +20,7 @@ export interface MilanAndMuhurtaBenchProps {
   readonly language?: Language; readonly pair: MilanPairSummary | null; readonly batchRankings: readonly MilanPairSummary[]; readonly muhurtaEvent: MuhurtaEvent; readonly allowRikta: boolean; readonly slots: readonly MuhurtaSlotSummary[]; readonly metrics: MuhurtaMetricsSummary | null; readonly markers: readonly TimelineMarkerSummary[];
   readonly anchorDateIso?: string; readonly latitudeDeg?: number; readonly longitudeDeg?: number; readonly timezoneOffsetMinutes?: number; readonly natalMoonSignIndex?: number; readonly natalMoonNakshatraIndex?: number;
   readonly familyMembers?: ReadonlyArray<{ readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly name?: string; readonly role?: string }>;
-  readonly onEventChange: (event: MuhurtaEvent) => void; readonly onToggleRikta: (allow: boolean) => void; readonly onSelectCandidate: (candidateId: string) => void; readonly onExportMuhurtaSlip?: (slot: MuhurtaSlotSummary) => void; readonly muhurtaWindow?: MuhurtaWindowState; readonly onShiftMuhurtaWindow?: (deltaDays: number) => void;
+  readonly onEventChange: (event: MuhurtaEvent) => void; readonly onToggleRikta: (allow: boolean) => void; readonly onSelectCandidate: (candidateId: string) => void; readonly onSelectMuhurta?: (slot: MuhurtaSlotSummary) => void; readonly muhurtaWindow?: MuhurtaWindowState; readonly onShiftMuhurtaWindow?: (deltaDays: number) => void;
 }
 const VARAS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const RASHIS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"] as const;
@@ -114,7 +113,7 @@ export function MilanAndMuhurtaBench(props: MilanAndMuhurtaBenchProps) {
   const lang = props.language ?? "en"; const anchor = clampTimelineIsoDate(props.anchorDateIso ?? getLocalTodayIso());
   const [selectedIso, setSelectedIso] = useState<string>(anchor); const [prevAnchor, setPrevAnchor] = useState<string>(anchor);
   if (anchor !== prevAnchor) { setPrevAnchor(anchor); setSelectedIso(anchor); }
-  const [exported, setExported] = useState("");
+  const [selectedSlotKey, setSelectedSlotKey] = useState(""); const [selectedNotice, setSelectedNotice] = useState("");
   const [localWin, setLocalWin] = useState<MuhurtaWindowState>(() => createMuhurtaWindow(anchor));
   const win = clampMuhurtaWindowToMax(props.muhurtaWindow ?? (localWin.baselineDateIso === anchor ? localWin : createMuhurtaWindow(anchor)));
   const onShift = (d: number): void => { if (props.onShiftMuhurtaWindow) props.onShiftMuhurtaWindow(d); else setLocalWin((p) => clampMuhurtaWindowToMax(shiftMuhurtaWindow(p.baselineDateIso === anchor ? p : createMuhurtaWindow(anchor), d))); };
@@ -124,11 +123,9 @@ export function MilanAndMuhurtaBench(props: MilanAndMuhurtaBenchProps) {
   const calendar = buildPersonalCalendar(selectedIso, natalNak, natalSign, 7, lat, lon, tz);
   const autoScan = props.slots.length === 0 && !props.metrics ? runMuhurtaScan60({ anchorDateIso: win.startDateIso, latitudeDeg: lat, longitudeDeg: lon, timezoneOffsetMinutes: tz, event: props.muhurtaEvent, allowRikta: props.allowRikta, natalMoonSignIndex: natalSign, natalMoonNakshatraIndex: natalNak, ...(props.familyMembers ? { familyMembers: props.familyMembers } : {}) }) : null;
   const slots = autoScan ? autoScan.slots : props.slots; const metrics = autoScan ? autoScan.metrics : props.metrics; const markers = props.markers.length > 0 ? props.markers : (autoScan?.markers ?? []);
-  const handleExportSlip = (s: MuhurtaSlotSummary): void => {
-    const [dateIso = win.startDateIso, window = s.label] = s.label.split(" ");
-    saveSelectedMuhurtaSlip({ dateIso, window, taraLabel: s.lagnaLabel, quality: `Score ${s.score.toFixed(1)}` });
-    downloadReportPdf({ title: `${props.muhurtaEvent} Muhurta Slip`, subtitle: formatIsoDatesInText(s.label), language: lang, lines: [`Event: ${props.muhurtaEvent}`, `Slot: ${formatIsoDatesInText(s.label)}`, `Lagna: ${s.lagnaLabel}`, `Score: ${s.score.toFixed(1)}`, `Tithi: ${daily.tithi} | Nakshatra: ${daily.nakshatra}`] });
-    props.onExportMuhurtaSlip?.(s); setExported(translate("panchangam.slotExported", lang));
+  const handleSelectMuhurta = (s: MuhurtaSlotSummary): void => {
+    setSelectedSlotKey(`${s.rank}-${s.label}`);
+    props.onSelectMuhurta?.(s); setSelectedNotice(translate("panchangam.muhurtaSelected", lang));
   };
   return (
     <><style>{BENCH_CSS}</style><div className="ty-wb" lang={lang}>
@@ -137,7 +134,7 @@ export function MilanAndMuhurtaBench(props: MilanAndMuhurtaBenchProps) {
         <PanchangMonthCalendar selectedDateIso={selectedIso} natalMoonSignIndex={natalSign} natalMoonNakshatraIndex={natalNak} latitudeDeg={lat} longitudeDeg={lon} timezoneOffsetMinutes={tz} language={lang} onSelectDate={(iso) => setSelectedIso(clampTimelineIsoDate(iso))} computeDay={(iso) => computeDailyPanchang(iso, lat, lon, tz)} />
         {calendar[0] ? <PanchangDayDetailPanel selectedDay={daily} personalDay={calendar[0]} language={lang} /> : null}
       </div>
-      <MuhurtaScanSection language={lang} muhurtaEvent={props.muhurtaEvent} allowRikta={props.allowRikta} slots={slots} metrics={metrics} markers={markers} win={win} {...(props.familyMembers ? { familyMembers: props.familyMembers } : {})} exportedNotice={exported} onEventChange={props.onEventChange} onToggleRikta={props.onToggleRikta} onShiftWindow={onShift} onExportSlip={handleExportSlip} />
+      <MuhurtaScanSection language={lang} muhurtaEvent={props.muhurtaEvent} allowRikta={props.allowRikta} slots={slots} metrics={metrics} markers={markers} win={win} {...(props.familyMembers ? { familyMembers: props.familyMembers } : {})} selectedSlotKey={selectedSlotKey} selectedNotice={selectedNotice} onEventChange={props.onEventChange} onToggleRikta={props.onToggleRikta} onShiftWindow={onShift} onSelectMuhurta={handleSelectMuhurta} />
       <TarabalaCalendarCard days={calendar} lang={lang} />
     </div></>
   );

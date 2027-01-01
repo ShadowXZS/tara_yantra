@@ -135,8 +135,7 @@ describe("Phase 8.15 Universal Natal / Current Transit (Gochara) Toggle", () => 
       />,
     );
     expect(natalSouth).toContain('data-chart-mode="natal"');
-    expect(natalSouth).toMatch(/data-mode-btn="natal"[^>]*aria-pressed="true"/);
-    expect(natalSouth).toMatch(/data-mode-btn="gochara"[^>]*aria-pressed="false"/);
+    expect(natalSouth).toMatch(/data-switch-id="chart-mode"[^>]*aria-checked="false"|aria-checked="false"[^>]*data-switch-id="chart-mode"/);
     expect(natalSouth).toContain("Natal (Janma)");
     expect(natalSouth).toContain("Current Transit (Gochara)");
     expect(natalSouth).toContain("ty-touch-target");
@@ -149,7 +148,7 @@ describe("Phase 8.15 Universal Natal / Current Transit (Gochara) Toggle", () => 
       />,
     );
     expect(gocharaNorth).toContain('data-chart-mode="gochara"');
-    expect(gocharaNorth).toMatch(/data-mode-btn="gochara"[^>]*aria-pressed="true"/);
+    expect(gocharaNorth).toMatch(/data-switch-id="chart-mode"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-switch-id="chart-mode"/);
     expect(gocharaNorth).toContain("29/12/2026");
     expect(gocharaNorth).toContain("ty-numeric");
     expect(gocharaNorth).not.toMatch(ISO_DATE_RE);

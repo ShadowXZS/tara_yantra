@@ -387,9 +387,9 @@ describe("Phase 8.12 Batch AI summary sequential runner", () => {
 });
 
 describe("Phase 8.12 VaultAndByokPanel UI, i18n parity & LOC ceilings", () => {
-  it("disables Generate All AI Summaries with localized prompt when unconfigured and renders all status labels", () => {
+  it("keeps batch AI summary generation out of VaultAndByokPanel (centralized in AI Summaries Hub)", () => {
     for (const lang of ["en", "kn", "hi"] as readonly Language[]) {
-      const uncfgHtml = renderToStaticMarkup(
+      const html = renderToStaticMarkup(
         createElement(VaultAndByokPanel, {
           clients: [], searchQuery: "", offlineSummary: "Ready",
           byokProvider: "Gemini", byokMaskedKey: "", byokState: { status: "IDLE" },
@@ -399,10 +399,9 @@ describe("Phase 8.12 VaultAndByokPanel UI, i18n parity & LOC ceilings", () => {
           onSaveByok: vi.fn(), onClearByok: vi.fn(),
         }),
       );
-      expect(uncfgHtml).toContain('data-action="generate-all-ai-summaries"');
-      expect(uncfgHtml).toContain("disabled");
-      expect(uncfgHtml).toContain(translate("ai.generateAllSummaries", lang));
-      expect(uncfgHtml).toContain(translate("ai.updateKeyToGenerateAll", lang));
+      expect(html).not.toContain('data-action="generate-all-ai-summaries"');
+      expect(html).toContain('id="byok-settings-panel"');
+      expect(html).toContain("ty-touch-target");
     }
 
     const batchState: BatchRunState = {
@@ -430,9 +429,8 @@ describe("Phase 8.12 VaultAndByokPanel UI, i18n parity & LOC ceilings", () => {
       }),
     );
     expect(cfgHtml).toContain("ty-vp-btn-primary");
-    for (const label of ["Queued", "Generating", "Done", "Skipped", "Error"]) {
-      expect(cfgHtml).toContain(label);
-    }
+    expect(cfgHtml).not.toContain('data-action="generate-all-ai-summaries"');
+    expect(cfgHtml).toContain("••••9876");
   });
 
   it("maintains 100% EN/KN/HI key parity and obeys LOC/function/hex/type-escape ceilings", () => {

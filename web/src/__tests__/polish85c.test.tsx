@@ -102,17 +102,14 @@ describe("Phase 8.5c Vivaha Milan: Per-match session cache, PDF reuse & tight do
         cacheKey={buildAiSummaryCacheKey(keyInput)}
       />,
     );
-    expect(html).toContain("Marriage Match (Vivaha Milan)");
-    expect(html).toContain("Cached");
-    expect(html).toContain("Cached match note: compatible temperaments.");
-    expect(html).toContain("data-ai-cache-key=");
     expect(html).toContain("data-ashtakoota-matrix=\"true\"");
     expect(html).toContain("data-dashakoota-grid=\"true\"");
+    expect(html).not.toContain('class="ty-ai-card"');
     expect(dossierSrc).toContain("table-layout:fixed");
     expect(dossierSrc).toContain("white-space:nowrap");
   });
 
-  it("wires MilanPage Inspect to session cache & PDF export metadata", () => {
+  it("keeps MilanPage session cache intact while omitting inline AI cards (centralized in AI Hub)", () => {
     const session = makeSession();
     const matchA = scoreMilanCandidate(PRIMARY, CANDIDATE_A, 1);
     const keyInput = buildMilanAiCacheKeyInput(PRIMARY.id, matchA, "2026-12-29", "ollama", "llama3.1:8b");
@@ -130,25 +127,23 @@ describe("Phase 8.5c Vivaha Milan: Per-match session cache, PDF reuse & tight do
         sessionStorage={session}
       />,
     );
-    expect(html).toContain("Re-opened from session cache.");
-    expect(html).toContain("Cached");
+    expect(html).not.toContain('class="ty-ai-card"');
     expect(readCachedAiSummary(keyInput, session)?.content).toBe("Re-opened from session cache.");
   });
 });
 
-describe("Phase 8.5c Kutumba: Plain-language 'What This Means for Your Family' & AI Family Summary", () => {
-  it("renders 'What This Means for Your Family' in every section plus AiInsightCard", () => {
+describe("Phase 8.5c Kutumba: Plain-language 'What This Means for Your Family' without inline AI card", () => {
+  it("renders 'What This Means for Your Family' in every section without inline AI card", () => {
     const html = renderToStaticMarkup(
       <KutumbaInsights members={ALL_SIX_MEMBERS} cursorDateIso="2027-06-15" primaryBirthDateIso="1991-06-18" />,
     );
     const occurrences = html.split("What This Means for Your Family").length - 1;
-    expect(occurrences).toBeGreaterThanOrEqual(5);
-    expect(html).toContain("Family Reading (Kutumba)");
-    expect(html).toContain("Open API Key Settings");
+    expect(occurrences).toBeGreaterThanOrEqual(4);
+    expect(html).not.toContain('class="ty-ai-card"');
     expect(html).not.toContain("synergy");
   });
 
-  it("renders cached AI Family Summary and supports direct shared store updates in KutumbaPage", () => {
+  it("supports direct shared store updates in KutumbaPage without inline AI card", () => {
     const session = makeSession();
     const store = createConsultationStore(createInitialConsultationState("2027-06-15"), null);
     store.addMember(mkMember("f1", "Father", "Ramesh", "1964-02-12"));
@@ -177,8 +172,7 @@ describe("Phase 8.5c Kutumba: Plain-language 'What This Means for Your Family' &
     );
     expect(html).toContain("Ramesh (Father)");
     expect(html).toContain("What This Means for Your Family");
-    expect(html).toContain("Family Reading (Kutumba)");
-    expect(html).toContain("Steady household rhythm this year.");
+    expect(html).not.toContain('class="ty-ai-card"');
   });
 });
 

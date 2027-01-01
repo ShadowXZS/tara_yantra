@@ -172,14 +172,13 @@ describe("Phase 8.14 HouseholdKundaliStrip & HouseMeshInspector UI", () => {
       CHARTS_BY_ID,
     );
     const html = renderToStaticMarkup(
-      <HouseMeshInspector pairs={pairs} selectedMemberId="w1" language="en" />,
+      <HouseMeshInspector pairs={pairs} selectedMemberId="w1" clientName="Arjun" language="en" />,
     );
-    expect(html).toContain("Client → Member");
-    expect(html).toContain("Member → Client");
+    expect(html).toContain("Arjun → Priya (Wife)");
+    expect(html).toContain("Priya (Wife) → Arjun");
     expect(html).toContain("House 10");
     expect(html).toContain("House 1");
-    expect(html).toContain("Cause");
-    expect(html).toContain("Effect");
+    expect(html).toContain("Tight Orb");
     expect(html).toContain("2.0°");
   });
 
@@ -219,8 +218,8 @@ describe("Phase 8.14 HouseholdKundaliStrip & HouseMeshInspector UI", () => {
     const enHtml = renderPage("en");
     expect(enHtml).toContain("Rashi / Nakshatra Only (TOB Unknown)");
     expect(enHtml).toContain("House Mesh Co-Relation");
-    expect(enHtml).toContain("Client → Member");
-    expect(enHtml).toContain("Member → Client");
+    expect(enHtml).toContain("Active Client → Ramesh (Father)");
+    expect(enHtml).toContain("Ramesh (Father) → Active Client");
 
     const knHtml = renderPage("kn");
     expect(knHtml).toMatch(KANNADA_RE);

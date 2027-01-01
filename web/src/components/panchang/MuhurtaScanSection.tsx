@@ -17,9 +17,9 @@ export interface MuhurtaScanSectionProps {
   readonly slots: readonly MuhurtaSlotSummary[]; readonly metrics: MuhurtaMetricsSummary | null;
   readonly markers: readonly TimelineMarkerSummary[]; readonly win: MuhurtaWindowState;
   readonly familyMembers?: ReadonlyArray<{ readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly name?: string; readonly role?: string }>;
-  readonly exportedNotice: string; readonly lifecycle?: MuhurtaScanLifecycle;
+  readonly selectedNotice: string; readonly selectedSlotKey?: string; readonly lifecycle?: MuhurtaScanLifecycle;
   readonly onEventChange: (event: MuhurtaEvent) => void; readonly onToggleRikta: (allow: boolean) => void;
-  readonly onShiftWindow: (deltaDays: number) => void; readonly onExportSlip: (slot: MuhurtaSlotSummary) => void;
+  readonly onShiftWindow: (deltaDays: number) => void; readonly onSelectMuhurta: (slot: MuhurtaSlotSummary) => void;
 }
 
 const EVENTS: readonly MuhurtaEvent[] = ["Marriage", "GrihaPravesh", "BusinessLaunch", "VehiclePurchase"];
@@ -86,23 +86,24 @@ function WindowHeader(props: { readonly win: MuhurtaWindowState; readonly lang: 
 
 function MuhurtaSlotList(props: {
   readonly slots: readonly MuhurtaSlotSummary[]; readonly metrics: MuhurtaMetricsSummary | null;
-  readonly allowRikta: boolean; readonly lang: Language; readonly onExportSlip: (slot: MuhurtaSlotSummary) => void;
+  readonly allowRikta: boolean; readonly lang: Language; readonly selectedSlotKey?: string; readonly onSelectMuhurta: (slot: MuhurtaSlotSummary) => void;
 }) {
   const { lang } = props;
   return (
     <ul className="ty-wb-list" aria-label={translate("panchangam.muhurtaHeading", lang)}>
       {props.slots.map((s) => {
+        const slotKey = `${s.rank}-${s.label}`; const isSelected = props.selectedSlotKey === slotKey;
         const ri = RASHIS.indexOf(s.lagnaLabel as (typeof RASHIS)[number]);
         const rationale = buildMuhurtaRationale(s, props.metrics, props.allowRikta, lang);
         return (
-          <li key={`${s.rank}-${s.label}`} className="ty-mh-slot">
+          <li key={slotKey} className="ty-mh-slot" data-selected={isSelected ? "true" : "false"}>
             <div className="ty-mh-top">
               <span className="ty-numeric">#{s.rank} · {formatIsoDatesInText(s.label)} · {ri >= 0 ? getRashiName(ri, lang) : s.lagnaLabel}</span>
               <span className="ty-wb-row">
                 {s.abhijit ? <span className="ty-wb-pill ty-wb-ok">{translate("panchangam.abhijit", lang)}</span> : null}
                 {s.beneficLagna ? <span className="ty-wb-pill ty-wb-ok">{translate("panchangam.benefic", lang)}</span> : null}
                 <span className="ty-wb-pill ty-numeric">{s.score.toFixed(1)}</span>
-                <button type="button" className="ty-touch-target ty-wb-btn ty-wb-btn-pri" onClick={() => props.onExportSlip(s)}>{translate("panchangam.exportSlip", lang)}</button>
+                <button type="button" className="ty-touch-target ty-wb-btn ty-wb-btn-pri" data-select-muhurta="true" aria-pressed={isSelected} onClick={() => props.onSelectMuhurta(s)}>{translate("panchangam.selectMuhurta", lang)}</button>
               </span>
             </div>
             <span className="ty-mh-rat" data-slot-rationale={rationale} title={rationale}>{rationale}</span>
@@ -114,7 +115,7 @@ function MuhurtaSlotList(props: {
 }
 
 export function MuhurtaScanSection(props: MuhurtaScanSectionProps) {
-  const { language: lang, muhurtaEvent, allowRikta, slots, metrics, markers, exportedNotice } = props;
+  const { language: lang, muhurtaEvent, allowRikta, slots, metrics, markers, selectedNotice } = props;
   const win = clampMuhurtaWindowToMax(props.win);
   const lifecycle: MuhurtaScanLifecycle = props.lifecycle ?? (metrics ? { status: "SUCCESS", slots, metrics } : { status: "IDLE" });
   const onEvent = (ev: ChangeEvent<HTMLSelectElement>): void => { const f = EVENTS.find((x) => x === ev.target.value); if (f) props.onEventChange(f); };
@@ -133,8 +134,8 @@ export function MuhurtaScanSection(props: MuhurtaScanSectionProps) {
       {metrics ? <div className="ty-wb-row ty-numeric"><span className="ty-wb-pill">{translate("panchangam.daysScanned", lang, { days: metrics.daysScanned, ms: metrics.scanMs.toFixed(1) })}</span><span className="ty-wb-pill" title={translate("panchangam.riktaTooltip", lang)}>{translate("panchangam.rikta", lang)} −{metrics.rejectedRikta}</span><span className="ty-wb-pill" title={translate("panchangam.vishtiTooltip", lang)}>{translate("panchangam.vishti", lang)} −{metrics.rejectedVishti}</span><span className="ty-wb-pill">{translate("panchangam.ashtamaChandra", lang)} −{metrics.rejectedAshtamaChandra}</span></div> : null}
       {lifecycle.status === "FAILURE" ? <p className="ty-wb-pill ty-wb-err" role="alert">{lifecycle.error || translate("panchangam.scanErrorFallback", lang)}</p> : null}
       {slots.length === 0 && lifecycle.status === "SUCCESS" ? <p className="ty-wb-muted" role="status">{translate("panchangam.noSlotsFound", lang)}</p> : null}
-      <MuhurtaSlotList slots={slots} metrics={metrics} allowRikta={allowRikta} lang={lang} onExportSlip={props.onExportSlip} />
-      {exportedNotice ? <p className="ty-wb-pill ty-wb-ok" role="status">{exportedNotice}</p> : null}
+      <MuhurtaSlotList slots={slots} metrics={metrics} allowRikta={allowRikta} lang={lang} {...(props.selectedSlotKey ? { selectedSlotKey: props.selectedSlotKey } : {})} onSelectMuhurta={props.onSelectMuhurta} />
+      {selectedNotice ? <p className="ty-wb-pill ty-wb-ok" role="status">{selectedNotice}</p> : null}
       {markers.length > 0 ? <div className="ty-wb-row" aria-label="Timeline markers">{markers.map((m) => <span key={`${m.kind}-${m.dateIso}`} className="ty-wb-pill ty-wb-warn ty-numeric" title={markerTooltip(m.kind, lang)}>{m.kind} · {formatDDMMYYYY(m.dateIso)} · {m.label}</span>)}</div> : null}
     </section>
   );

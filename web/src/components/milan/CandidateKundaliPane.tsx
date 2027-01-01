@@ -8,6 +8,7 @@ import type { ChartOutput, GrahaId, GrahaPosition, Language } from "../../types/
 import { normalizeDeg360, relativeHouseOverlay } from "../../utils/clientNormalize";
 import { formatDDMMYYYY, getLocalTodayIso } from "../../utils/dateFormat";
 import { compute_chart } from "../../wasm/pkg/jyotish_core";
+import { CandidateDetailsExpanded } from "../matching/CandidateDetailsExpanded";
 import { NorthIndianChart } from "../NorthIndianChart";
 import { ChartToggleSwitch } from "../shared/ChartToggleSwitch";
 import { SouthIndianChart } from "../SouthIndianChart";
@@ -19,6 +20,7 @@ export interface CandidateKundaliPaneProps {
   readonly activeDateIso?: string;
   readonly defaultLayout?: ChartLayoutStyle;
   readonly defaultMode?: ChartDisplayMode;
+  readonly tobUnknown?: boolean;
   readonly onSelectHouse?: (houseNumber: number) => void;
 }
 
@@ -60,10 +62,11 @@ function buildFallbackChart(c: MilanCandidate, lang: Language): ChartOutput {
     return g;
   });
   const tob = c.birthTimeLocal.length === 5 ? `${c.birthTimeLocal}:00` : (c.birthTimeLocal || "09:00:00");
+  const isApprox = Boolean(c.birthTimeApproximate || !c.birthTimeLocal.trim());
   return {
     chartId: `milan-${c.id}`,
-    input: { clientId: c.id, birthDateIso: c.birthDateIso, birthTimeLocal: tob, timezoneOffsetMinutes: c.timezoneOffsetMinutes, latitudeDeg: c.latitudeDeg, longitudeDeg: c.longitudeDeg, placeLabel: c.placeLabel, birthTimeApproximate: false, ayanamsha: "Lahiri", nodeMode: "TrueNode", houseSystem: "WholeSign", backend: "Moshier", language: lang },
-    badge: { ayanamsha: "Lahiri", nodeMode: "TrueNode", houseSystem: "WholeSign", backend: "Moshier", ephemerisVersion: "local-fallback", computedAtIso: `${c.birthDateIso}T00:00:00Z`, birthTimeApproximate: false },
+    input: { clientId: c.id, birthDateIso: c.birthDateIso, birthTimeLocal: tob, timezoneOffsetMinutes: c.timezoneOffsetMinutes, latitudeDeg: c.latitudeDeg, longitudeDeg: c.longitudeDeg, placeLabel: c.placeLabel, birthTimeApproximate: isApprox, ayanamsha: "Lahiri", nodeMode: "TrueNode", houseSystem: "WholeSign", backend: "Moshier", language: lang },
+    badge: { ayanamsha: "Lahiri", nodeMode: "TrueNode", houseSystem: "WholeSign", backend: "Moshier", ephemerisVersion: "local-fallback", computedAtIso: `${c.birthDateIso}T00:00:00Z`, birthTimeApproximate: isApprox },
     julianDayUt: 2451545.0, ayanamshaDeg: 23.85, ascendantDeg, grahas,
     houses: Array.from({ length: 12 }, (_, idx) => ({ houseNumber: idx + 1, longitudeDeg: ((ascSign + idx) % 12) * 30, signIndex: (ascSign + idx) % 12 })),
     vargas: [], sandhiAlerts: [], nodeMotionFlags: [], remedyGuardrails: [],
@@ -102,24 +105,25 @@ function CandidateBadges(p: { readonly candidate: MilanCandidate; readonly chart
   );
 }
 
-export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
-  useSyncExternalStore(subscribeChartPreferences, getChartPreferencesRevision, getChartPreferencesRevision);
-  const prefs = loadChartPreferences();
-  const lang: Language = props.language ?? "en";
-  const activeDateIso = props.activeDateIso ?? getLocalTodayIso();
-  const [selectedHouse, setSelectedHouse] = useState<number>(1);
-  const layout: ChartLayoutStyle = props.defaultLayout ?? prefs.layout;
-  const mode: ChartDisplayMode = props.defaultMode ?? prefs.mode;
-  const setLayout = (next: ChartLayoutStyle): void => { setChartLayoutPreference(next); };
-  const setMode = (next: ChartDisplayMode): void => { setChartModePreference(next); };
-  const baseChart = useMemo(() => buildCandidateChart(props.candidate, lang), [props.candidate, lang]);
-  const displayChart = useMemo(() => projectChartForMode(baseChart, mode, activeDateIso), [baseChart, mode, activeDateIso]);
-  const handleHouse = (house: number): void => { setSelectedHouse(house); props.onSelectHouse?.(house); };
-  const chartProps = { chart: displayChart, language: lang, selectedHouseNumber: selectedHouse, onSelectHouse: handleHouse, clientName: props.candidate.name };
+function formatMetaLine(baseChart: ChartOutput, lang: Language): string {
   const meta = resolveCalculationMetadata(baseChart);
   const metaNode = translate(meta.nodeMode === "TrueNode" ? "meta.trueNode" : "meta.meanNode", lang);
   const metaBack = translate(meta.usesSe1Data ? "meta.se1Active" : "meta.moshier", lang);
   const metaAya = lang === "en" ? meta.ayanamshaMode : translate("meta.ayanamsha", lang);
+  return `${metaAya} ${meta.ayanamshaDeg.toFixed(2)}° · ${metaNode} · ${metaBack} · ${meta.timezoneLabel}`;
+}
+export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
+  useSyncExternalStore(subscribeChartPreferences, getChartPreferencesRevision, getChartPreferencesRevision);
+  const prefs = loadChartPreferences(); const lang: Language = props.language ?? "en";
+  const activeDateIso = props.activeDateIso ?? getLocalTodayIso();
+  const [selectedHouse, setSelectedHouse] = useState<number>(1);
+  const layout: ChartLayoutStyle = props.defaultLayout ?? prefs.layout;
+  const mode: ChartDisplayMode = props.defaultMode ?? prefs.mode;
+  const baseChart = useMemo(() => buildCandidateChart(props.candidate, lang), [props.candidate, lang]);
+  const tobUnknown = Boolean(props.tobUnknown || props.candidate.birthTimeApproximate || !props.candidate.birthTimeLocal.trim() || baseChart.input.birthTimeApproximate);
+  const displayChart = useMemo(() => projectChartForMode(baseChart, mode, activeDateIso, tobUnknown), [baseChart, mode, activeDateIso, tobUnknown]);
+  const handleHouse = (house: number): void => { setSelectedHouse(house); props.onSelectHouse?.(house); };
+  const chartProps = { chart: displayChart, language: lang, selectedHouseNumber: selectedHouse, onSelectHouse: handleHouse, clientName: props.candidate.name };
   return (
     <><style>{CKP_CSS}</style>
       <section className="ty-ckp" lang={lang} role="region" aria-label={translate("ui.candidateKundaliTitle", lang)} data-candidate-kundali-pane="true" data-candidate-layout={layout} data-candidate-mode={mode}>
@@ -128,16 +132,16 @@ export function CandidateKundaliPane(props: CandidateKundaliPaneProps) {
             <p className="ty-ckp-eyebrow">{translate("ui.candidateKundaliTitle", lang)}</p>
             <h3 className="ty-ckp-title">{props.candidate.name}</h3>
             <p className="ty-ckp-sub ty-numeric">{`${props.candidate.placeLabel} · ${formatDDMMYYYY(props.candidate.birthDateIso)} · ${props.candidate.birthTimeLocal}`}</p>
-            <p className="ty-ckp-sub ty-numeric" data-calc-meta-pill="true">{`${metaAya} ${meta.ayanamshaDeg.toFixed(2)}° · ${metaNode} · ${metaBack} · ${meta.timezoneLabel}`}</p>
+            <p className="ty-ckp-sub ty-numeric" data-calc-meta-pill="true">{formatMetaLine(baseChart, lang)}</p>
           </div>
         </header>
         <div className="ty-ckp-bar no-print">
-          <ChartToggleSwitch checked={layout === "north"} offLabel={translate("chart.southIndian", lang)} onLabel={translate("chart.northIndian", lang)} ariaLabel={translate("chartView.orientationSwitchAria", lang)} testId="candidate-chart-layout" onChange={(c) => setLayout(c ? "north" : "south")} />
-          <ChartToggleSwitch checked={mode === "gochara"} offLabel={translate("chartView.modeNatal", lang)} onLabel={translate("chartView.modeGochara", lang)} ariaLabel={translate("chartView.modeSwitchAria", lang)} testId="candidate-chart-mode" onChange={(c) => setMode(c ? "gochara" : "natal")} />
+          <ChartToggleSwitch checked={layout === "north"} offLabel={translate("chart.southIndian", lang)} onLabel={translate("chart.northIndian", lang)} ariaLabel={translate("chartView.orientationSwitchAria", lang)} testId="candidate-chart-layout" onChange={(c) => setChartLayoutPreference(c ? "north" : "south")} />
+          <ChartToggleSwitch checked={mode === "gochara"} offLabel={translate("chartView.modeNatal", lang)} onLabel={translate("chartView.modeGochara", lang)} ariaLabel={translate("chartView.modeSwitchAria", lang)} testId="candidate-chart-mode" onChange={(c) => setChartModePreference(c ? "gochara" : "natal")} />
         </div>
-        <div className="ty-ckp-canvas">{layout === "north" ? <NorthIndianChart {...chartProps} /> : <SouthIndianChart {...chartProps} />}</div>
+        <div className="ty-ckp-canvas">{tobUnknown ? <p className="ty-ckp-sub" role="status">{translate("chartView.tobUnknownBadge", lang)}</p> : layout === "north" ? <NorthIndianChart {...chartProps} /> : <SouthIndianChart {...chartProps} />}</div>
         <CandidateBadges candidate={props.candidate} chart={baseChart} lang={lang} activeDateIso={activeDateIso} mode={mode} />
-        <details className="ty-ckp-badge" data-disclosure="candidate-degrees"><summary className="ty-touch-target ty-ckp-k" style={{ cursor: "pointer" }}>{translate("meta.showDetails", lang)}</summary><div className="ty-ckp-badges ty-numeric">{displayChart.grahas.map((g) => <span key={g.graha} className="ty-ckp-sub">{`${getGrahaName(g.graha, lang)} ${g.degreeInSign.toFixed(1)}° · H${g.houseNumber} · ${getNakshatraName(g.nakshatraIndex, lang)} P${g.pada}`}</span>)}</div></details>
+        <CandidateDetailsExpanded chart={displayChart} name={props.candidate.name} language={lang} tobUnknown={tobUnknown} />
       </section>
     </>
   );

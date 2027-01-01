@@ -1,17 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildAiSummaryCacheKey, readCachedAiSummary, type AiSummaryCacheEntry, type AiSummaryCacheKeyInput, type SessionStorageLike } from "../ai/aiSummaryCache";
 import { getLocalTodayIso } from "../utils/dateFormat";
 import { LLM_PROVIDERS, type LlmProviderId } from "../ai/llmClient";
+import { DualChartComparison } from "../components/matching/DualChartComparison";
+import { MatchMeshCorrelation } from "../components/matching/MatchMeshCorrelation";
 import { CandidateForm } from "../components/milan/CandidateForm";
-import { CandidateKundaliPane } from "../components/milan/CandidateKundaliPane";
+import { CandidateKundaliPane, buildCandidateChart } from "../components/milan/CandidateKundaliPane";
 import { CompatibilityDossier } from "../components/milan/CompatibilityDossier";
 import { translate } from "../i18n/i18n";
 import { derivePrimaryProfileId, loadPersistedMilanState, savePersistedMilanState, type ConsultationStore, type PersistedMilanMatchSummary } from "../state/consultationStore";
 import { getMaskedByokConfig, type StorageLike } from "../storage/localPrefs";
-import type { Language } from "../types/contracts";
+import type { ChartOutput, Language } from "../types/contracts";
 import type { ByokRequestState } from "../types/state";
 
-export interface MilanCandidate { readonly id: string; readonly name: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes: number; readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly moonPada: number; readonly marsHouse: number; }
+export interface MilanCandidate { readonly id: string; readonly name: string; readonly gender: "Male" | "Female"; readonly birthDateIso: string; readonly birthTimeLocal: string; readonly birthTimeApproximate?: boolean; readonly placeLabel: string; readonly latitudeDeg: number; readonly longitudeDeg: number; readonly timezoneOffsetMinutes: number; readonly moonSignIndex: number; readonly moonNakshatraIndex: number; readonly moonPada: number; readonly marsHouse: number; }
 export interface KootaItem { readonly name: string; readonly maxPoints: number; readonly rawPoints: number; readonly adjustedPoints: number; readonly pariharaApplied: boolean; readonly note: string; }
 export interface PoruthamItem { readonly name: string; readonly passed: boolean; readonly critical: boolean; readonly detail: string; }
 export interface MilanMatchBreakdown {
@@ -24,7 +26,7 @@ export interface MilanMatchBreakdown {
 }
 export interface MilanPayloadOptions { readonly dateIso?: string; readonly provider?: string; readonly model?: string; readonly sessionStorage?: SessionStorageLike | null; }
 export interface MilanPageProps {
-  readonly primary: MilanCandidate; readonly language?: Language; readonly store?: ConsultationStore; readonly storage?: StorageLike | null;
+  readonly primary: MilanCandidate; readonly primaryChart?: ChartOutput; readonly primaryTobUnknown?: boolean; readonly language?: Language; readonly store?: ConsultationStore; readonly storage?: StorageLike | null;
   readonly initialCandidates?: readonly MilanCandidate[]; readonly initialInspectId?: string | null; readonly activeDateIso?: string; readonly onCandidatesChange?: (next: readonly MilanCandidate[]) => void;
   readonly aiConfigured?: boolean; readonly aiProvider?: LlmProviderId; readonly aiProviderLabel?: string; readonly aiModelId?: string; readonly aiApiKey?: string; readonly aiEndpointUrl?: string; readonly aiState?: ByokRequestState;
   readonly sessionStorage?: SessionStorageLike | null; readonly onOpenAiSettings?: () => void; readonly onGenerateAi?: (match: MilanMatchBreakdown, keyInput: AiSummaryCacheKeyInput) => void; readonly onRefreshAi?: (match: MilanMatchBreakdown, keyInput: AiSummaryCacheKeyInput) => void;
@@ -119,12 +121,16 @@ export function MilanPage(props: MilanPageProps) {
   const update = (next: readonly MilanCandidate[]): void => { setCandidates(next); props.onCandidatesChange?.(next); persist(next, inspectId, ai.provider, ai.model); };
   const pickInspect = (id: string | null): void => { setInspectId(id); persist(candidates, id, ai.provider, ai.model); };
   const lang: Language = props.language ?? "en";
+  const pTobUnknown = Boolean(props.primaryTobUnknown || props.primary.birthTimeApproximate || !props.primary.birthTimeLocal.trim());
+  const mTobUnknown = Boolean(inspected && (inspected.candidate.birthTimeApproximate || !inspected.candidate.birthTimeLocal.trim()));
+  const primaryChart = useMemo(() => props.primaryChart ?? buildCandidateChart(props.primary, lang), [props.primaryChart, props.primary, lang]);
+  const matchChart = useMemo(() => (inspected ? buildCandidateChart(inspected.candidate, lang) : null), [inspected, lang]);
   const copyJson = async (): Promise<void> => { try { if (navigator?.clipboard?.writeText) { await navigator.clipboard.writeText(buildMilanJsonPayload(props.primary, ranked, { dateIso, provider: ai.provider, model: ai.model, sessionStorage: props.sessionStorage ?? null })); setCopyStatus(translate("ui.matchJsonCopied", lang)); return; } } catch { /* fallback */ } setCopyStatus(translate("ui.clipboardFallback", lang)); };
   return (<><style>{MP_CSS}</style><div className="ty-mp ty-view-enter" lang={lang}>
     <section className="ty-mp-card"><div className="ty-mp-row ty-mp-between"><h2 className="ty-mp-h2">{translate("ui.milanTitle", lang)}</h2><span className={isOnline ? "ty-mp-pill ty-mp-ok" : "ty-mp-pill"} role="status">{translate(isOnline ? "ui.online" : "ui.offline", lang)}</span></div><div className="ty-mp-row ty-mp-between"><p className="ty-mp-muted ty-numeric">{`${translate("ui.primaryProfile", lang, { name: props.primary.name || translate("ui.notSet", lang) })}${props.primary.placeLabel ? ` · ${props.primary.placeLabel}` : ""}`}</p><div className="ty-mp-row"><button type="button" className="ty-touch-target ty-mp-btn ty-seg-opt" onClick={() => { void copyJson(); }}>{translate("ui.copyJson", lang)}</button>{copyStatus ? <span className="ty-mp-muted" role="status">{copyStatus}</span> : null}</div></div></section>
     <div className="ty-mp-cols" data-milan-layout="two-column">
       <div className="ty-mp-col"><CandidateForm language={lang} onAdd={(c) => update([...candidates, c])} onImportBatch={(rows) => update([...candidates, ...rows])} /><section className="ty-mp-card" aria-label={translate("ui.rankedMatches", lang, { count: ranked.length })}><div className="ty-mp-row ty-mp-between"><h3 className="ty-mp-h3">{translate("ui.rankedMatches", lang, { count: ranked.length })}</h3><input className="ty-touch-target ty-mp-inp" aria-label={translate("ui.filterPlaceholder", lang)} placeholder={translate("ui.filterPlaceholder", lang)} value={filter} onChange={(e) => setFilter(e.target.value)} /></div>{ranked.length === 0 ? <p className="ty-mp-muted">{translate("ui.noCandidates", lang)}</p> : ranked.map((m) => <LeaderboardItem key={m.candidate.id} match={m} lang={lang} active={inspectId === m.candidate.id} onInspect={() => pickInspect(m.candidate.id)} onDelete={() => update(candidates.filter((c) => c.id !== m.candidate.id))} />)}</section></div>
-      <div className="ty-mp-col">{inspected ? <><CandidateKundaliPane candidate={inspected.candidate} language={lang} activeDateIso={dateIso} /><CompatibilityDossier match={inspected} language={lang} onClose={() => pickInspect(null)} cacheKey={ai.cacheKey} /></> : <section className="ty-mp-prompt" aria-label={translate("ui.selectCandidate", lang)}><h3 className="ty-mp-h3">{translate("ui.selectCandidate", lang)}</h3>{lang === "en" ? <p className="ty-mp-muted">Click Inspect on any ranked match to open the full Ashtakoota matrix, Dashakoota grid with Rajju &amp; Vedha spotlights, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p> : null}</section>}</div>
+      <div className="ty-mp-col">{inspected && matchChart ? <><DualChartComparison primaryChart={primaryChart} matchChart={matchChart} primaryName={props.primary.name} matchName={inspected.candidate.name} language={lang} primaryTobUnknown={pTobUnknown} matchTobUnknown={mTobUnknown} activeDateIso={dateIso} /><CandidateKundaliPane candidate={inspected.candidate} language={lang} activeDateIso={dateIso} tobUnknown={mTobUnknown} /><CompatibilityDossier match={inspected} primaryName={props.primary.name} language={lang} onClose={() => pickInspect(null)} cacheKey={ai.cacheKey} /><MatchMeshCorrelation primaryChart={primaryChart} matchChart={matchChart} primaryName={props.primary.name} matchName={inspected.candidate.name} primaryTobUnknown={pTobUnknown} matchTobUnknown={mTobUnknown} activeDateIso={dateIso} language={lang} /></> : <section className="ty-mp-prompt" aria-label={translate("ui.selectCandidate", lang)}><h3 className="ty-mp-h3">{translate("ui.selectCandidate", lang)}</h3>{lang === "en" ? <p className="ty-mp-muted">Click Inspect on any ranked match to open side-by-side charts, planetary details, Ashtakoota, Dashakoota, House Mesh Co-Relation, Kuja Dosha, Papa Samya, and Dasha Sandhi verdict cards.</p> : null}</section>}</div>
     </div>
   </div></>);
 }

@@ -6,7 +6,7 @@ import type { Language } from "../../types/contracts";
 import type { ByokRequestState } from "../../types/state";
 
 export interface CompatibilityDossierProps {
-  readonly match: MilanMatchBreakdown; readonly language?: Language; readonly onClose: () => void;
+  readonly match: MilanMatchBreakdown; readonly primaryName?: string | undefined; readonly language?: Language; readonly onClose: () => void;
   readonly cacheKey?: string | undefined; readonly aiConfigured?: boolean | undefined;
   readonly aiProviderLabel?: string | undefined; readonly aiModelId?: string | undefined;
   readonly aiState?: ByokRequestState | undefined; readonly aiCachedEntry?: AiSummaryCacheEntry | null | undefined;
@@ -40,13 +40,15 @@ function DossierRing(p: { readonly score: number; readonly max: number }) {
     </svg>
   );
 }
-function HeroVerdicts(p: { readonly match: MilanMatchBreakdown; readonly lang: Language }) {
+function HeroVerdicts(p: { readonly match: MilanMatchBreakdown; readonly primaryName: string; readonly lang: Language }) {
   const { match: m, lang } = p;
+  const kujaLine = translate("matchMesh.kujaLine", lang, { primary: p.primaryName, pState: translate(m.kujaDetails.primaryActive ? "matchMesh.activeState" : "matchMesh.clearState", lang), match: m.candidate.name, mState: translate(m.kujaDetails.candidateActive ? "matchMesh.activeState" : "matchMesh.clearState", lang) });
   return (
     <div className="ty-cd-heroes ty-numeric">
       <article className={`ty-cd-hero ty-card-lift ${m.kujaCompatible ? "ty-cd-hero-ok" : "ty-cd-hero-warn"}`}>
         <div className="ty-cd-row"><strong>{translate("ui.kujaDosha", lang)}</strong><span className={m.kujaCompatible ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{translate(m.kujaCompatible ? "ui.balanced" : "ui.mismatch", lang)}</span></div>
-        {lang === "en" ? <><p className="ty-cd-sub">{m.kujaDetails.note}</p><p className="ty-cd-sub">{`Primary: ${m.kujaDetails.primaryActive ? "Active" : "Clear"} · Candidate: ${m.kujaDetails.candidateActive ? "Active" : "Clear"}`}</p></> : null}
+        {lang === "en" ? <p className="ty-cd-sub">{m.kujaDetails.note}</p> : null}
+        <p className="ty-cd-sub">{kujaLine}</p>
       </article>
       <article className={`ty-cd-hero ty-card-lift ${m.papaDetails.balanced ? "ty-cd-hero-ok" : "ty-cd-hero-warn"}`}>
         <div className="ty-cd-row"><strong>{translate("ui.papaSamya", lang)}</strong><span className={m.papaDetails.balanced ? "ty-cd-pill ty-cd-ok" : "ty-cd-pill ty-cd-warn"}>{translate(m.papaDetails.balanced ? "ui.balanced" : "ui.review", lang)}</span></div>
@@ -103,6 +105,7 @@ function PoruthamTile(p: { readonly item: PoruthamItem; readonly lang: Language 
 }
 export function CompatibilityDossier(props: CompatibilityDossierProps) {
   const { match: m } = props; const lang: Language = props.language ?? "en";
+  const pName = props.primaryName?.trim() || translate("matchMesh.primaryFallback", lang);
   return (
     <><style>{CD_CSS}</style>
       <section className="ty-cd ty-tab-panel" lang={lang} role="region" aria-label={translate("ui.dossierEyebrow", lang)}>
@@ -118,7 +121,7 @@ export function CompatibilityDossier(props: CompatibilityDossierProps) {
             <button type="button" className="ty-touch-target ty-cd-btn ty-seg-opt" onClick={props.onClose}>{translate("ui.close", lang)}</button>
           </div>
         </header>
-        <HeroVerdicts match={m} lang={lang} />
+        <HeroVerdicts match={m} primaryName={pName} lang={lang} />
         <div className="ty-cd-sec" data-ashtakoota-matrix="true">
           <div className="ty-cd-row ty-numeric"><strong>{translate("ui.ashtakootaMatrix", lang, { score: m.ashtakootaScore, max: m.maxScore })}</strong><span className="ty-cd-sub">{m.rashiRelation}</span></div>
           <div style={{ overflowX: "auto" }}>

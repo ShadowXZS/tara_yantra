@@ -3,15 +3,17 @@ import { getGrahaName, getRashiName, getRelationLabel, translate } from "../../i
 import type { ChartOutput, Language } from "../../types/contracts";
 import type { AiSummaryCacheEntry, SessionStorageLike } from "../../ai/aiSummaryCache";
 import type { LlmProviderId } from "../../ai/llmClient";
-import { deriveBidirectionalImpacts, deriveBrotherCrossChecks, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
+import { deriveBidirectionalImpacts, deriveBrotherCrossChecks, deriveFamilyLoShuCoverage, deriveHouseCrossChecks, deriveHouseMesh, deriveHusbandCrossChecks, deriveMemberKundalis, deriveSisterCrossChecks, evaluateSaturnPhase, type ClientHouseMeshPair, type KutumbaMemberRecord, type MemberKundaliRecord, type SaturnPhaseName } from "../../state/consultationStore";
 import { getTransitStateAt } from "../../state/timeTravel";
 import type { ByokRequestState } from "../../types/state";
 import { formatDDMMYYYY } from "../../utils/dateFormat";
+import { HouseholdPriorityBands } from "./HouseholdPriorityBands";
 
 export interface KutumbaInsightsProps {
   readonly members: readonly KutumbaMemberRecord[]; readonly cursorDateIso: string; readonly language?: Language;
-  readonly primaryBirthDateIso?: string; readonly primaryId?: string | undefined;
+  readonly primaryBirthDateIso?: string; readonly primaryId?: string | undefined; readonly primaryName?: string | undefined;
   readonly memberKundalis?: readonly MemberKundaliRecord[] | undefined;
+  readonly meshPairs?: readonly ClientHouseMeshPair[] | undefined;
   readonly primaryChart?: ChartOutput | undefined; readonly primaryTobUnknown?: boolean | undefined;
   readonly memberChartsById?: Readonly<Record<string, ChartOutput>> | undefined;
   readonly aiConfigured?: boolean | undefined; readonly aiProvider?: LlmProviderId | undefined;
@@ -33,7 +35,7 @@ const PHASE_META: Record<SaturnPhaseName, string> = {
   None: "Outside Sade Sati and Ashtama Shani pressure windows.",
 };
 const formatDigitRemedy = (d: number, lang: Language): string => `${translate(`numerology.remedyChips.${d}.a`, lang)} · ${translate(`numerology.remedyChips.${d}.b`, lang)}`;
-const KI_CSS = `.ty-ki{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary)}.ty-ki-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2)}.ty-ki-sub{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3)}.ty-ki-plain{background:var(--color-surface-elevated);border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font-size:var(--text-caption);color:var(--color-text-primary);margin:0;line-height:var(--leading-normal)}.ty-ki-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-ki-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-ki-hm{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:var(--space-2)}.ty-ki-grid{display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));gap:var(--space-2);max-width:228px}.ty-ki-cell{padding:var(--space-2);border:1px solid var(--color-border-standard);border-radius:var(--radius-sm);background:var(--color-surface-base);text-align:center;font-size:var(--text-caption)}.ty-ki-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:500}.ty-ki-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-ki-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-ki-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer}.ty-ki-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-ki-prose{margin:0;font-size:var(--text-body-sm);line-height:var(--leading-normal)}.ty-ki-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted)}`;
+const KI_CSS = `.ty-ki{display:grid;gap:var(--space-4);font-family:var(--font-sans);color:var(--color-text-primary);min-width:0}.ty-ki-card{background:var(--color-surface-elevated);border:1px solid var(--color-border-standard);border-radius:var(--radius-lg);padding:var(--space-5);display:grid;gap:var(--space-4);box-shadow:var(--shadow-elevation-2)}.ty-ki-sub{background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3);min-width:0}.ty-ki-plain{background:var(--color-surface-elevated);border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font-size:var(--text-caption);color:var(--color-text-primary);margin:0;line-height:var(--leading-normal)}.ty-ki-h3{margin:0;font-size:var(--text-h3);font-weight:600}.ty-ki-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.ty-ki-hm{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:var(--space-2)}.ty-ki-grid{display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));gap:var(--space-2);max-width:228px}.ty-ki-cell{padding:var(--space-2);border:1px solid var(--color-border-standard);border-radius:var(--radius-sm);background:var(--color-surface-base);text-align:center;font-size:var(--text-caption)}.ty-ki-pill{display:inline-flex;align-items:center;padding:2px var(--space-2);border-radius:var(--radius-sm);border:1px solid var(--color-border-standard);background:var(--color-surface-elevated);font-size:var(--text-caption);font-weight:500}.ty-ki-ok{border-color:var(--color-success-text);color:var(--color-success-text)}.ty-ki-warn{border-color:var(--color-warning-text);color:var(--color-warning-text)}.ty-ki-btn{padding:0 var(--space-3);border:1px solid var(--color-border-standard);border-radius:var(--radius-md);background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:var(--text-caption);font-weight:600;cursor:pointer}.ty-ki-btn[aria-pressed="true"]{border-color:var(--color-border-accent);color:var(--color-text-accent)}.ty-ki-prose{margin:0;font-size:var(--text-body-sm);line-height:var(--leading-normal)}.ty-ki-muted{margin:0;font-size:var(--text-caption);color:var(--color-text-muted)}`;
 const PHASE_KEY: Record<SaturnPhaseName, string> = { SadeSatiRising: "ui.phaseRising", SadeSatiPeak: "ui.phasePeak", SadeSatiSetting: "ui.phaseSetting", AshtamaShani: "ui.phaseAshtama", None: "ui.phaseClear" };
 const WIN_KEY: Record<WindowKind, string> = { Golden: "ui.windowGolden", Balanced: "ui.windowBalanced", Mixed: "ui.windowMixed", Pressure: "ui.windowPressure" };
 const entryExit = (yr: number, ph: SaturnPhaseName): string => ph === "None" ? "No active Saturn transit window" : `${yr - 1} entry → ${yr + 2} exit (~2.5-yr transit)`;
@@ -53,15 +55,15 @@ function buildWindows(kundalis: readonly MemberKundaliRecord[], cursorDateIso: s
 function BidirectionalPanel(p: { readonly lang: Language; readonly members: readonly KutumbaMemberRecord[]; readonly kundalis: readonly MemberKundaliRecord[]; readonly cursorDateIso: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const impacts = deriveBidirectionalImpacts(p.members, p.cursorDateIso, p.kundalis);
+  if (p.members.length > 0 && impacts.length === 0) return null;
+  if (impacts.length === 0) return null;
   const active = impacts.find((i) => i.pairKey === selected) ?? impacts[0] ?? null;
   return (
-    <div className="ty-ki-sub" aria-label={translate("ui.bidirectionalTitle", p.lang)}>
+    <div className="ty-ki-sub" data-bidirectional-panel="true" aria-label={translate("ui.bidirectionalTitle", p.lang)}>
       <strong>{translate("ui.bidirectionalTitle", p.lang)}</strong>
-      {impacts.length === 0 ? <p className="ty-ki-muted">{translate("ui.bidirectionalEmpty", p.lang)}</p> : <>
-        <div className="ty-ki-row">{impacts.map((imp) => <button key={imp.pairKey} type="button" className="ty-touch-target ty-ki-btn" aria-pressed={active?.pairKey === imp.pairKey} onClick={() => setSelected(imp.pairKey)}>{`${imp.fromName} (${getRelationLabel(imp.fromRole, p.lang)}) ↔ ${imp.toName} (${getRelationLabel(imp.toRole, p.lang)})`}</button>)}</div>
-        {active ? <div className="ty-ki-card" role="status"><strong className="ty-numeric">{`${active.fromName} ↔ ${active.toName} · ${active.orbDeg.toFixed(1)}°`}</strong>{p.lang === "en" ? <p className="ty-ki-prose">{`${active.houseLink}. ${active.dashaRipple}`}</p> : null}</div> : null}
-      </>}
-      {p.lang === "en" ? <PlainNote lang={p.lang} text={active ? `Big life shifts for ${active.fromName} often ripple into ${active.toName}'s schedule or household choices — plan shared conversations early.` : "Once two members are added, this shows how one person's timing gently affects the other at home."} /> : null}
+      <div className="ty-ki-row">{impacts.map((imp) => <button key={imp.pairKey} type="button" className="ty-touch-target ty-ki-btn" aria-pressed={active?.pairKey === imp.pairKey} onClick={() => setSelected(imp.pairKey)}>{`${imp.fromName} (${getRelationLabel(imp.fromRole, p.lang)}) ↔ ${imp.toName} (${getRelationLabel(imp.toRole, p.lang)})`}</button>)}</div>
+      {active ? <div className="ty-ki-card" role="status"><strong className="ty-numeric">{`${active.fromName} ↔ ${active.toName} · ${active.orbDeg.toFixed(1)}°`}</strong>{p.lang === "en" ? <p className="ty-ki-prose">{`${active.houseLink}. ${active.dashaRipple}`}</p> : null}</div> : null}
+      {p.lang === "en" && active ? <PlainNote lang={p.lang} text={`Big life shifts for ${active.fromName} often ripple into ${active.toName}'s schedule or household choices — plan shared conversations early.`} /> : null}
     </div>
   );
 }
@@ -74,7 +76,7 @@ function SaturnPanel(p: { readonly lang: Language; readonly kundalis: readonly M
     <div className="ty-ki-sub" aria-label={translate("ui.sadeSatiPanelTitle", p.lang)}>
       <div className="ty-ki-row" style={{ justifyContent: "space-between" }}><strong>{translate("ui.sadeSatiPanelTitle", p.lang)}</strong><div className="ty-ki-row">{overlap >= 2 ? <span className="ty-ki-pill ty-ki-warn" role="alert">{translate("ui.simultaneousAlert", p.lang)}</span> : null}<span className="ty-ki-pill ty-numeric">{`${getRashiName(sat.signIndex, p.lang)} · ${formatDDMMYYYY(p.cursorDateIso)}`}</span></div></div>
       {rows.map(({ k, phase }) => <p key={k.memberId} className="ty-ki-prose"><span className={phase === "None" ? "ty-ki-pill" : "ty-ki-pill ty-ki-warn"}>{`${k.name} (${getRelationLabel(k.role, p.lang)}): ${translate(PHASE_KEY[phase], p.lang)}`}</span>{p.lang === "en" ? ` ${PHASE_META[phase]} ${entryExit(curYr, phase)}.` : ""}</p>)}
-      {p.lang === "en" ? <PlainNote lang={p.lang} text={overlap >= 2 ? "Multiple members share slower, patience-testing years — avoid stacking big loans or stressful moves." : overlap === 1 ? "One member is in a rebuilding phase; predictable rest and steady support help the home stay calm." : "No heavy Saturn pressure cycles overlap right now, supporting steady household routines."} /> : null}
+      {p.lang === "en" ? <PlainNote lang={p.lang} text={overlap >= 2 ? "Multiple relatives share slower, patience-testing years — avoid stacking big loans or stressful moves." : overlap === 1 ? "One relative is in a rebuilding phase; predictable rest and steady support help the home stay calm." : "No heavy Saturn pressure cycles overlap right now, supporting steady household routines."} /> : null}
     </div>
   );
 }
@@ -102,12 +104,18 @@ function ParentalAndWindowsPanel(p: { readonly lang: Language; readonly members:
   );
 }
 
+/** Household Analysis & Explanations with tiered priority bands and zero inline AI/Custom Prefix cards. */
 export function KutumbaInsights(props: KutumbaInsightsProps) {
-  const kundalis = props.memberKundalis ?? deriveMemberKundalis(props.members, props.memberChartsById, props.cursorDateIso); const loShu = deriveFamilyLoShuCoverage(props.members, props.primaryBirthDateIso);
   const lang: Language = props.language ?? "en";
+  const kundalis = props.memberKundalis ?? deriveMemberKundalis(props.members, props.memberChartsById, props.cursorDateIso);
+  const loShu = deriveFamilyLoShuCoverage(props.members, props.primaryBirthDateIso);
+  const clientName = props.primaryName?.trim() || translate("mesh.activeClient", lang);
+  const primarySeed: KutumbaMemberRecord = { memberId: props.primaryId || "primary", name: clientName, role: "Father", birthDateIso: props.primaryBirthDateIso || "1990-01-01", tobUnknown: Boolean(props.primaryTobUnknown), birthTimeLocal: "", placeLabel: "", latitudeDeg: 12.9716, longitudeDeg: 77.5946, fallbackNakshatra: "Ashwini", fallbackRashi: "Aries" };
+  const meshPairs = props.meshPairs ?? (props.members.length > 0 ? deriveHouseMesh(primarySeed, props.members, props.cursorDateIso, props.primaryChart, props.memberChartsById) : []);
   return (
     <><style>{KI_CSS}</style><section className="ty-ki ty-ki-card" lang={lang} aria-label={translate("ui.householdTitle", lang)}>
       <h3 className="ty-ki-h3">{translate("ui.householdTitle", lang)}</h3>
+      {meshPairs.length > 0 ? <HouseholdPriorityBands pairs={meshPairs} clientName={clientName} language={lang} /> : null}
       <BidirectionalPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
       <SaturnPanel lang={lang} kundalis={kundalis} cursorDateIso={props.cursorDateIso} />
       <ParentalAndWindowsPanel lang={lang} members={props.members} kundalis={kundalis} cursorDateIso={props.cursorDateIso} primaryChart={props.primaryChart} primaryTobUnknown={props.primaryTobUnknown} />
